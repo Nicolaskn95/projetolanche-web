@@ -35,14 +35,19 @@ export function FormularioEntrar() {
         required
         erro={erros.campos.email}
       />
-      <CampoTexto
-        rotulo="Senha"
-        nome="senha"
-        type="password"
-        autoComplete="current-password"
-        required
-        erro={erros.campos.senha}
-      />
+      <div className="flex flex-col gap-3">
+        <CampoTexto
+          rotulo="Senha"
+          nome="senha"
+          type="password"
+          autoComplete="current-password"
+          required
+          erro={erros.campos.senha}
+        />
+        <LinkTexto href="/painel/recuperar-senha" className="self-end text-sm">
+          Esqueci minha senha
+        </LinkTexto>
+      </div>
       <Botao type="submit" textoCarregando={enviando ? 'Entrando…' : undefined} className="mt-1">
         Entrar
       </Botao>

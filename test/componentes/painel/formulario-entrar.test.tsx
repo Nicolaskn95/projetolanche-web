@@ -93,4 +93,13 @@ describe('FormularioEntrar', () => {
 
     expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/painel/cadastro');
   });
+
+  it('oferece o caminho para recuperar a senha', () => {
+    render(<FormularioEntrar />);
+
+    expect(screen.getByRole('link', { name: 'Esqueci minha senha' })).toHaveAttribute(
+      'href',
+      '/painel/recuperar-senha',
+    );
+  });
 });
