@@ -56,6 +56,16 @@ describe('criarGerenciadorSessao', () => {
     expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoLojista });
   });
 
+  it('ao iniciar com a sessão recém-criada fica ativa com ela, sem renovar', async () => {
+    const fetchSimulado = simularRespostasApi();
+    const { gerenciador, ultimo } = criarComEstados();
+
+    await gerenciador.iniciar(sessaoLojista);
+
+    expect(fetchSimulado).not.toHaveBeenCalled();
+    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoLojista });
+  });
+
   it('ao iniciar com SESSAO_INVALIDA fica encerrada', async () => {
     simularRespostasApi([401, respostaErro('SESSAO_INVALIDA')]);
     const { gerenciador, ultimo } = criarComEstados();

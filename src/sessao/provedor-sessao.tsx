@@ -8,6 +8,7 @@ import {
   type EstadoSessao,
   type GerenciadorSessao,
 } from './gerenciador-sessao';
+import { retirarSessaoRecemCriada } from './sessao-recem-criada';
 
 export interface ValorSessao {
   readonly estado: EstadoSessao;
@@ -18,7 +19,8 @@ export interface ValorSessao {
 const ContextoSessao = createContext<ValorSessao | null>(null);
 
 /**
- * Provedor da sessão do painel: ao montar, renova pelo cookie; mantém o token de acesso só
+ * Provedor da sessão do painel: ao montar, usa a sessão recém-criada pelo login ou cadastro,
+ * se houver, ou renova pelo cookie; mantém o token de acesso só
  * em memória e o renova pouco antes de expirar (seção 5.2 do ARQUITETURA.md).
  */
 export function ProvedorSessao({ children }: { readonly children: ReactNode }) {
@@ -26,7 +28,7 @@ export function ProvedorSessao({ children }: { readonly children: ReactNode }) {
   const [gerenciador] = useState(() => criarGerenciadorSessao(setEstado));
 
   useEffect(() => {
-    void gerenciador.iniciar();
+    void gerenciador.iniciar(retirarSessaoRecemCriada());
     return gerenciador.descartar;
   }, [gerenciador]);
 

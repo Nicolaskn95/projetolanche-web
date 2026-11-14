@@ -23,8 +23,11 @@ export function calcularAtrasoRenovacao(validadeSegundos: number): number {
 }
 
 export interface GerenciadorSessao {
-  /** Renova pelo cookie (ao abrir o painel). Falhou: a sessão fica encerrada. */
-  iniciar(): Promise<void>;
+  /**
+   * Com a sessão recém-criada pelo login ou cadastro, fica ativa com ela. Sem ela, renova
+   * pelo cookie (ao abrir ou recarregar o painel); falhou, a sessão fica encerrada.
+   */
+  iniciar(sessaoRecemCriada?: Sessao): Promise<void>;
   /**
    * Faz a chamada com o token de acesso. Com `NAO_AUTENTICADO`, renova uma vez e repete;
    * qualquer outro erro, ou o erro da repetição, chega a quem chamou.
@@ -83,8 +86,12 @@ export function criarGerenciadorSessao(
   }
 
   return {
-    async iniciar() {
+    async iniciar(sessaoRecemCriada) {
       ouvindo = true;
+      if (sessaoRecemCriada) {
+        mudar({ situacao: 'ativa', sessao: sessaoRecemCriada });
+        return;
+      }
       await renovar().catch(() => undefined);
     },
 

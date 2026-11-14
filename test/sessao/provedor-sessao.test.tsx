@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ErroApi } from '@/servicos/api/erro-api';
 import { ProvedorSessao, useSessao } from '@/sessao/provedor-sessao';
+import { guardarSessaoRecemCriada } from '@/sessao/sessao-recem-criada';
 
 import { configurarBaseApi, simularRespostasApi } from '../apoio/api';
 import { respostaErro, sessaoLojista } from '../apoio/autenticacao';
@@ -48,6 +49,16 @@ describe('ProvedorSessao', () => {
     expect(screen.getByText('situação: verificando')).toBeInTheDocument();
     expect(await screen.findByText('usuário: Zé')).toBeInTheDocument();
     expect(screen.getByText('situação: ativa')).toBeInTheDocument();
+  });
+
+  it('usa a sessão recém-criada pelo login ou cadastro, sem renovar pelo cookie', async () => {
+    const fetchSimulado = simularRespostasApi();
+    guardarSessaoRecemCriada(sessaoLojista);
+
+    renderizar();
+
+    expect(await screen.findByText('usuário: Zé')).toBeInTheDocument();
+    expect(fetchSimulado).not.toHaveBeenCalled();
   });
 
   it('com NAO_AUTENTICADO renova uma vez e repete a chamada com o token novo', async () => {
