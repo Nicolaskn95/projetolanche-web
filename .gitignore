@@ -3,11 +3,21 @@ node_modules/
 .next/
 out/
 dist/
+build/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+.vercel
 
 # Segredos: nunca versionar (.env.exemplo e versionado)
 .env
 .env.*
 !.env.exemplo
+*.pem
 
 # Testes e ferramentas de qualidade
 coverage/
