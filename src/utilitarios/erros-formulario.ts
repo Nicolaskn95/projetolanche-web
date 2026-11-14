@@ -15,6 +15,11 @@ export const SEM_ERROS: ErrosFormulario = { campos: {} };
 export const MENSAGEM_FALHA_ENVIO =
   'Não foi possível concluir agora. Confira sua conexão e tente de novo.';
 
+/** A `mensagem` da API, pronta para exibir; sem resposta do contrato, a de falha de envio. */
+export function mensagemDoErro(erro: unknown): string {
+  return erro instanceof ErroApi ? erro.mensagem : MENSAGEM_FALHA_ENVIO;
+}
+
 /** Códigos de erro que pertencem a um campo do formulário, e não ao formulário inteiro. */
 const CAMPO_POR_CODIGO: Partial<Record<CodigoErro, string>> = {
   SLUG_INDISPONIVEL: 'slug',
@@ -54,7 +59,7 @@ export function errosDaValidacao(erro: ZodError): ErrosFormulario {
  */
 export function errosDoEnvio(erro: unknown, campos: readonly string[]): ErrosFormulario {
   if (!(erro instanceof ErroApi)) {
-    return { campos: {}, geral: MENSAGEM_FALHA_ENVIO };
+    return { campos: {}, geral: mensagemDoErro(erro) };
   }
   const campo = CAMPO_POR_CODIGO[erro.codigo];
   if (campo !== undefined && campos.includes(campo)) {

@@ -13,7 +13,10 @@ import { destinoForaDoPainel } from '@/sessao/destino-da-sessao';
 import { useSessao } from '@/sessao/provedor-sessao';
 
 /** Páginas do painel na navegação. As próximas fatias acrescentam as suas aqui. */
-const ITENS_NAVEGACAO = [{ href: '/painel', rotulo: 'Início' }] as const;
+const ITENS_NAVEGACAO = [
+  { href: '/painel', rotulo: 'Início' },
+  { href: '/painel/loja', rotulo: 'Loja' },
+] as const;
 
 const ContextoSessaoLojista = createContext<SessaoLojista | null>(null);
 

@@ -19,21 +19,36 @@ interface OpcoesEnvioFormulario<E, R> {
   readonly campos: readonly string[];
   readonly enviar: (entrada: E) => Promise<R>;
   readonly aoConcluir: (resposta: R) => void;
+  /**
+   * Monta a entrada da rota a partir dos campos lidos do formulário, antes da validação
+   * (ex: agrupar `endereco.cep` dentro de `endereco`). Sem ela, a entrada são os campos.
+   */
+  readonly montarEntrada?: (campos: Record<string, string>) => unknown;
+  /** A tela não muda depois do envio (ex: salvar): o formulário destrava e marca `concluido`. */
+  readonly continuaNaTela?: boolean;
+}
+
+function camposComoEstao(campos: Record<string, string>): unknown {
+  return campos;
 }
 
 /**
  * Envio de um formulário de rota do contrato: valida pelo esquema, envia, e em caso de erro
  * mostra cada mensagem no seu campo e põe o foco no primeiro campo com erro. Depois do
- * sucesso o formulário continua travado, porque a tela vai mudar.
+ * sucesso o formulário continua travado, porque a tela vai mudar, a não ser com
+ * `continuaNaTela`.
  */
 export function useEnvioFormulario<E, R>({
   esquema,
   campos,
   enviar,
   aoConcluir,
+  montarEntrada = camposComoEstao,
+  continuaNaTela,
 }: OpcoesEnvioFormulario<E, R>) {
   const [erros, setErros] = useState<ErrosFormulario>(SEM_ERROS);
   const [enviando, setEnviando] = useState(false);
+  const [concluido, setConcluido] = useState(false);
 
   function mostrar(formulario: HTMLFormElement, novos: ErrosFormulario) {
     setErros(novos);
@@ -46,7 +61,8 @@ export function useEnvioFormulario<E, R>({
   async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const formulario = evento.currentTarget;
-    const resultado = esquema.safeParse(lerCamposFormulario(formulario));
+    setConcluido(false);
+    const resultado = esquema.safeParse(montarEntrada(lerCamposFormulario(formulario)));
     if (!resultado.success) {
       mostrar(formulario, errosDaValidacao(resultado.error));
       return;
@@ -55,11 +71,21 @@ export function useEnvioFormulario<E, R>({
     setEnviando(true);
     try {
       aoConcluir(await enviar(resultado.data));
+      if (continuaNaTela) {
+        setEnviando(false);
+        setConcluido(true);
+      }
     } catch (erro) {
       setEnviando(false);
       mostrar(formulario, errosDoEnvio(erro, campos));
     }
   }
 
-  return { erros, enviando, aoEnviar };
+  /** Tira os erros e o aviso de concluído, quando o formulário mudou depois deles. */
+  function limparAvisos() {
+    setErros(SEM_ERROS);
+    setConcluido(false);
+  }
+
+  return { erros, enviando, concluido, aoEnviar, limparAvisos };
 }
