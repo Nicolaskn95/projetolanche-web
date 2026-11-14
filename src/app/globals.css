@@ -21,6 +21,8 @@
   --cor-texto: #17221d;
   --cor-texto-suave: #4f5d56;
   --cor-borda: #d3dbd6;
+  --cor-erro: #b42318;
+  --cor-erro-fundo: #fdf0ee;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -30,6 +32,8 @@
     --cor-texto: #e8eeea;
     --cor-texto-suave: #a5b3ab;
     --cor-borda: #2d3a33;
+    --cor-erro: #fda29b;
+    --cor-erro-fundo: #3a1a17;
   }
 }
 
@@ -42,6 +46,8 @@
   --color-texto: var(--cor-texto);
   --color-texto-suave: var(--cor-texto-suave);
   --color-borda: var(--cor-borda);
+  --color-erro: var(--cor-erro);
+  --color-erro-fundo: var(--cor-erro-fundo);
 
   /* Fontes do sistema: nenhum download antes do primeiro conteudo (RNF11). */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
