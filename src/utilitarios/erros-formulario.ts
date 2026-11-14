@@ -22,7 +22,7 @@ const CAMPO_POR_CODIGO: Partial<Record<CodigoErro, string>> = {
 };
 
 /** Campos que chegam como foram digitados: a senha pode ter espaço nas pontas. */
-const CAMPOS_SEM_APARAR = new Set(['senha']);
+const CAMPOS_SEM_APARAR = new Set(['senha', 'novaSenha']);
 
 /** Uma mensagem por campo, a primeira de cada um, só dos campos que o formulário tem. */
 function mensagensPorCampo(
