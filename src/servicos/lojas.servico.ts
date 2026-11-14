@@ -1,0 +1,37 @@
+import {
+  type AtualizarDadosLojaEntrada,
+  type AtualizarHorariosLojaEntrada,
+  type LojaPainel,
+  rotaAtualizarDadosLoja,
+  rotaAtualizarHorariosLoja,
+  rotaObterLoja,
+} from '@/contratos';
+
+import { chamarRotaComCorpo } from './api/cliente-http';
+
+/*
+ * Rotas do painel: a loja é sempre a da sessão, identificada pelo token de acesso. Nada aqui
+ * envia identificador de loja (RNF14). Chame por `useSessao().chamarAutenticado`, que
+ * entrega o token e o renova quando a API responde NAO_AUTENTICADO.
+ */
+
+/** Rota que substitui uma parte da loja e devolve a loja inteira, já com a mudança. */
+type RotaParteDaLoja = Parameters<typeof chamarRotaComCorpo<LojaPainel>>[0];
+
+/** Função de serviço de uma rota `PUT /api/painel/loja/<parte>`. */
+function salvarParteDaLoja<E>(rota: RotaParteDaLoja) {
+  return (tokenAcesso: string, corpo: E): Promise<LojaPainel> =>
+    chamarRotaComCorpo(rota, { tokenAcesso, corpo });
+}
+
+/** `GET /api/painel/loja`: os dados da loja da sessão. */
+export function obterLoja(tokenAcesso: string): Promise<LojaPainel> {
+  return chamarRotaComCorpo(rotaObterLoja, { tokenAcesso });
+}
+
+/** `PUT /api/painel/loja/dados`: substitui nome, telefone e endereço (RF23). */
+export const atualizarDadosLoja = salvarParteDaLoja<AtualizarDadosLojaEntrada>(rotaAtualizarDadosLoja);
+
+/** `PUT /api/painel/loja/horarios`: substitui o horário da semana inteira (RF23). */
+export const atualizarHorariosLoja =
+  salvarParteDaLoja<AtualizarHorariosLojaEntrada>(rotaAtualizarHorariosLoja);
