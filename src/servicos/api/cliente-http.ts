@@ -25,6 +25,43 @@ export function obterUrlBaseApi(): string {
   return valor;
 }
 
+/** O que uma chamada leva além da rota. Todos os campos são opcionais. */
+export interface OpcoesEnvio {
+  /** Valor de cada trecho `:nome` do caminho da rota. */
+  readonly parametros?: Readonly<Record<string, string>>;
+  /** Corpo JSON (`entrada.corpo` da rota). */
+  readonly corpo?: unknown;
+  /** Token de acesso da sessão, enviado em `Authorization: Bearer`. */
+  readonly tokenAcesso?: string;
+}
+
+/** Rotas cujo cookie de renovação precisa ir e voltar (seção 3.3). */
+const PREFIXO_ROTAS_AUTENTICACAO = '/api/autenticacao/';
+
+/** Status de sucesso que nunca tem corpo. */
+const STATUS_SEM_CORPO = 204;
+
+function montarCaminho(caminho: string, parametros: OpcoesEnvio['parametros'] = {}): string {
+  return caminho.replace(/:(\w+)/g, (_trecho, nome: string) => {
+    const valor = parametros[nome];
+    if (valor === undefined) {
+      throw new Error(`Falta o parâmetro de caminho ${nome} para ${caminho}.`);
+    }
+    return encodeURIComponent(valor);
+  });
+}
+
+function montarCabecalhos({ corpo, tokenAcesso }: OpcoesEnvio): Headers {
+  const cabecalhos = new Headers({ Accept: 'application/json' });
+  if (corpo !== undefined) {
+    cabecalhos.set('Content-Type', 'application/json');
+  }
+  if (tokenAcesso !== undefined) {
+    cabecalhos.set('Authorization', `Bearer ${tokenAcesso}`);
+  }
+  return cabecalhos;
+}
+
 async function lerJson(resposta: Response): Promise<unknown> {
   const texto = await resposta.text();
   try {
@@ -34,16 +71,64 @@ async function lerJson(resposta: Response): Promise<unknown> {
   }
 }
 
-/** Chama a rota do contrato e devolve status e corpo, sem interpretar o status. */
+/**
+ * Chama a rota do contrato e devolve status e corpo, sem interpretar o status.
+ * Uma resposta 204 não tem o corpo lido.
+ */
 export async function enviar(
   rota: Pick<DefinicaoRota, 'metodo' | 'caminho'>,
+  opcoes: OpcoesEnvio = {},
 ): Promise<RespostaHttp> {
-  const resposta = await fetch(new URL(rota.caminho, obterUrlBaseApi()), {
+  const caminho = montarCaminho(rota.caminho, opcoes.parametros);
+  const resposta = await fetch(new URL(caminho, obterUrlBaseApi()), {
     method: rota.metodo,
-    headers: { Accept: 'application/json' },
+    headers: montarCabecalhos(opcoes),
+    body: opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo),
     cache: 'no-store',
+    credentials: rota.caminho.startsWith(PREFIXO_ROTAS_AUTENTICACAO) ? 'include' : undefined,
   });
+  if (resposta.status === STATUS_SEM_CORPO) {
+    return { status: resposta.status, corpo: undefined };
+  }
   return { status: resposta.status, corpo: await lerJson(resposta) };
+}
+
+/** Rota cujo sucesso tem corpo, validado por `saida.corpo`. */
+type RotaComCorpo<T> = Pick<DefinicaoRota, 'metodo' | 'caminho'> & {
+  readonly saida: { readonly status: 200 | 201; readonly corpo: ZodType<T> };
+};
+
+/** Rota cujo sucesso é 204, sem corpo. */
+type RotaSemCorpo = Pick<DefinicaoRota, 'metodo' | 'caminho'> & {
+  readonly saida: { readonly status: typeof STATUS_SEM_CORPO };
+};
+
+/** Envia e devolve a resposta só se o status for o de sucesso da rota; senão lança o erro dela. */
+async function enviarEsperandoSucesso(
+  rota: Pick<DefinicaoRota, 'metodo' | 'caminho' | 'saida'>,
+  opcoes?: OpcoesEnvio,
+): Promise<RespostaHttp> {
+  const resposta = await enviar(rota, opcoes);
+  if (resposta.status !== rota.saida.status) {
+    throw erroDaResposta(resposta);
+  }
+  return resposta;
+}
+
+/**
+ * Chama a rota e devolve o corpo de sucesso validado pelo contrato. Qualquer outro status
+ * vira `ErroApi` (ou `ErroRespostaForaDoContrato`, se o corpo não for o de erro).
+ */
+export async function chamarRotaComCorpo<T>(
+  rota: RotaComCorpo<T>,
+  opcoes?: OpcoesEnvio,
+): Promise<T> {
+  return validarCorpo(rota.saida.corpo, await enviarEsperandoSucesso(rota, opcoes));
+}
+
+/** Chama uma rota que responde 204; qualquer outro status vira erro, como em `chamarRotaComCorpo`. */
+export async function chamarRotaSemCorpo(rota: RotaSemCorpo, opcoes?: OpcoesEnvio): Promise<void> {
+  await enviarEsperandoSucesso(rota, opcoes);
 }
 
 /** Valida o corpo com o esquema do contrato. É o único ponto em que a resposta entra. */
