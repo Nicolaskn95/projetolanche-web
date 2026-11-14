@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+
+import { SLUGS_RESERVADOS } from '@/contratos';
+import { classificarCaminho, ehSlugDeLoja } from '@/utilitarios/classificar-caminho';
+
+describe('classificarCaminho', () => {
+  it('trata a raiz como página da plataforma', () => {
+    expect(classificarCaminho('/')).toBe('plataforma');
+  });
+
+  it.each(['/painel', '/painel/', '/painel/cardapio', '/admin', '/admin/lojas'])(
+    'trata %s como área da plataforma',
+    (caminho) => {
+      expect(classificarCaminho(caminho)).toBe('plataforma');
+    },
+  );
+
+  it.each(['/loja1', '/lanche-do-ze', '/abc', '/loja1/qualquer/coisa', `/${'a'.repeat(40)}`])(
+    'trata %s como cardápio de loja',
+    (caminho) => {
+      expect(classificarCaminho(caminho)).toBe('loja');
+    },
+  );
+
+  it('nunca trata um slug reservado como loja', () => {
+    const reservadosSemArea = SLUGS_RESERVADOS.filter((s) => s !== 'painel' && s !== 'admin');
+    const classes = new Set(reservadosSemArea.map((slug) => classificarCaminho(`/${slug}/x`)));
+
+    expect(reservadosSemArea.length).toBeGreaterThan(0);
+    expect([...classes]).toEqual(['inexistente']);
+  });
+
+  it.each([
+    '/ab',
+    `/${'a'.repeat(41)}`,
+    '/Loja1',
+    '/-loja',
+    '/loja-',
+    '/loja_1',
+    '/favicon.ico',
+    '/_next',
+    '/%20loja',
+  ])('trata %s, fora do formato de slug, como inexistente', (caminho) => {
+    expect(classificarCaminho(caminho)).toBe('inexistente');
+  });
+
+  it('não confunde trecho que só começa com o nome de uma área', () => {
+    expect(classificarCaminho('/painel-do-ze')).toBe('loja');
+    expect(classificarCaminho('/administradora')).toBe('loja');
+  });
+});
+
+describe('ehSlugDeLoja', () => {
+  it('aceita slug no formato e não reservado', () => {
+    expect(ehSlugDeLoja('loja1')).toBe(true);
+  });
+
+  it('recusa slug reservado e slug fora do formato', () => {
+    expect(ehSlugDeLoja('painel')).toBe(false);
+    expect(ehSlugDeLoja('api')).toBe(false);
+    expect(ehSlugDeLoja('Loja1')).toBe(false);
+  });
+});

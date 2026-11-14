@@ -29,3 +29,14 @@ export function PaginaDeAviso({ titulo, descricao }: PropriedadesPaginaDeAviso) 
     </main>
   );
 }
+
+/**
+ * Cria o componente de uma rota que só mostra um aviso fixo, para que cada `page.tsx` ou
+ * `not-found.tsx` desse tipo declare apenas o texto.
+ */
+export function criarPaginaDeAviso(propriedades: PropriedadesPaginaDeAviso) {
+  function Pagina() {
+    return <PaginaDeAviso {...propriedades} />;
+  }
+  return Pagina;
+}

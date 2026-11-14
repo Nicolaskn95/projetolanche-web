@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Relatorios e copias geradas pelos testes e pelos portoes de qualidade (RNF19):
+    "coverage/**",
+    ".metrics/**",
+    "target/**",
   ]),
 ]);
 
