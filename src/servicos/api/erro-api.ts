@@ -35,3 +35,8 @@ export class ErroRespostaForaDoContrato extends Error {
     this.status = status;
   }
 }
+
+/** Diz se o erro é um `ErroApi` com o código dado. É assim que as telas decidem pelo erro. */
+export function temCodigo(erro: unknown, codigo: CodigoErro): erro is ErroApi {
+  return erro instanceof ErroApi && erro.codigo === codigo;
+}
