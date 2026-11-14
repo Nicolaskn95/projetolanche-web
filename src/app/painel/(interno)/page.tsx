@@ -1,7 +1,9 @@
-import { criarPaginaDeAviso } from '@/componentes/base/pagina-de-aviso';
+import type { Metadata } from 'next';
 
-/** Marcação de lugar do início do painel do lojista (etapa 1). */
-export default criarPaginaDeAviso({
-  titulo: 'Painel da loja',
-  descricao: 'Aqui você vai cuidar do cardápio e acompanhar os pedidos.',
-});
+import { InicioPainel } from '@/componentes/painel/inicio-painel';
+
+export const metadata: Metadata = { title: 'Painel' };
+
+export default function PaginaInicioPainel() {
+  return <InicioPainel />;
+}

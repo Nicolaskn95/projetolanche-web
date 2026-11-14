@@ -1,0 +1,107 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CascaPainel, useSessaoLojista } from '@/componentes/painel/casca-painel';
+import { InicioPainel } from '@/componentes/painel/inicio-painel';
+import { ProvedorSessao } from '@/sessao/provedor-sessao';
+
+import { chamadaFeita, configurarBaseApi, simularRespostasApi } from '../../apoio/api';
+import { respostaErro, sessaoLojista, sessaoSuperAdmin } from '../../apoio/autenticacao';
+import { roteadorSimulado } from '../../apoio/navegacao';
+
+vi.mock('next/navigation', async () => (await import('../../apoio/navegacao')).moduloNavegacaoSimulado);
+
+function renderizarPainel() {
+  return render(
+    <ProvedorSessao>
+      <CascaPainel>
+        <InicioPainel />
+      </CascaPainel>
+    </ProvedorSessao>,
+  );
+}
+
+describe('CascaPainel', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+    roteadorSimulado.replace.mockReset();
+  });
+
+  it('ao abrir ou recarregar com cookie válido mantém a sessão e mostra o painel da loja', async () => {
+    simularRespostasApi([200, sessaoLojista]);
+    renderizarPainel();
+
+    expect(screen.getByRole('status')).toHaveTextContent('Abrindo o painel…');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Olá, Zé' })).toBeVisible();
+    expect(screen.getByText('Lanche do Zé', { selector: 'header p' })).toBeVisible();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(roteadorSimulado.replace).not.toHaveBeenCalled();
+  });
+
+  it('sem sessão leva ao login e não mostra o conteúdo do painel', async () => {
+    simularRespostasApi([401, respostaErro('SESSAO_INVALIDA')]);
+    renderizarPainel();
+
+    await vi.waitFor(() => expect(roteadorSimulado.replace).toHaveBeenCalledWith('/painel/entrar'));
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('com sessão de Super Admin leva à administração', async () => {
+    simularRespostasApi([200, sessaoSuperAdmin]);
+    renderizarPainel();
+
+    await vi.waitFor(() => expect(roteadorSimulado.replace).toHaveBeenCalledWith('/admin'));
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('marca a página atual na navegação e leva ao cardápio da loja', async () => {
+    simularRespostasApi([200, sessaoLojista]);
+    renderizarPainel();
+
+    const navegacao = await screen.findByRole('navigation', { name: 'Painel' });
+    expect(navegacao).toContainElement(screen.getByRole('link', { name: 'Início' }));
+    expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page');
+    const cardapio = screen.getByRole('link', { name: 'Ver meu cardápio (abre em nova aba)' });
+    expect(cardapio).toHaveAttribute('href', '/lanche-do-ze');
+    expect(cardapio).toHaveAttribute('target', '_blank');
+  });
+
+  it.each([
+    ['a API confirma', [204] as const],
+    ['a API falha', [500, respostaErro('ERRO_INTERNO')] as const],
+  ])('sair encerra a sessão e leva ao login quando %s', async (_caso, respostaSair) => {
+    const fetchSimulado = simularRespostasApi([200, sessaoLojista], respostaSair);
+    renderizarPainel();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+
+    await vi.waitFor(() => expect(roteadorSimulado.replace).toHaveBeenCalledWith('/painel/entrar'));
+    expect(new URL(chamadaFeita(fetchSimulado, 1).url).pathname).toBe('/api/autenticacao/sair');
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('trava o botão de sair enquanto a saída acontece', async () => {
+    simularRespostasApi([200, sessaoLojista]);
+    let responder: (resposta: Response) => void = () => undefined;
+    renderizarPainel();
+    const sair = await screen.findByRole('button', { name: 'Sair' });
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (responder = r))));
+
+    await userEvent.click(sair);
+
+    expect(screen.getByRole('button', { name: 'Saindo…' })).toBeDisabled();
+    responder(new Response(null, { status: 204 }));
+    await vi.waitFor(() => expect(roteadorSimulado.replace).toHaveBeenCalledWith('/painel/entrar'));
+  });
+
+  it('useSessaoLojista fora da casca diz o que falta', () => {
+    function Tela() {
+      useSessaoLojista();
+      return null;
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(() => render(<Tela />)).toThrow('CascaPainel');
+  });
+});

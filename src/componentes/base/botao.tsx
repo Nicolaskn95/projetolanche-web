@@ -13,8 +13,15 @@ const ESTILO_POR_VARIANTE = {
     'border border-borda bg-superficie text-texto hover:border-texto-suave hover:bg-fundo active:bg-borda/40',
 } as const;
 
+type VarianteBotao = keyof typeof ESTILO_POR_VARIANTE;
+
+/** Classes do botão, também usadas por links com cara de botão (`LinkBotao`). */
+export function classesBotao(variante: VarianteBotao, className?: string): string {
+  return juntarClasses(ESTILO_BASE, ESTILO_POR_VARIANTE[variante], className);
+}
+
 interface PropriedadesBotao extends ButtonHTMLAttributes<HTMLButtonElement> {
-  readonly variante?: keyof typeof ESTILO_POR_VARIANTE;
+  readonly variante?: VarianteBotao;
   /** Presente, o botão está carregando: fica travado e mostra este texto no lugar do rótulo. */
   readonly textoCarregando?: string;
 }
@@ -34,7 +41,7 @@ export function Botao({
     <button
       type={type}
       disabled={disabled || carregando}
-      className={juntarClasses(ESTILO_BASE, ESTILO_POR_VARIANTE[variante], className)}
+      className={classesBotao(variante, className)}
       {...resto}
     >
       {carregando && <Girador />}

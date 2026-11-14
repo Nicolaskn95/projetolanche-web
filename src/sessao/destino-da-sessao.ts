@@ -1,5 +1,6 @@
 import type { Sessao } from '@/contratos';
 
+import type { EstadoSessao } from './gerenciador-sessao';
 import { guardarSessaoRecemCriada } from './sessao-recem-criada';
 
 /** Para onde o login leva cada papel (seção 5.2 do ARQUITETURA.md). */
@@ -24,4 +25,18 @@ export function concluirEntrada(sessao: Sessao, navegar: (destino: DestinoSessao
     guardarSessaoRecemCriada(sessao);
   }
   navegar(destinoDaSessao(sessao));
+}
+
+/**
+ * Para onde vai quem abriu o painel sem sessão de lojista: sem sessão, para o login; com
+ * sessão de Super Admin, para a administração. Verificando ou lojista, fica.
+ */
+export function destinoForaDoPainel(estado: EstadoSessao): string | undefined {
+  if (estado.situacao === 'encerrada') {
+    return '/painel/entrar';
+  }
+  if (estado.situacao === 'ativa' && estado.sessao.papel !== 'lojista') {
+    return destinoDaSessao(estado.sessao);
+  }
+  return undefined;
 }

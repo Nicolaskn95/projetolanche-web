@@ -1,6 +1,8 @@
 'use client';
 
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useEffect, useMemo, useState } from 'react';
+
+import { useContextoObrigatorio } from '@/ganchos/use-contexto-obrigatorio';
 
 import {
   criarGerenciadorSessao,
@@ -46,9 +48,5 @@ export function ProvedorSessao({ children }: { readonly children: ReactNode }) {
 
 /** Sessão do painel. Só funciona dentro de `ProvedorSessao`. */
 export function useSessao(): ValorSessao {
-  const valor = useContext(ContextoSessao);
-  if (!valor) {
-    throw new Error('useSessao precisa estar dentro de ProvedorSessao.');
-  }
-  return valor;
+  return useContextoObrigatorio(ContextoSessao, 'useSessao', 'ProvedorSessao');
 }

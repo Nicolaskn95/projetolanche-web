@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { LinkBotao } from '@/componentes/base/link-botao';
 
 export default function PaginaInicial() {
   return (
@@ -10,13 +10,11 @@ export default function PaginaInicial() {
         O cliente pede pelo celular e você acompanha cada pedido da cozinha, sem copiar nada do
         WhatsApp.
       </p>
-      <div>
-        <Link
-          href="/painel"
-          className="inline-flex min-h-12 items-center rounded-full bg-texto px-6 text-base font-semibold text-fundo transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-texto"
-        >
-          Acessar o painel
-        </Link>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <LinkBotao href="/painel/cadastro">Criar a conta da loja</LinkBotao>
+        <LinkBotao href="/painel/entrar" variante="secundario">
+          Entrar
+        </LinkBotao>
       </div>
     </main>
   );
