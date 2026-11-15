@@ -1,4 +1,4 @@
-import type { CardapioPainel, Categoria } from '@/contratos';
+import type { CardapioPainel, Categoria, GrupoOpcoes } from '@/contratos';
 
 /** Categorias no formato de `categoriaSchema`, na ordem do cardápio; "Porções" está pausada. */
 export const categoriaLanches: Categoria = {
@@ -25,6 +25,32 @@ export const categoriaBebidas: Categoria = {
 /** Cardápio de uma loja que ainda não criou nada. */
 export const cardapioVazio: CardapioPainel = { categorias: [], produtos: [], gruposOpcoes: [] };
 
+/** Grupo opcional, usado no X-Salada. */
+export const grupoAdicionais: GrupoOpcoes = {
+  id: '65f1a2b3c4d5e6f708192d01',
+  nome: 'Adicionais',
+  minimo: 0,
+  maximo: 3,
+  opcoes: [
+    { id: '65f1a2b3c4d5e6f708192e01', nome: 'Bacon', precoAdicional: 400, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192e02', nome: 'Cheddar', precoAdicional: 350, esgotada: true },
+  ],
+  quantidadeProdutos: 1,
+};
+
+/** Variação obrigatória (escolher exatamente uma), ainda sem produto. */
+export const grupoPontoCarne: GrupoOpcoes = {
+  id: '65f1a2b3c4d5e6f708192d02',
+  nome: 'Ponto da carne',
+  minimo: 1,
+  maximo: 1,
+  opcoes: [
+    { id: '65f1a2b3c4d5e6f708192e11', nome: 'Mal passada', precoAdicional: 0, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192e12', nome: 'Ao ponto', precoAdicional: 0, esgotada: false },
+  ],
+  quantidadeProdutos: 0,
+};
+
 /** Cardápio no formato de `cardapioPainelSchema`, com produto e grupo de opções. */
 export const cardapioPreenchido: CardapioPainel = {
   categorias: [categoriaLanches, categoriaPorcoes, categoriaBebidas],
@@ -41,14 +67,5 @@ export const cardapioPreenchido: CardapioPainel = {
       gruposOpcoesIds: ['65f1a2b3c4d5e6f708192d01'],
     },
   ],
-  gruposOpcoes: [
-    {
-      id: '65f1a2b3c4d5e6f708192d01',
-      nome: 'Adicionais',
-      minimo: 0,
-      maximo: 3,
-      opcoes: [{ id: '65f1a2b3c4d5e6f708192e01', nome: 'Bacon', precoAdicional: 400, esgotada: false }],
-      quantidadeProdutos: 1,
-    },
-  ],
+  gruposOpcoes: [grupoAdicionais, grupoPontoCarne],
 };

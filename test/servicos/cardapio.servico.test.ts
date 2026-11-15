@@ -3,18 +3,30 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
 import {
   atualizarCategoria,
+  atualizarGrupoOpcoes,
   criarCategoria,
+  criarGrupoOpcoes,
   definirCategoriaAtiva,
+  definirOpcaoEsgotada,
   excluirCategoria,
+  excluirGrupoOpcoes,
   obterCardapioPainel,
   ordenarCategorias,
 } from '@/servicos/cardapio.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
-import { cardapioPreenchido, categoriaLanches, categoriaPorcoes } from '../apoio/cardapio';
+import { cardapioPreenchido, categoriaLanches, categoriaPorcoes, grupoAdicionais } from '../apoio/cardapio';
 
 const { id } = categoriaLanches;
+const grupoId = grupoAdicionais.id;
+const opcaoId = grupoAdicionais.opcoes[0].id;
+const corpoGrupo = {
+  nome: 'Adicionais',
+  minimo: 0,
+  maximo: 3,
+  opcoes: [{ nome: 'Bacon', precoAdicional: 400, esgotada: false }],
+};
 
 const servicosComCorpo = [
   {
@@ -57,6 +69,40 @@ const servicosComCorpo = [
     resposta: categoriaPorcoes,
     respostaForaDoContrato: { ...categoriaPorcoes, id: 'curto' },
   },
+  {
+    nome: 'criarGrupoOpcoes',
+    chamar: () => criarGrupoOpcoes('token-acesso', corpoGrupo),
+    metodo: 'POST',
+    caminho: '/api/painel/cardapio/grupos-opcoes',
+    status: 201,
+    corpoEnviado: corpoGrupo,
+    resposta: grupoAdicionais,
+    respostaForaDoContrato: { ...grupoAdicionais, quantidadeProdutos: -1 },
+  },
+  {
+    nome: 'atualizarGrupoOpcoes',
+    chamar: () =>
+      atualizarGrupoOpcoes('token-acesso', grupoId, {
+        ...corpoGrupo,
+        opcoes: [{ id: opcaoId, nome: 'Bacon', precoAdicional: 400, esgotada: false }],
+      }),
+    metodo: 'PUT',
+    caminho: `/api/painel/cardapio/grupos-opcoes/${grupoId}`,
+    status: 200,
+    corpoEnviado: { ...corpoGrupo, opcoes: [{ id: opcaoId, nome: 'Bacon', precoAdicional: 400, esgotada: false }] },
+    resposta: grupoAdicionais,
+    respostaForaDoContrato: { ...grupoAdicionais, opcoes: [{ nome: 'Sem id' }] },
+  },
+  {
+    nome: 'definirOpcaoEsgotada',
+    chamar: () => definirOpcaoEsgotada('token-acesso', grupoId, opcaoId, { esgotada: true }),
+    metodo: 'PATCH',
+    caminho: `/api/painel/cardapio/grupos-opcoes/${grupoId}/opcoes/${opcaoId}/esgotada`,
+    status: 200,
+    corpoEnviado: { esgotada: true },
+    resposta: grupoAdicionais,
+    respostaForaDoContrato: { ...grupoAdicionais, maximo: 0 },
+  },
 ] as const;
 
 const servicosSemCorpo = [
@@ -73,6 +119,13 @@ const servicosSemCorpo = [
     metodo: 'PUT',
     caminho: '/api/painel/cardapio/ordenacao/categorias',
     corpoEnviado: { ids: [categoriaPorcoes.id, id] },
+  },
+  {
+    nome: 'excluirGrupoOpcoes',
+    chamar: () => excluirGrupoOpcoes('token-acesso', grupoId),
+    metodo: 'DELETE',
+    caminho: `/api/painel/cardapio/grupos-opcoes/${grupoId}`,
+    corpoEnviado: undefined,
   },
 ] as const;
 
@@ -142,6 +195,13 @@ describe('serviços do cardápio do painel', () => {
   it.each([
     ['excluirCategoria', () => excluirCategoria('token-acesso', id), 409, 'CATEGORIA_COM_PRODUTOS'],
     ['ordenarCategorias', () => ordenarCategorias('token-acesso', { ids: [id] }), 422, 'ORDEM_INVALIDA'],
+    [
+      'atualizarGrupoOpcoes',
+      () => atualizarGrupoOpcoes('token-acesso', grupoId, corpoGrupo),
+      404,
+      'OPCAO_NAO_ENCONTRADA',
+    ],
+    ['excluirGrupoOpcoes', () => excluirGrupoOpcoes('token-acesso', grupoId), 404, 'GRUPO_OPCOES_NAO_ENCONTRADO'],
   ] as const)('%s converte o erro %i em ErroApi %s', async (_nome, chamar, status, codigo) => {
     simularRespostasApi([status, respostaErro(codigo, 'Mensagem da API.')]);
 

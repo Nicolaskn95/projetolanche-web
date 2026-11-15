@@ -1,12 +1,20 @@
 import {
+  type AtualizarGrupoOpcoesEntrada,
   type CardapioPainel,
   type Categoria,
+  type CriarGrupoOpcoesEntrada,
   type DefinirCategoriaAtivaEntrada,
+  type DefinirOpcaoEsgotadaEntrada,
+  type GrupoOpcoes,
   type OrdenarEntrada,
   rotaAtualizarCategoria,
+  rotaAtualizarGrupoOpcoes,
   rotaCriarCategoria,
+  rotaCriarGrupoOpcoes,
   rotaDefinirCategoriaAtiva,
+  rotaDefinirOpcaoEsgotada,
   rotaExcluirCategoria,
+  rotaExcluirGrupoOpcoes,
   rotaObterCardapioPainel,
   rotaOrdenarCategorias,
   type SalvarCategoriaEntrada,
@@ -54,4 +62,36 @@ export function excluirCategoria(tokenAcesso: string, categoriaId: string): Prom
 /** `PUT /api/painel/cardapio/ordenacao/categorias`: `ids` traz todas as categorias, na nova ordem. */
 export function ordenarCategorias(tokenAcesso: string, corpo: OrdenarEntrada): Promise<void> {
   return chamarRotaSemCorpo(rotaOrdenarCategorias, { tokenAcesso, corpo });
+}
+
+/** `POST /api/painel/cardapio/grupos-opcoes`: cria o grupo com as opções, ainda fora de produto. */
+export function criarGrupoOpcoes(tokenAcesso: string, corpo: CriarGrupoOpcoesEntrada): Promise<GrupoOpcoes> {
+  return chamarRotaComCorpo(rotaCriarGrupoOpcoes, { tokenAcesso, corpo });
+}
+
+/**
+ * `PUT /api/painel/cardapio/grupos-opcoes/:grupoId`: a lista `opcoes` substitui a atual, na
+ * ordem enviada. Opção com `id` é mantida; sem `id` é criada; a que não vier é excluída.
+ */
+export function atualizarGrupoOpcoes(
+  tokenAcesso: string,
+  grupoId: string,
+  corpo: AtualizarGrupoOpcoesEntrada,
+): Promise<GrupoOpcoes> {
+  return chamarRotaComCorpo(rotaAtualizarGrupoOpcoes, { tokenAcesso, parametros: { grupoId }, corpo });
+}
+
+/** `PATCH .../grupos-opcoes/:grupoId/opcoes/:opcaoId/esgotada`: devolve o grupo inteiro. */
+export function definirOpcaoEsgotada(
+  tokenAcesso: string,
+  grupoId: string,
+  opcaoId: string,
+  corpo: DefinirOpcaoEsgotadaEntrada,
+): Promise<GrupoOpcoes> {
+  return chamarRotaComCorpo(rotaDefinirOpcaoEsgotada, { tokenAcesso, parametros: { grupoId, opcaoId }, corpo });
+}
+
+/** `DELETE /api/painel/cardapio/grupos-opcoes/:grupoId`: tira o grupo também dos produtos. */
+export function excluirGrupoOpcoes(tokenAcesso: string, grupoId: string): Promise<void> {
+  return chamarRotaSemCorpo(rotaExcluirGrupoOpcoes, { tokenAcesso, parametros: { grupoId } });
 }
