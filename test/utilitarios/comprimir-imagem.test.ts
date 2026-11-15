@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LARGURA_MAXIMA_IMAGEM_PX, TAMANHO_MAXIMO_IMAGEM_BYTES } from '@/contratos';
 import {
   comprimirImagem,
+  ErroLeituraImagem,
   ladoMaximoParaLargura,
   problemaDaImagem,
 } from '@/utilitarios/comprimir-imagem';
@@ -86,5 +87,17 @@ describe('comprimirImagem', () => {
     const resultado = await comprimirImagem(arquivo('logo', 'image/png'));
 
     expect(resultado.name).toBe('logo.webp');
+  });
+
+  it.each([
+    ['a leitura das dimensões', () => vi.stubGlobal('createImageBitmap', vi.fn(async () => Promise.reject(new Error('x'))))],
+    ['a compressão', () => { simularDimensoes(10, 10); comprimirSimulado.mockRejectedValue(new Error('x')); }],
+  ])('falha em %s vira ErroLeituraImagem, com a mensagem para o usuário', async (_etapa, simular) => {
+    simular();
+
+    const erro = await comprimirImagem(arquivo('foto.png', 'image/png')).catch((e: unknown) => e);
+
+    expect(erro).toBeInstanceOf(ErroLeituraImagem);
+    expect(erro).toHaveProperty('message', 'Não foi possível ler esta imagem. Escolha outra.');
   });
 });

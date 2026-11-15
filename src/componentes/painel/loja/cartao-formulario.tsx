@@ -9,6 +9,8 @@ interface PropriedadesCartaoFormulario {
   /** Erro do formulário inteiro, mostrado no topo. */
   readonly erroGeral?: string;
   readonly enviando: boolean;
+  /** Trava o botão de salvar enquanto outra ação do mesmo cartão está em andamento. */
+  readonly travado?: boolean;
   /** Presente, aparece ao lado do botão como confirmação do último envio. */
   readonly avisoConcluido?: string;
   readonly rotuloBotao: string;
@@ -26,6 +28,7 @@ export function CartaoFormulario({
   descricao,
   erroGeral,
   enviando,
+  travado,
   avisoConcluido,
   rotuloBotao,
   textoEnviando,
@@ -49,7 +52,7 @@ export function CartaoFormulario({
       <AvisoErro mensagem={erroGeral} />
       {children}
       <div className="flex flex-col gap-3 border-t border-borda pt-6 sm:flex-row sm:items-center">
-        <Botao type="submit" textoCarregando={enviando ? textoEnviando : undefined}>
+        <Botao type="submit" disabled={travado} textoCarregando={enviando ? textoEnviando : undefined}>
           {rotuloBotao}
         </Botao>
         <p role="status" className="text-sm font-semibold text-texto-suave">

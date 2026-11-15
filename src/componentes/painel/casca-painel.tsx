@@ -16,6 +16,7 @@ import { useSessao } from '@/sessao/provedor-sessao';
 const ITENS_NAVEGACAO = [
   { href: '/painel', rotulo: 'Início' },
   { href: '/painel/loja', rotulo: 'Loja' },
+  { href: '/painel/aparencia', rotulo: 'Aparência' },
 ] as const;
 
 const ContextoSessaoLojista = createContext<SessaoLojista | null>(null);

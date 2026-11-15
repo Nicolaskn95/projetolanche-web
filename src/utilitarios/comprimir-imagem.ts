@@ -41,6 +41,14 @@ export function ladoMaximoParaLargura(largura: number, altura: number): number {
   return Math.floor(Math.max(largura, altura) * Math.min(1, LARGURA_MAXIMA_IMAGEM_PX / largura));
 }
 
+/** O navegador não conseguiu ler ou converter a imagem (arquivo corrompido, por exemplo). */
+export class ErroLeituraImagem extends Error {
+  constructor(causa: unknown) {
+    super('Não foi possível ler esta imagem. Escolha outra.', { cause: causa });
+    this.name = 'ErroLeituraImagem';
+  }
+}
+
 async function lerDimensoes(arquivo: File): Promise<{ largura: number; altura: number }> {
   const imagem = await createImageBitmap(arquivo);
   imagem.close();
@@ -52,11 +60,7 @@ function nomeWebp(nome: string): string {
   return `${nome.replace(/\.[^.]+$/, '')}.webp`;
 }
 
-/**
- * Converte para WebP com no máximo 800 px de largura. Roda sem web worker: com ele a
- * biblioteca baixaria o próprio código de um CDN externo.
- */
-export async function comprimirImagem(arquivo: File): Promise<File> {
+async function converterParaWebp(arquivo: File): Promise<File> {
   const { largura, altura } = await lerDimensoes(arquivo);
   const comprimido = await imageCompression(arquivo, {
     fileType: TIPO_WEBP,
@@ -65,4 +69,17 @@ export async function comprimirImagem(arquivo: File): Promise<File> {
     useWebWorker: false,
   });
   return new File([comprimido], nomeWebp(arquivo.name), { type: TIPO_WEBP });
+}
+
+/**
+ * Converte para WebP com no máximo 800 px de largura. Roda sem web worker: com ele a
+ * biblioteca baixaria o próprio código de um CDN externo. Qualquer falha do navegador vira
+ * `ErroLeituraImagem`, com a mensagem para mostrar.
+ */
+export async function comprimirImagem(arquivo: File): Promise<File> {
+  try {
+    return await converterParaWebp(arquivo);
+  } catch (erro) {
+    throw new ErroLeituraImagem(erro);
+  }
 }
