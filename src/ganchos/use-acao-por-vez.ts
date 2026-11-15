@@ -1,0 +1,49 @@
+'use client';
+
+import { useState } from 'react';
+
+import { useSessao } from '@/sessao/provedor-sessao';
+import { mensagemDoErro } from '@/utilitarios/erros-formulario';
+
+/** O que a lista diz depois da última ação: um anúncio para o leitor de tela, ou um erro. */
+export interface AvisoAcao {
+  readonly anuncio?: string;
+  readonly erro?: string;
+}
+
+/**
+ * Ações de uma lista do cardápio que não passam por formulário, uma de cada vez (`ocupado`):
+ * enquanto uma termina, as outras ficam travadas. `aoFalhar` decide o que mais fazer com o
+ * erro, além de mostrar a mensagem da API.
+ */
+export function useAcaoPorVez(aoFalhar?: (erro: unknown) => void) {
+  const { chamarAutenticado } = useSessao();
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState<AvisoAcao>({});
+
+  /** Chama a API; no sucesso, `aoConcluir` aplica a resposta e diz o anúncio. */
+  async function executar<R>(
+    chamada: (tokenAcesso: string) => Promise<R>,
+    aoConcluir: (resposta: R) => string,
+  ): Promise<boolean> {
+    setOcupado(true);
+    setAviso({ anuncio: 'Salvando…' });
+    try {
+      setAviso({ anuncio: aoConcluir(await chamarAutenticado(chamada)) });
+      return true;
+    } catch (erro) {
+      setAviso({ erro: mensagemDoErro(erro) });
+      aoFalhar?.(erro);
+      return false;
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  /** Para o que a lista faz por formulário (criar, editar) ser anunciado no mesmo lugar. */
+  function anunciar(anuncio: string) {
+    setAviso({ anuncio });
+  }
+
+  return { ocupado, aviso, executar, anunciar };
+}

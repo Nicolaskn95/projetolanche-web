@@ -5,22 +5,15 @@ import { useState } from 'react';
 import type { CardapioPainel, Categoria } from '@/contratos';
 import { ErroApi } from '@/servicos/api/erro-api';
 import { definirCategoriaAtiva, excluirCategoria, ordenarCategorias } from '@/servicos/cardapio.servico';
-import { useSessao } from '@/sessao/provedor-sessao';
 import {
   comCategoriaSalva,
   comCategoriasNaOrdem,
   idsComCategoriaMovida,
   semCategoria,
 } from '@/utilitarios/categorias-do-cardapio';
-import { mensagemDoErro } from '@/utilitarios/erros-formulario';
 
+import { useAcaoPorVez } from './use-acao-por-vez';
 import type { AcoesRecurso } from './use-recurso-da-sessao';
-
-/** O que a lista diz depois da última ação: um anúncio para o leitor de tela, ou um erro. */
-export interface AvisoCategorias {
-  readonly anuncio?: string;
-  readonly erro?: string;
-}
 
 /** A última categoria movida, para a linha dela pôr o foco de volta no botão usado. */
 export interface CategoriaMovida {
@@ -38,31 +31,12 @@ export function useAcoesCategorias(
   categorias: readonly Categoria[],
   { atualizar, recarregar }: AcoesRecurso<CardapioPainel>,
 ) {
-  const { chamarAutenticado } = useSessao();
-  const [ocupado, setOcupado] = useState(false);
-  const [aviso, setAviso] = useState<AvisoCategorias>({});
-  const [movida, setMovida] = useState<CategoriaMovida | null>(null);
-
-  /** Chama a API; no sucesso, `aoConcluir` aplica a resposta e diz o anúncio. */
-  async function executar<R>(
-    chamada: (tokenAcesso: string) => Promise<R>,
-    aoConcluir: (resposta: R) => string,
-  ): Promise<boolean> {
-    setOcupado(true);
-    setAviso({ anuncio: 'Salvando…' });
-    try {
-      setAviso({ anuncio: aoConcluir(await chamarAutenticado(chamada)) });
-      return true;
-    } catch (erro) {
-      setAviso({ erro: mensagemDoErro(erro) });
-      if (erro instanceof ErroApi && erro.codigo === 'ORDEM_INVALIDA') {
-        recarregar();
-      }
-      return false;
-    } finally {
-      setOcupado(false);
+  const { executar, ...resto } = useAcaoPorVez((erro) => {
+    if (erro instanceof ErroApi && erro.codigo === 'ORDEM_INVALIDA') {
+      recarregar();
     }
-  }
+  });
+  const [movida, setMovida] = useState<CategoriaMovida | null>(null);
 
   function alternarAtiva({ id, nome, ativa }: Categoria) {
     return executar(
@@ -98,10 +72,5 @@ export function useAcoesCategorias(
     );
   }
 
-  /** Para o que a lista faz por formulário (criar, renomear) ser anunciado no mesmo lugar. */
-  function anunciar(anuncio: string) {
-    setAviso({ anuncio });
-  }
-
-  return { ocupado, aviso, movida, alternarAtiva, excluir, mover, anunciar };
+  return { ...resto, movida, alternarAtiva, excluir, mover };
 }

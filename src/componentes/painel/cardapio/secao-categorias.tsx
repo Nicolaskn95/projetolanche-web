@@ -1,9 +1,8 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { CardapioPainel, Categoria } from '@/contratos';
-import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { useAcoesCategorias } from '@/ganchos/use-acoes-categorias';
 import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
 import { criarCategoria } from '@/servicos/cardapio.servico';
@@ -11,19 +10,11 @@ import { comCategoriaSalva } from '@/utilitarios/categorias-do-cardapio';
 
 import { FormularioNomeCategoria } from './formulario-nome-categoria';
 import { LinhaCategoria } from './linha-categoria';
+import { ListaVazia, SecaoCardapio } from './secao-cardapio';
 
 interface PropriedadesSecaoCategorias {
   readonly categorias: readonly Categoria[];
   readonly acoes: AcoesRecurso<CardapioPainel>;
-}
-
-function SemCategorias() {
-  return (
-    <div className="flex flex-col gap-1 rounded-xl border border-dashed border-borda px-5 py-8 text-center">
-      <p className="font-titulo text-lg font-bold">Nenhuma categoria ainda</p>
-      <p className="text-texto-suave">Comece pelas seções do seu cardápio, como Lanches, Porções e Bebidas.</p>
-    </div>
-  );
 }
 
 /**
@@ -32,7 +23,6 @@ function SemCategorias() {
  * mouse e teclado.
  */
 export function SecaoCategorias({ categorias, acoes }: PropriedadesSecaoCategorias) {
-  const idTitulo = useId();
   const titulo = useRef<HTMLHeadingElement>(null);
   // Cada criação troca o formulário por um novo, vazio e com o foco, pronto para a próxima.
   const [criadas, setCriadas] = useState(0);
@@ -51,32 +41,17 @@ export function SecaoCategorias({ categorias, acoes }: PropriedadesSecaoCategori
   }
 
   return (
-    <section
-      aria-labelledby={idTitulo}
-      className="flex flex-col gap-6 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8"
+    <SecaoCardapio
+      titulo="Categorias"
+      descricao="A ordem daqui é a ordem do cardápio. Categoria pausada some do cardápio do cliente, junto com os produtos dela, até você retomar."
+      aviso={aviso}
+      refTitulo={titulo}
     >
-      <div className="flex flex-col gap-1.5">
-        <h2
-          ref={titulo}
-          id={idTitulo}
-          tabIndex={-1}
-          className="font-titulo text-xl font-bold tracking-tight focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-texto md:text-2xl"
-        >
-          Categorias
-        </h2>
-        <p className="max-w-prose text-base leading-relaxed text-texto-suave">
-          A ordem daqui é a ordem do cardápio. Categoria pausada some do cardápio do cliente, junto
-          com os produtos dela, até você retomar.
-        </p>
-      </div>
-
-      <AvisoErro mensagem={aviso.erro} />
-      <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
-        {aviso.anuncio}
-      </p>
-
       {categorias.length === 0 ? (
-        <SemCategorias />
+        <ListaVazia
+          titulo="Nenhuma categoria ainda"
+          texto="Comece pelas seções do seu cardápio, como Lanches, Porções e Bebidas."
+        />
       ) : (
         <ol className="flex flex-col gap-2">
           {categorias.map((categoria, indice) => (
@@ -113,6 +88,6 @@ export function SecaoCategorias({ categorias, acoes }: PropriedadesSecaoCategori
           }}
         />
       </div>
-    </section>
+    </SecaoCardapio>
   );
 }

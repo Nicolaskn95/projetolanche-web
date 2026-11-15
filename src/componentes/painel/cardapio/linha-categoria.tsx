@@ -4,11 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { Categoria } from '@/contratos';
 import type { CategoriaMovida } from '@/ganchos/use-acoes-categorias';
+import { useFocoDeVolta } from '@/ganchos/use-foco-de-volta';
 import { atualizarCategoria } from '@/servicos/cardapio.servico';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
 import { BotaoLinha } from './botao-linha';
+import { ConfirmacaoExclusao } from './confirmacao-exclusao';
 import { FormularioNomeCategoria } from './formulario-nome-categoria';
+import { Seta } from './seta';
 
 type Modo = 'vendo' | 'renomeando' | 'confirmando';
 
@@ -47,39 +50,6 @@ function NomeCategoria({ nome, ativa }: Pick<Categoria, 'nome' | 'ativa'>) {
   );
 }
 
-function Seta({ sentido }: { readonly sentido: 'cima' | 'baixo' }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 shrink-0 fill-none stroke-current stroke-2">
-      <path d={sentido === 'cima' ? 'M5 12.5 10 7.5l5 5' : 'M5 7.5l5 5 5-5'} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-interface PropriedadesConfirmacao {
-  readonly ocupado: boolean;
-  readonly aoConfirmar: () => void;
-  readonly aoCancelar: () => void;
-}
-
-/** A pergunta antes de excluir, com o foco em "Cancelar", a resposta segura. */
-function ConfirmacaoExclusao({ ocupado, aoConfirmar, aoCancelar }: PropriedadesConfirmacao) {
-  return (
-    <div className="col-span-2 flex flex-wrap items-center gap-2">
-      <p className="text-sm font-semibold text-erro">Excluir esta categoria?</p>
-      <BotaoLinha
-        travado={ocupado}
-        variante="perigo"
-        onClick={aoConfirmar}
-      >
-        Confirmar exclusão
-      </BotaoLinha>
-      <BotaoLinha travado={false} autoFocus onClick={aoCancelar}>
-        Cancelar
-      </BotaoLinha>
-    </div>
-  );
-}
-
 interface PropriedadesAcoesCategoria
   extends Pick<PropriedadesLinhaCategoria, 'categoria' | 'posicao' | 'total' | 'ocupado' | 'movida'> {
   readonly aoMover: (deslocamento: -1 | 1) => void;
@@ -87,7 +57,7 @@ interface PropriedadesAcoesCategoria
   readonly aoAbrirRenomear: () => void;
   readonly aoAbrirExclusao: () => void;
   /** Ref de cada botão que abre um modo da linha, para receber o foco quando ela volta. */
-  readonly refDeVolta: (botao: BotaoDeVolta) => (elemento: HTMLButtonElement | null) => void;
+  readonly refDeVolta: (botao: BotaoDeVolta) => (elemento: HTMLElement | null) => void;
 }
 
 /** Os botões da categoria: subir, descer, renomear, pausar ou retomar, e excluir. */
@@ -174,21 +144,11 @@ export function LinhaCategoria({
   ...resto
 }: PropriedadesLinhaCategoria) {
   const [modo, setModo] = useState<Modo>('vendo');
-  const botaoDeVolta = useRef<BotaoDeVolta | null>(null);
+  const { marcar, refDeVolta } = useFocoDeVolta<BotaoDeVolta>();
 
   function voltar(botao: BotaoDeVolta) {
-    botaoDeVolta.current = botao;
+    marcar(botao);
     setModo('vendo');
-  }
-
-  /** Ref do botão: recebe o foco se a linha acabou de voltar para ele. */
-  function refDeVolta(botao: BotaoDeVolta) {
-    return (elemento: HTMLButtonElement | null) => {
-      if (elemento && botaoDeVolta.current === botao) {
-        botaoDeVolta.current = null;
-        elemento.focus();
-      }
-    };
   }
 
   async function confirmarExclusao() {
@@ -237,6 +197,8 @@ export function LinhaCategoria({
 
       {modo === 'confirmando' && (
         <ConfirmacaoExclusao
+          pergunta="Excluir esta categoria?"
+          className="col-span-2"
           ocupado={resto.ocupado}
           aoConfirmar={() => void confirmarExclusao()}
           aoCancelar={() => voltar('excluir')}
