@@ -78,6 +78,7 @@ function ProdutosDaCategoria({
               acabouDeSerEditado={ultimoEditado === produto.id}
               {...listas}
               aoSalvar={aoEditar}
+              aoMudarFoto={guardar}
               aoAlternarEsgotado={(alvo) => void alternarEsgotado(alvo)}
               aoMover={(alvo, deslocamento) => void mover(alvo, categoria.nome, deslocamento)}
               aoExcluir={aoExcluir}
@@ -87,7 +88,8 @@ function ProdutosDaCategoria({
       )}
 
       {criando ? (
-        <div className="rounded-xl border border-texto/40 p-4 md:p-6">
+        <div className="flex flex-col gap-4 rounded-xl border border-texto/40 p-4 md:p-6">
+          <p className="text-sm text-texto-suave">Depois de criar o produto, use Editar para enviar a foto.</p>
           <FormularioProduto
             titulo={`Novo produto em ${categoria.nome}`}
             categoriaId={categoria.id}

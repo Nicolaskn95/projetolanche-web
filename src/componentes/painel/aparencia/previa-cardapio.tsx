@@ -42,7 +42,7 @@ export function PreviaCardapio({ nome, logoUrl, corPrincipal }: PropriedadesPrev
                 {nome.charAt(0).toUpperCase()}
               </span>
             ) : (
-              <ImagemArmazenada url={logoUrl} descricao={`Logo de ${nome}`} lado={56} className="p-1" />
+              <ImagemArmazenada url={logoUrl} descricao={`Logo de ${nome}`} lado={56} ajuste="contida" className="p-1" />
             )}
           </div>
           <p className="font-titulo text-lg leading-tight font-bold break-words">{nome}</p>

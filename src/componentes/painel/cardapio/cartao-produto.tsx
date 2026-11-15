@@ -5,13 +5,16 @@ import { useState } from 'react';
 import type { Produto } from '@/contratos';
 import type { ProdutoMovido } from '@/ganchos/use-acoes-produtos';
 import { useFocoDeVolta } from '@/ganchos/use-foco-de-volta';
+import { ImagemArmazenada } from '@/componentes/base/imagem-armazenada';
 import { atualizarProduto } from '@/servicos/cardapio.servico';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
+import { IconeImagem } from '../imagem/icone-imagem';
 import { BotaoLinha } from './botao-linha';
 import { BotoesDeOrdem } from './botoes-de-ordem';
 import { ConfirmacaoExclusao } from './confirmacao-exclusao';
+import { FotoDoProduto } from './foto-do-produto';
 import { FormularioProduto, type PropriedadesListasDoProduto } from './formulario-produto';
 import { MarcaDeEstado } from './marca-de-estado';
 
@@ -37,10 +40,28 @@ export interface PropriedadesCartaoProduto extends PropriedadesListasDoProduto {
    */
   readonly acabouDeSerEditado: boolean;
   readonly aoSalvar: (produto: Produto) => void;
+  /** A foto mudou na edição: guarda o produto sem fechar o formulário. */
+  readonly aoMudarFoto: (produto: Produto) => void;
   readonly aoAlternarEsgotado: (produto: Produto) => void;
   readonly aoMover: (produto: Produto, deslocamento: -1 | 1) => void;
   /** Resolve com `true` se o produto foi excluído. */
   readonly aoExcluir: (produto: Produto) => Promise<boolean>;
+}
+
+/** A foto pequena do produto, ou o ícone de imagem quando ele ainda não tem foto. */
+function MiniaturaProduto({ nome, fotoUrl }: Pick<Produto, 'nome' | 'fotoUrl'>) {
+  return (
+    <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-borda bg-fundo">
+      {fotoUrl === null ? (
+        <>
+          <IconeImagem className="size-6" />
+          <span className="sr-only">Sem foto</span>
+        </>
+      ) : (
+        <ImagemArmazenada url={fotoUrl} descricao={`Foto de ${nome}`} lado={64} ajuste="cortada" />
+      )}
+    </div>
+  );
 }
 
 /** Nome, preço, descrição e grupos: o que o cliente vai ler sobre o produto. */
@@ -84,6 +105,7 @@ export function CartaoProduto({
   movido,
   acabouDeSerEditado,
   aoSalvar,
+  aoMudarFoto,
   aoAlternarEsgotado,
   aoMover,
   aoExcluir,
@@ -107,7 +129,8 @@ export function CartaoProduto({
 
   if (modo === 'editando') {
     return (
-      <li aria-label={nome} data-produto="" className="rounded-xl border border-texto/40 bg-superficie p-4 md:p-6">
+      <li aria-label={nome} data-produto="" className="flex flex-col gap-5 rounded-xl border border-texto/40 bg-superficie p-4 md:p-6">
+        <FotoDoProduto produto={produto} aoMudar={aoMudarFoto} />
         <FormularioProduto
           titulo={`Editar ${nome}`}
           produto={produto}
@@ -134,7 +157,10 @@ export function CartaoProduto({
         esgotado ? 'border-dashed border-texto-suave/60 bg-fundo' : 'border-borda bg-superficie',
       )}
     >
-      <ResumoProduto produto={produto} nomesDosGrupos={nomesDosGrupos} />
+      <div className="flex min-w-0 flex-1 gap-4">
+        <MiniaturaProduto nome={nome} fotoUrl={produto.fotoUrl} />
+        <ResumoProduto produto={produto} nomesDosGrupos={nomesDosGrupos} />
+      </div>
 
       {modo === 'confirmando' ? (
         <ConfirmacaoExclusao

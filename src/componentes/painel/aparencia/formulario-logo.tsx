@@ -47,6 +47,7 @@ export function FormularioLogo({ loja, aoMudarLoja }: PropriedadesFormularioLogo
         envio={envio}
         imagemUrl={loja.logoUrl}
         descricaoImagem="Logo atual"
+        ajuste="contida"
         rotuloCampo="Imagem do logo"
         textoSemImagem="Sua loja ainda não tem logo."
         rotuloRemover="Remover logo"

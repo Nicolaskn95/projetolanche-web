@@ -2,11 +2,20 @@ import Image from 'next/image';
 
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
+/** `contida`: a imagem inteira dentro do quadro (logo). `cortada`: cobre o quadro (foto). */
+export type AjusteImagem = 'contida' | 'cortada';
+
+const CLASSE_DO_AJUSTE: Readonly<Record<AjusteImagem, string>> = {
+  contida: 'object-contain',
+  cortada: 'object-cover',
+};
+
 interface PropriedadesImagemArmazenada {
   readonly url: string;
   readonly descricao: string;
   /** Lado do quadro em pixels, para o navegador reservar o espaço. */
   readonly lado: number;
+  readonly ajuste: AjusteImagem;
   readonly className?: string;
 }
 
@@ -15,7 +24,7 @@ interface PropriedadesImagemArmazenada {
  * do Next.js: o back-end já grava em WebP com no máximo 800 px de largura (seção 10 do
  * ARQUITETURA.md).
  */
-export function ImagemArmazenada({ url, descricao, lado, className }: PropriedadesImagemArmazenada) {
+export function ImagemArmazenada({ url, descricao, lado, ajuste, className }: PropriedadesImagemArmazenada) {
   return (
     <Image
       src={url}
@@ -23,7 +32,7 @@ export function ImagemArmazenada({ url, descricao, lado, className }: Propriedad
       width={lado}
       height={lado}
       unoptimized
-      className={juntarClasses('size-full object-contain', className)}
+      className={juntarClasses('size-full', CLASSE_DO_AJUSTE[ajuste], className)}
     />
   );
 }
