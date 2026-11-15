@@ -1,4 +1,4 @@
-import type { CardapioPublico, ProdutoPublico } from '@/contratos';
+import type { CardapioPublico, GrupoOpcoesPublico, ProdutoPublico } from '@/contratos';
 import { semanaFechada } from '@/utilitarios/horario';
 
 /*
@@ -46,6 +46,91 @@ export const produtoRefrigerante: ProdutoPublico = {
   preco: 600,
   esgotado: false,
   gruposOpcoes: [],
+};
+
+/** Pão obrigatório (escolha 1), com uma opção esgotada. */
+export const grupoPao: GrupoOpcoesPublico = {
+  id: '65f1a2b3c4d5e6f708192c11',
+  nome: 'Pão',
+  minimo: 1,
+  maximo: 1,
+  opcoes: [
+    { id: '65f1a2b3c4d5e6f708192d11', nome: 'Brioche', precoAdicional: 0, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192d12', nome: 'Australiano', precoAdicional: 200, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192d13', nome: 'Sem glúten', precoAdicional: 300, esgotada: true },
+  ],
+};
+
+/** Adicionais opcionais, até 2, com uma opção esgotada. */
+export const grupoAdicionais: GrupoOpcoesPublico = {
+  id: '65f1a2b3c4d5e6f708192c12',
+  nome: 'Adicionais',
+  minimo: 0,
+  maximo: 2,
+  opcoes: [
+    { id: '65f1a2b3c4d5e6f708192d21', nome: 'Bacon', precoAdicional: 400, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192d22', nome: 'Ovo', precoAdicional: 250, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192d23', nome: 'Cheddar', precoAdicional: 300, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192d24', nome: 'Picles', precoAdicional: 150, esgotada: true },
+  ],
+};
+
+/** Molhos: de 2 a 3 escolhas. */
+export const grupoMolhos: GrupoOpcoesPublico = {
+  id: '65f1a2b3c4d5e6f708192c13',
+  nome: 'Molhos',
+  minimo: 2,
+  maximo: 3,
+  opcoes: [
+    { id: '65f1a2b3c4d5e6f708192d31', nome: 'Maionese verde', precoAdicional: 0, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192d32', nome: 'Barbecue', precoAdicional: 0, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192d33', nome: 'Mostarda e mel', precoAdicional: 100, esgotada: false },
+  ],
+};
+
+/** Embalagem opcional de uma escolha só: marcar outra troca a escolha. */
+export const grupoEmbalagem: GrupoOpcoesPublico = {
+  id: '65f1a2b3c4d5e6f708192c14',
+  nome: 'Embalagem',
+  minimo: 0,
+  maximo: 1,
+  opcoes: [
+    { id: '65f1a2b3c4d5e6f708192d41', nome: 'Caixa', precoAdicional: 100, esgotada: false },
+    { id: '65f1a2b3c4d5e6f708192d42', nome: 'Papel', precoAdicional: 0, esgotada: false },
+  ],
+};
+
+/** Produto montável com pão obrigatório e adicionais opcionais. */
+export const produtoMonteSeuLanche: ProdutoPublico = {
+  id: '65f1a2b3c4d5e6f708192b04',
+  nome: 'Monte seu lanche',
+  descricao: 'Hambúrguer de 150 g com o pão e os adicionais que você escolher.',
+  fotoUrl: `${URL_IMAGENS}/produtos/monte-seu-lanche.webp`,
+  preco: 2200,
+  esgotado: false,
+  gruposOpcoes: [grupoPao, grupoAdicionais],
+};
+
+/** Disponível, mas o grupo obrigatório não tem opções suficientes (dúvida 2). */
+export const produtoAcaiSemFrutas: ProdutoPublico = {
+  id: '65f1a2b3c4d5e6f708192b05',
+  nome: 'Açaí com frutas',
+  descricao: '',
+  fotoUrl: null,
+  preco: 1800,
+  esgotado: false,
+  gruposOpcoes: [
+    {
+      id: '65f1a2b3c4d5e6f708192c15',
+      nome: 'Frutas',
+      minimo: 2,
+      maximo: 3,
+      opcoes: [
+        { id: '65f1a2b3c4d5e6f708192d51', nome: 'Banana', precoAdicional: 0, esgotada: false },
+        { id: '65f1a2b3c4d5e6f708192d52', nome: 'Morango', precoAdicional: 0, esgotada: true },
+      ],
+    },
+  ],
 };
 
 /** Loja aberta, com logo, duas categorias e um produto esgotado. */
