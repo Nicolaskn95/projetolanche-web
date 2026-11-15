@@ -1,15 +1,18 @@
 'use client';
 
-import { TelaDaLoja } from '../tela-da-loja';
+import { obterLoja } from '@/servicos/lojas.servico';
+
+import { TelaDoPainel } from '../tela-do-painel';
 import { FormularioDadosLoja } from './formulario-dados-loja';
 import { FormularioHorariosLoja } from './formulario-horarios-loja';
 
 /** Dados e horários da loja da sessão (RF23). Busca a loja ao abrir; cada parte salva sozinha. */
 export function TelaLoja() {
   return (
-    <TelaDaLoja
+    <TelaDoPainel
       titulo="Sua loja"
       descricao="Como o cliente fala com você, onde a loja fica e quando ela atende."
+      buscar={obterLoja}
       textoCarregando="Carregando os dados da loja…"
       tituloFalha="Não foi possível abrir os dados da loja"
     >
@@ -19,6 +22,6 @@ export function TelaLoja() {
           <FormularioHorariosLoja inicial={loja.horarios} />
         </div>
       )}
-    </TelaDaLoja>
+    </TelaDoPainel>
   );
 }

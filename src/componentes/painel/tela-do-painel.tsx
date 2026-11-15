@@ -2,34 +2,36 @@
 
 import type { ReactNode } from 'react';
 
-import type { LojaPainel } from '@/contratos';
 import { Botao } from '@/componentes/base/botao';
 import { Girador } from '@/componentes/base/girador';
 import { QuadroAviso } from '@/componentes/base/quadro-aviso';
-import { useLojaDaSessao } from '@/ganchos/use-loja-da-sessao';
+import { type AcoesRecurso, useRecursoDaSessao } from '@/ganchos/use-recurso-da-sessao';
 
-interface PropriedadesTelaDaLoja {
+interface PropriedadesTelaDoPainel<T> {
   readonly titulo: string;
   readonly descricao: string;
-  /** Texto enquanto a loja carrega e título do aviso quando ela não abre. */
+  /** Função de serviço que busca o que a tela mostra (a loja, o cardápio). */
+  readonly buscar: (tokenAcesso: string) => Promise<T>;
+  /** Texto enquanto o recurso carrega e título do aviso quando ele não abre. */
   readonly textoCarregando: string;
   readonly tituloFalha: string;
-  /** O conteúdo com a loja carregada; `trocarLoja` guarda a loja devolvida ao salvar. */
-  readonly children: (loja: LojaPainel, trocarLoja: (loja: LojaPainel) => void) => ReactNode;
+  /** O conteúdo com o recurso carregado. */
+  readonly children: (valor: T, acoes: AcoesRecurso<T>) => ReactNode;
 }
 
 /**
- * Tela do painel sobre a loja da sessão: título, e o conteúdo depois que a loja carrega,
- * com o aviso de carregando e o de falha com "Tentar de novo".
+ * Tela do painel sobre um recurso da sessão: título, e o conteúdo depois que o recurso
+ * carrega, com o aviso de carregando e o de falha com "Tentar de novo".
  */
-export function TelaDaLoja({
+export function TelaDoPainel<T>({
   titulo,
   descricao,
+  buscar,
   textoCarregando,
   tituloFalha,
   children,
-}: PropriedadesTelaDaLoja) {
-  const { estado, tentarDeNovo, trocarLoja } = useLojaDaSessao();
+}: PropriedadesTelaDoPainel<T>) {
+  const { estado, tentarDeNovo, acoes } = useRecursoDaSessao(buscar);
 
   function conteudo() {
     if (estado.situacao === 'carregando') {
@@ -49,7 +51,7 @@ export function TelaDaLoja({
         </QuadroAviso>
       );
     }
-    return children(estado.loja, trocarLoja);
+    return children(estado.valor, acoes);
   }
 
   return (

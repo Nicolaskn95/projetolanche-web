@@ -3,8 +3,9 @@
 import { useState } from 'react';
 
 import type { LojaPainel } from '@/contratos';
+import { obterLoja } from '@/servicos/lojas.servico';
 
-import { TelaDaLoja } from '../tela-da-loja';
+import { TelaDoPainel } from '../tela-do-painel';
 import { FormularioCor } from './formulario-cor';
 import { FormularioLogo } from './formulario-logo';
 import { PreviaCardapio } from './previa-cardapio';
@@ -38,13 +39,16 @@ function ConteudoAparencia({ loja, trocarLoja }: PropriedadesConteudo) {
 /** Logo e cor principal do cardápio da loja da sessão (RF12), com prévia. */
 export function TelaAparencia() {
   return (
-    <TelaDaLoja
+    <TelaDoPainel
       titulo="Aparência"
       descricao="O logo e a cor que o cliente vê no seu cardápio."
+      buscar={obterLoja}
       textoCarregando="Carregando a aparência da loja…"
       tituloFalha="Não foi possível abrir a aparência da loja"
     >
-      {(loja, trocarLoja) => <ConteudoAparencia loja={loja} trocarLoja={trocarLoja} />}
-    </TelaDaLoja>
+      {(loja, { atualizar }) => (
+        <ConteudoAparencia loja={loja} trocarLoja={(salva) => atualizar(() => salva)} />
+      )}
+    </TelaDoPainel>
   );
 }
