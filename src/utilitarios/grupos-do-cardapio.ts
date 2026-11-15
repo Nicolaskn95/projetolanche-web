@@ -50,3 +50,12 @@ export function descreverUsoDoGrupo(quantidadeProdutos: number): string {
     ? 'Ainda não está em nenhum produto'
     : `Usado em ${contagem(quantidadeProdutos, 'produto', 'produtos')}`;
 }
+
+/** A pergunta antes de excluir: o grupo também sai dos produtos que o usam. */
+export function perguntaDeExclusao({ nome, quantidadeProdutos }: GrupoOpcoes): string {
+  if (quantidadeProdutos === 0) {
+    return 'Excluir este grupo?';
+  }
+  const sai = quantidadeProdutos === 1 ? 'sai dele' : 'sai deles';
+  return `${nome} está em ${contagem(quantidadeProdutos, 'produto', 'produtos')} e ${sai}. Excluir mesmo assim?`;
+}

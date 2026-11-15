@@ -4,6 +4,7 @@ import {
   comGrupoSalvo,
   descreverRegraDoGrupo,
   descreverUsoDoGrupo,
+  perguntaDeExclusao,
   semGrupo,
 } from '@/utilitarios/grupos-do-cardapio';
 
@@ -74,5 +75,15 @@ describe('descreverUsoDoGrupo', () => {
     [4, 'Usado em 4 produtos'],
   ])('%i produtos: "%s"', (quantidadeProdutos, texto) => {
     expect(descreverUsoDoGrupo(quantidadeProdutos)).toBe(texto);
+  });
+});
+
+describe('perguntaDeExclusao', () => {
+  it.each([
+    [0, 'Excluir este grupo?'],
+    [1, 'Adicionais está em 1 produto e sai dele. Excluir mesmo assim?'],
+    [3, 'Adicionais está em 3 produtos e sai deles. Excluir mesmo assim?'],
+  ])('grupo em %i produtos: "%s"', (quantidadeProdutos, texto) => {
+    expect(perguntaDeExclusao({ ...grupoAdicionais, quantidadeProdutos })).toBe(texto);
   });
 });
