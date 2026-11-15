@@ -18,12 +18,14 @@ import {
   rotaDefinirCategoriaAtiva,
   rotaDefinirOpcaoEsgotada,
   rotaDefinirProdutoEsgotado,
+  rotaEnviarFotoProduto,
   rotaExcluirCategoria,
   rotaExcluirGrupoOpcoes,
   rotaExcluirProduto,
   rotaObterCardapioPainel,
   rotaOrdenarCategorias,
   rotaOrdenarProdutos,
+  rotaRemoverFotoProduto,
   type SalvarCategoriaEntrada,
   type SalvarProdutoEntrada,
 } from '@/contratos';
@@ -137,4 +139,21 @@ export function excluirProduto(tokenAcesso: string, produtoId: string): Promise<
 /** `PUT .../ordenacao/categorias/:categoriaId/produtos`: `ids` traz todos os produtos da categoria. */
 export function ordenarProdutos(tokenAcesso: string, categoriaId: string, corpo: OrdenarEntrada): Promise<void> {
   return chamarRotaSemCorpo(rotaOrdenarProdutos, { tokenAcesso, parametros: { categoriaId }, corpo });
+}
+
+/**
+ * `PUT /api/painel/cardapio/produtos/:produtoId/foto`: envia ou troca a foto do produto já
+ * criado. O arquivo já vai comprimido (`comprimirImagem`), no campo definido pelo contrato.
+ */
+export function enviarFotoProduto(tokenAcesso: string, produtoId: string, foto: Blob): Promise<Produto> {
+  return chamarRotaComCorpo(rotaEnviarFotoProduto, {
+    tokenAcesso,
+    parametros: { produtoId },
+    arquivo: { campo: rotaEnviarFotoProduto.entrada.arquivo.campo, conteudo: foto },
+  });
+}
+
+/** `DELETE /api/painel/cardapio/produtos/:produtoId/foto`: tira a foto. Responde 204, mesmo sem foto. */
+export function removerFotoProduto(tokenAcesso: string, produtoId: string): Promise<void> {
+  return chamarRotaSemCorpo(rotaRemoverFotoProduto, { tokenAcesso, parametros: { produtoId } });
 }

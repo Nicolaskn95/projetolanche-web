@@ -11,12 +11,14 @@ import {
   definirCategoriaAtiva,
   definirOpcaoEsgotada,
   definirProdutoEsgotado,
+  enviarFotoProduto,
   excluirCategoria,
   excluirGrupoOpcoes,
   excluirProduto,
   obterCardapioPainel,
   ordenarCategorias,
   ordenarProdutos,
+  removerFotoProduto,
 } from '@/servicos/cardapio.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
@@ -190,7 +192,16 @@ const servicosSemCorpo = [
     caminho: `/api/painel/cardapio/ordenacao/categorias/${id}/produtos`,
     corpoEnviado: { ids: [produtoId] },
   },
+  {
+    nome: 'removerFotoProduto',
+    chamar: () => removerFotoProduto('token-acesso', produtoId),
+    metodo: 'DELETE',
+    caminho: `/api/painel/cardapio/produtos/${produtoId}/foto`,
+    corpoEnviado: undefined,
+  },
 ] as const;
+
+const foto = new File([new Uint8Array(3)], 'foto.webp', { type: 'image/webp' });
 
 const todos = [...servicosComCorpo, ...servicosSemCorpo];
 
@@ -268,9 +279,41 @@ describe('serviços do cardápio do painel', () => {
     ['criarProduto', () => criarProduto('token-acesso', corpoProduto), 404, 'GRUPO_OPCOES_NAO_ENCONTRADO'],
     ['atualizarProduto', () => atualizarProduto('token-acesso', produtoId, corpoProduto), 404, 'CATEGORIA_NAO_ENCONTRADA'],
     ['ordenarProdutos', () => ordenarProdutos('token-acesso', id, { ids: [produtoId] }), 422, 'ORDEM_INVALIDA'],
+    ['enviarFotoProduto', () => enviarFotoProduto('token-acesso', produtoId, foto), 413, 'IMAGEM_MUITO_GRANDE'],
+    ['enviarFotoProduto', () => enviarFotoProduto('token-acesso', produtoId, foto), 415, 'FORMATO_IMAGEM_INVALIDO'],
+    ['removerFotoProduto', () => removerFotoProduto('token-acesso', produtoId), 404, 'PRODUTO_NAO_ENCONTRADO'],
   ] as const)('%s converte o erro %i em ErroApi %s', async (_nome, chamar, status, codigo) => {
     simularRespostasApi([status, respostaErro(codigo, 'Mensagem da API.')]);
 
     await expect(chamar()).rejects.toMatchObject({ codigo, status });
+  });
+});
+
+describe('serviço da foto do produto', () => {
+  const produtoComFoto = { ...produtoXSalada, fotoUrl: 'http://imagens.teste/loja/produtos/p/a.webp' };
+
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('enviarFotoProduto envia o arquivo no campo do contrato, com o token, e devolve o produto validado', async () => {
+    const fetchSimulado = simularRespostasApi([200, { ...produtoComFoto, campoExtra: 'ignorado' }]);
+
+    await expect(enviarFotoProduto('token-acesso', produtoId, foto)).resolves.toEqual(produtoComFoto);
+
+    const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
+    expect(url).toBe(`${URL_API_TESTE}/api/painel/cardapio/produtos/${produtoId}/foto`);
+    expect(opcoes.method).toBe('PUT');
+    expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso');
+    const formulario = opcoes.body as FormData;
+    expect([...formulario.keys()]).toEqual(['arquivo']);
+    expect(formulario.get('arquivo')).toBeInstanceOf(File);
+    expect(url).not.toContain('tenantId');
+  });
+
+  it('enviarFotoProduto recusa uma resposta fora do contrato', async () => {
+    simularRespostasApi([200, { ...produtoComFoto, fotoUrl: 'sem url' }]);
+
+    await expect(enviarFotoProduto('token-acesso', produtoId, foto)).rejects.toBeInstanceOf(ErroRespostaForaDoContrato);
   });
 });
