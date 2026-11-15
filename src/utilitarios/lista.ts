@@ -24,3 +24,10 @@ export function idsComItemMovido(
   const ids = itens.map((item) => item.id);
   return comItemMovido(ids, ids.indexOf(id), deslocamento);
 }
+
+/** O item devolvido pela API: troca no lugar o que tem o mesmo `id`, ou entra no fim se é novo. */
+export function comItemSalvo<T extends { readonly id: string }>(itens: readonly T[], salvo: T): T[] {
+  return itens.some((item) => item.id === salvo.id)
+    ? itens.map((item) => (item.id === salvo.id ? salvo : item))
+    : [...itens, salvo];
+}

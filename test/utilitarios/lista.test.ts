@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { comItemMovido, idsComItemMovido } from '@/utilitarios/lista';
+import { comItemMovido, comItemSalvo, idsComItemMovido } from '@/utilitarios/lista';
 
 describe('comItemMovido', () => {
   const lista = ['a', 'b', 'c'] as const;
@@ -30,5 +30,20 @@ describe('idsComItemMovido', () => {
     ['o último não desce', 'c', 1],
   ] as const)('%s: a ordem fica como está', (_caso, id, deslocamento) => {
     expect(idsComItemMovido(itens, id, deslocamento)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('comItemSalvo', () => {
+  const itens = [
+    { id: 'a', nome: 'A' },
+    { id: 'b', nome: 'B' },
+  ];
+
+  it('troca no lugar o item que já existe e põe o novo no fim', () => {
+    expect(comItemSalvo(itens, { id: 'a', nome: 'A2' })).toEqual([
+      { id: 'a', nome: 'A2' },
+      { id: 'b', nome: 'B' },
+    ]);
+    expect(comItemSalvo(itens, { id: 'c', nome: 'C' }).map((item) => item.id)).toEqual(['a', 'b', 'c']);
   });
 });

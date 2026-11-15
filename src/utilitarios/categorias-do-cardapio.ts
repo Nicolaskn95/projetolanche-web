@@ -1,5 +1,7 @@
 import type { CardapioPainel, Categoria } from '@/contratos';
 
+import { comItemSalvo } from './lista';
+
 /*
  * Como o cardápio da tela de gestão muda depois de cada resposta da API sobre categorias.
  * A lista de categorias fica sempre na ordem do cardápio; o resto do cardápio não muda.
@@ -7,11 +9,7 @@ import type { CardapioPainel, Categoria } from '@/contratos';
 
 /** A categoria devolvida pela API: troca no lugar a que já existe, ou entra no fim se é nova. */
 export function comCategoriaSalva(cardapio: CardapioPainel, salva: Categoria): CardapioPainel {
-  const existe = cardapio.categorias.some((categoria) => categoria.id === salva.id);
-  const categorias = existe
-    ? cardapio.categorias.map((categoria) => (categoria.id === salva.id ? salva : categoria))
-    : [...cardapio.categorias, salva];
-  return { ...cardapio, categorias };
+  return { ...cardapio, categorias: comItemSalvo(cardapio.categorias, salva) };
 }
 
 /** O cardápio sem a categoria excluída. */
