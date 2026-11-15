@@ -1,5 +1,7 @@
 import type { CardapioPainel, Categoria } from '@/contratos';
 
+import { comItemMovido } from './lista';
+
 /*
  * Como o cardápio da tela de gestão muda depois de cada resposta da API sobre categorias.
  * A lista de categorias fica sempre na ordem do cardápio; o resto do cardápio não muda.
@@ -29,13 +31,7 @@ export function idsComCategoriaMovida(
   deslocamento: -1 | 1,
 ): string[] {
   const ids = categorias.map((categoria) => categoria.id);
-  const origem = ids.indexOf(categoriaId);
-  const destino = origem + deslocamento;
-  if (destino < 0 || destino >= ids.length) {
-    return ids;
-  }
-  [ids[origem], ids[destino]] = [ids[destino], ids[origem]];
-  return ids;
+  return comItemMovido(ids, ids.indexOf(categoriaId), deslocamento);
 }
 
 /** O cardápio com as categorias na ordem dos identificadores aceita pela API, renumeradas. */
