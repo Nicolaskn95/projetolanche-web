@@ -63,3 +63,23 @@ body {
   color: var(--cor-texto);
   font-family: var(--font-sans);
 }
+
+/*
+ * Borda de baixo do cabecalho do cardapio: uma fileira de meias-luas na cor da loja, como a
+ * barra de um toldo de lanchonete. So desenha com a propria --cor-principal.
+ */
+.borda-toldo {
+  position: relative;
+  margin-bottom: 0.75rem;
+}
+
+.borda-toldo::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 0.75rem;
+  background: radial-gradient(circle at 0.75rem 0, var(--cor-principal) 0.75rem, transparent calc(0.75rem + 0.5px));
+  background-size: 1.5rem 0.75rem;
+  background-repeat: repeat-x;
+}
