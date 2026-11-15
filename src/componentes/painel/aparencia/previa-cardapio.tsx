@@ -1,9 +1,8 @@
 import { type CSSProperties, useId } from 'react';
 
 import type { CorHex } from '@/contratos';
+import { ImagemArmazenada } from '@/componentes/base/imagem-armazenada';
 import { variaveisTema } from '@/tema/contraste';
-
-import { ImagemLogo } from './imagem-logo';
 
 interface PropriedadesPreviaCardapio {
   readonly nome: string;
@@ -43,7 +42,7 @@ export function PreviaCardapio({ nome, logoUrl, corPrincipal }: PropriedadesPrev
                 {nome.charAt(0).toUpperCase()}
               </span>
             ) : (
-              <ImagemLogo url={logoUrl} descricao={`Logo de ${nome}`} lado={56} className="p-1" />
+              <ImagemArmazenada url={logoUrl} descricao={`Logo de ${nome}`} lado={56} className="p-1" />
             )}
           </div>
           <p className="font-titulo text-lg leading-tight font-bold break-words">{nome}</p>

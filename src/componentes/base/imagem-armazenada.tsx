@@ -2,7 +2,7 @@ import Image from 'next/image';
 
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
-interface PropriedadesImagemLogo {
+interface PropriedadesImagemArmazenada {
   readonly url: string;
   readonly descricao: string;
   /** Lado do quadro em pixels, para o navegador reservar o espaço. */
@@ -11,10 +11,11 @@ interface PropriedadesImagemLogo {
 }
 
 /**
- * Logo da loja, inteiro dentro do quadro. Vai sem otimização do Next.js: o back-end já grava
- * o logo em WebP com no máximo 800 px de largura (seção 10 do ARQUITETURA.md).
+ * Imagem gravada pelo back-end no armazenamento (logo ou foto do produto). Vai sem otimização
+ * do Next.js: o back-end já grava em WebP com no máximo 800 px de largura (seção 10 do
+ * ARQUITETURA.md).
  */
-export function ImagemLogo({ url, descricao, lado, className }: PropriedadesImagemLogo) {
+export function ImagemArmazenada({ url, descricao, lado, className }: PropriedadesImagemArmazenada) {
   return (
     <Image
       src={url}
