@@ -3,7 +3,6 @@
 import { useState } from 'react';
 
 import type { CardapioPainel, Categoria } from '@/contratos';
-import { ErroApi } from '@/servicos/api/erro-api';
 import { definirCategoriaAtiva, excluirCategoria, ordenarCategorias } from '@/servicos/cardapio.servico';
 import {
   comCategoriaSalva,
@@ -12,7 +11,7 @@ import {
 } from '@/utilitarios/categorias-do-cardapio';
 import { idsComItemMovido } from '@/utilitarios/lista';
 
-import { useAcaoPorVez } from './use-acao-por-vez';
+import { recarregarNaOrdemInvalida, useAcaoPorVez } from './use-acao-por-vez';
 import type { AcoesRecurso } from './use-recurso-da-sessao';
 
 /** A última categoria movida, para a linha dela pôr o foco de volta no botão usado. */
@@ -31,11 +30,7 @@ export function useAcoesCategorias(
   categorias: readonly Categoria[],
   { atualizar, recarregar }: AcoesRecurso<CardapioPainel>,
 ) {
-  const { executar, ...resto } = useAcaoPorVez((erro) => {
-    if (erro instanceof ErroApi && erro.codigo === 'ORDEM_INVALIDA') {
-      recarregar();
-    }
-  });
+  const { executar, ...resto } = useAcaoPorVez(recarregarNaOrdemInvalida(recarregar));
   const [movida, setMovida] = useState<CategoriaMovida | null>(null);
 
   function alternarAtiva({ id, nome, ativa }: Categoria) {

@@ -5,6 +5,7 @@ import {
   comGrupoMovidoNoProduto,
   comGrupoNoProduto,
   entradaDoProduto,
+  gruposDoRascunho,
   gruposForaDoProduto,
   rascunhoDoProduto,
   semGrupoNoProduto,
@@ -62,7 +63,21 @@ describe('grupos do produto', () => {
   });
 });
 
+describe('gruposDoRascunho', () => {
+  it('os grupos escolhidos, na ordem do produto, sem os que foram excluídos enquanto o formulário estava aberto', () => {
+    const rascunho = { ...novo, gruposOpcoesIds: [grupoPontoCarne.id, '65f1a2b3c4d5e6f708192dff', grupoAdicionais.id] };
+
+    expect(gruposDoRascunho(rascunho, [grupoAdicionais, grupoPontoCarne])).toEqual([grupoPontoCarne, grupoAdicionais]);
+  });
+});
+
 describe('entradaDoProduto', () => {
+  it('não envia grupo que já não existe na loja', () => {
+    const rascunho = { ...novo, gruposOpcoesIds: ['65f1a2b3c4d5e6f708192dff', grupoAdicionais.id] };
+
+    expect(entradaDoProduto(rascunho, [grupoAdicionais]).gruposOpcoesIds).toEqual([grupoAdicionais.id]);
+  });
+
   it('o preço vai em centavos inteiros e os grupos na ordem da tela', () => {
     const rascunho = {
       categoriaId: categoriaLanches.id,
@@ -72,7 +87,7 @@ describe('entradaDoProduto', () => {
       gruposOpcoesIds: [grupoPontoCarne.id, grupoAdicionais.id],
     };
 
-    const entrada = entradaDoProduto(rascunho);
+    const entrada = entradaDoProduto(rascunho, [grupoAdicionais, grupoPontoCarne]);
 
     expect(entrada).toEqual({ ...rascunho, preco: 2750 });
     expect(salvarProdutoEntradaSchema.parse(entrada)).toEqual(entrada);

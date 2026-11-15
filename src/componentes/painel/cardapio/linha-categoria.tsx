@@ -12,6 +12,7 @@ import { BotaoLinha } from './botao-linha';
 import { BotoesDeOrdem } from './botoes-de-ordem';
 import { ConfirmacaoExclusao } from './confirmacao-exclusao';
 import { FormularioNomeCategoria } from './formulario-nome-categoria';
+import { MarcaDeEstado } from './marca-de-estado';
 
 type Modo = 'vendo' | 'renomeando' | 'confirmando';
 
@@ -42,9 +43,7 @@ function NomeCategoria({ nome, ativa }: Pick<Categoria, 'nome' | 'ativa'>) {
         {nome}
       </span>
       {!ativa && (
-        <span className="rounded-full border border-dashed border-texto-suave px-2.5 py-0.5 text-xs font-semibold text-texto-suave">
-          Pausada
-        </span>
+        <MarcaDeEstado>Pausada</MarcaDeEstado>
       )}
     </p>
   );

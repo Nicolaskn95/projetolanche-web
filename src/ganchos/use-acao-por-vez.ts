@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { ErroApi } from '@/servicos/api/erro-api';
 import { useSessao } from '@/sessao/provedor-sessao';
 import { mensagemDoErro } from '@/utilitarios/erros-formulario';
 
@@ -46,4 +47,16 @@ export function useAcaoPorVez(aoFalhar?: (erro: unknown) => void) {
   }
 
   return { ocupado, aviso, executar, anunciar };
+}
+
+/**
+ * Para `aoFalhar` das listas reordenáveis: `ORDEM_INVALIDA` quer dizer que a lista mudou em
+ * outro lugar, e o cardápio é buscado de novo.
+ */
+export function recarregarNaOrdemInvalida(recarregar: () => void) {
+  return (erro: unknown) => {
+    if (erro instanceof ErroApi && erro.codigo === 'ORDEM_INVALIDA') {
+      recarregar();
+    }
+  };
 }

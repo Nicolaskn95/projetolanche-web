@@ -2,6 +2,7 @@ import { type GrupoOpcoes, MAXIMO_GRUPOS_POR_PRODUTO, type Produto } from '@/con
 
 import { centavosEmTextoReais, reaisParaCentavos } from './dinheiro';
 import { comItemMovido } from './lista';
+import { gruposNaOrdem } from './produtos-do-cardapio';
 
 /*
  * O produto enquanto o lojista o edita: os campos como texto, do jeito que estão na tela, e
@@ -59,7 +60,19 @@ export function gruposForaDoProduto(rascunho: ProdutoRascunho, gruposOpcoes: rea
   return gruposOpcoes.filter((grupo) => !rascunho.gruposOpcoesIds.includes(grupo.id));
 }
 
+/**
+ * Os grupos escolhidos, na ordem do produto. Um grupo excluído na outra seção enquanto o
+ * formulário estava aberto some daqui e não é enviado.
+ */
+export function gruposDoRascunho(rascunho: ProdutoRascunho, gruposOpcoes: readonly GrupoOpcoes[]): GrupoOpcoes[] {
+  return gruposNaOrdem(rascunho.gruposOpcoesIds, gruposOpcoes);
+}
+
 /** A entrada da rota de criar ou de editar o produto, com o preço em centavos inteiros. */
-export function entradaDoProduto(rascunho: ProdutoRascunho) {
-  return { ...rascunho, preco: reaisParaCentavos(rascunho.preco) };
+export function entradaDoProduto(rascunho: ProdutoRascunho, gruposOpcoes: readonly GrupoOpcoes[]) {
+  return {
+    ...rascunho,
+    preco: reaisParaCentavos(rascunho.preco),
+    gruposOpcoesIds: gruposDoRascunho(rascunho, gruposOpcoes).map((grupo) => grupo.id),
+  };
 }

@@ -16,6 +16,7 @@ import { juntarClasses } from '@/utilitarios/juntar-classes';
 import { BotaoLinha } from './botao-linha';
 import { ConfirmacaoExclusao } from './confirmacao-exclusao';
 import { FormularioGrupoOpcoes } from './formulario-grupo-opcoes';
+import { MarcaDeEstado } from './marca-de-estado';
 
 type Modo = 'vendo' | 'editando' | 'confirmando';
 
@@ -51,9 +52,7 @@ function LinhaOpcao({ opcao: { nome, precoAdicional, esgotada }, ocupado, aoAlte
           {precoAdicional === 0 ? 'Sem custo' : `+ ${formatarCentavos(precoAdicional)}`}
         </span>
         {esgotada && (
-          <span className="rounded-full border border-dashed border-texto-suave px-2.5 py-0.5 text-xs font-semibold text-texto-suave">
-            Esgotada
-          </span>
+          <MarcaDeEstado>Esgotada</MarcaDeEstado>
         )}
       </p>
       <BotaoLinha travado={ocupado} aria-label={`${acao} ${nome}`} onClick={aoAlternarEsgotada}>

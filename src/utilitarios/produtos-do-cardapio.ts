@@ -40,7 +40,12 @@ export function comProdutosNaOrdem(cardapio: CardapioPainel, ids: readonly strin
   return { ...cardapio, produtos };
 }
 
+/** Os grupos dos identificadores, nessa ordem, sem os que já não existem na loja. */
+export function gruposNaOrdem(ids: readonly string[], gruposOpcoes: readonly GrupoOpcoes[]): GrupoOpcoes[] {
+  return ids.flatMap((id) => gruposOpcoes.filter((grupo) => grupo.id === id));
+}
+
 /** Os nomes dos grupos do produto, na ordem em que o cliente os vê. */
 export function nomesDosGruposDoProduto(produto: Produto, gruposOpcoes: readonly GrupoOpcoes[]): string[] {
-  return produto.gruposOpcoesIds.flatMap((id) => gruposOpcoes.find((grupo) => grupo.id === id)?.nome ?? []);
+  return gruposNaOrdem(produto.gruposOpcoesIds, gruposOpcoes).map((grupo) => grupo.nome);
 }
