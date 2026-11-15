@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ComponentProps } from 'react';
 
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
@@ -11,6 +11,8 @@ const ESTILO_POR_VARIANTE = {
   primario: 'bg-texto text-fundo hover:opacity-85 active:opacity-75',
   secundario:
     'border border-borda bg-superficie text-texto hover:border-texto-suave hover:bg-fundo active:bg-borda/40',
+  /** Ação que não se desfaz, como confirmar uma exclusão. */
+  perigo: 'bg-erro text-fundo hover:opacity-85 active:opacity-75',
 } as const;
 
 type VarianteBotao = keyof typeof ESTILO_POR_VARIANTE;
@@ -20,7 +22,7 @@ export function classesBotao(variante: VarianteBotao, className?: string): strin
   return juntarClasses(ESTILO_BASE, ESTILO_POR_VARIANTE[variante], className);
 }
 
-interface PropriedadesBotao extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface PropriedadesBotao extends ComponentProps<'button'> {
   readonly variante?: VarianteBotao;
   /** Presente, o botão está carregando: fica travado e mostra este texto no lugar do rótulo. */
   readonly textoCarregando?: string;
