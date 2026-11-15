@@ -1,14 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import type { ErrosFormulario } from '@/utilitarios/erros-formulario';
 import { limparTextoReais } from '@/utilitarios/dinheiro';
 import type { MudancaOpcao, OpcaoRascunho } from '@/utilitarios/rascunho-grupo-opcoes';
 
 import { BotaoLinha } from './botao-linha';
-import { Seta } from './seta';
+import { BotoesDeOrdem } from './botoes-de-ordem';
 
 interface PropriedadesCamposOpcao {
   readonly opcao: OpcaoRascunho;
@@ -37,17 +35,8 @@ export function CamposOpcao({
   aoMover,
   aoRemover,
 }: PropriedadesCamposOpcao) {
-  const botaoSubir = useRef<HTMLButtonElement>(null);
-  const botaoDescer = useRef<HTMLButtonElement>(null);
   const caminho = `opcoes.${posicao - 1}`;
   const nome = opcao.nome || `opção ${posicao}`;
-
-  // Mover a opção no DOM tira o foco do botão no navegador: ele volta depois da mudança.
-  useEffect(() => {
-    if (movida) {
-      (movida.deslocamento === -1 ? botaoSubir : botaoDescer).current?.focus();
-    }
-  }, [movida]);
 
   return (
     <fieldset className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-xl border border-borda bg-fundo p-3 md:grid-cols-[minmax(0,1fr)_9rem_auto_auto] md:p-4">
@@ -84,24 +73,7 @@ export function CamposOpcao({
         Esgotada
       </label>
       <div className="col-span-2 flex justify-end gap-2 md:col-span-1 md:mt-7">
-        <BotaoLinha
-          ref={botaoSubir}
-          travado={posicao === 1}
-          aria-label={`Subir ${nome}`}
-          onClick={() => aoMover(-1)}
-          className="w-11 px-0!"
-        >
-          <Seta sentido="cima" />
-        </BotaoLinha>
-        <BotaoLinha
-          ref={botaoDescer}
-          travado={posicao === total}
-          aria-label={`Descer ${nome}`}
-          onClick={() => aoMover(1)}
-          className="w-11 px-0!"
-        >
-          <Seta sentido="baixo" />
-        </BotaoLinha>
+        <BotoesDeOrdem nome={nome} posicao={posicao} total={total} ocupado={false} movida={movida} aoMover={aoMover} />
         <BotaoLinha
           travado={false}
           aria-label={`Remover ${nome}`}

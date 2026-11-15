@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import type { Categoria } from '@/contratos';
 import type { CategoriaMovida } from '@/ganchos/use-acoes-categorias';
@@ -9,9 +9,9 @@ import { atualizarCategoria } from '@/servicos/cardapio.servico';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
 import { BotaoLinha } from './botao-linha';
+import { BotoesDeOrdem } from './botoes-de-ordem';
 import { ConfirmacaoExclusao } from './confirmacao-exclusao';
 import { FormularioNomeCategoria } from './formulario-nome-categoria';
-import { Seta } from './seta';
 
 type Modo = 'vendo' | 'renomeando' | 'confirmando';
 
@@ -73,38 +73,12 @@ function AcoesCategoria({
   aoAbrirExclusao,
   refDeVolta,
 }: PropriedadesAcoesCategoria) {
-  const botaoSubir = useRef<HTMLButtonElement>(null);
-  const botaoDescer = useRef<HTMLButtonElement>(null);
   const acaoAtiva = ativa ? 'Pausar' : 'Retomar';
-
-  // Mover a linha no DOM tira o foco do botão no navegador: ele volta depois da mudança.
-  useEffect(() => {
-    if (movida) {
-      (movida.deslocamento === -1 ? botaoSubir : botaoDescer).current?.focus();
-    }
-  }, [movida]);
 
   return (
     <>
       <div className="flex gap-2 md:order-last">
-        <BotaoLinha
-          ref={botaoSubir}
-          travado={ocupado || posicao === 1}
-          aria-label={`Subir ${nome}`}
-          onClick={() => aoMover(-1)}
-          className="w-11 px-0!"
-        >
-          <Seta sentido="cima" />
-        </BotaoLinha>
-        <BotaoLinha
-          ref={botaoDescer}
-          travado={ocupado || posicao === total}
-          aria-label={`Descer ${nome}`}
-          onClick={() => aoMover(1)}
-          className="w-11 px-0!"
-        >
-          <Seta sentido="baixo" />
-        </BotaoLinha>
+        <BotoesDeOrdem nome={nome} posicao={posicao} total={total} ocupado={ocupado} movida={movida} aoMover={aoMover} />
       </div>
       <div className="col-span-2 grid grid-cols-3 gap-2 md:flex">
         <BotaoLinha
