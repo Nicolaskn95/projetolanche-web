@@ -8,9 +8,9 @@ import { definirCategoriaAtiva, excluirCategoria, ordenarCategorias } from '@/se
 import {
   comCategoriaSalva,
   comCategoriasNaOrdem,
-  idsComCategoriaMovida,
   semCategoria,
 } from '@/utilitarios/categorias-do-cardapio';
+import { idsComItemMovido } from '@/utilitarios/lista';
 
 import { useAcaoPorVez } from './use-acao-por-vez';
 import type { AcoesRecurso } from './use-recurso-da-sessao';
@@ -61,7 +61,7 @@ export function useAcoesCategorias(
   }
 
   function mover({ id, nome }: Categoria, deslocamento: -1 | 1) {
-    const ids = idsComCategoriaMovida(categorias, id, deslocamento);
+    const ids = idsComItemMovido(categorias, id, deslocamento);
     return executar(
       (token) => ordenarCategorias(token, { ids }),
       () => {

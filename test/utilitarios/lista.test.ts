@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { comItemMovido } from '@/utilitarios/lista';
+import { comItemMovido, idsComItemMovido } from '@/utilitarios/lista';
 
 describe('comItemMovido', () => {
   const lista = ['a', 'b', 'c'] as const;
@@ -14,5 +14,21 @@ describe('comItemMovido', () => {
   it('na ponta, devolve a mesma ordem', () => {
     expect(comItemMovido(lista, 0, -1)).toEqual(['a', 'b', 'c']);
     expect(comItemMovido(lista, 2, 1)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('idsComItemMovido', () => {
+  const itens = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+
+  it('devolve todos os identificadores, com o item uma posição acima ou abaixo', () => {
+    expect(idsComItemMovido(itens, 'c', -1)).toEqual(['a', 'c', 'b']);
+    expect(idsComItemMovido(itens, 'a', 1)).toEqual(['b', 'a', 'c']);
+  });
+
+  it.each([
+    ['o primeiro não sobe', 'a', -1],
+    ['o último não desce', 'c', 1],
+  ] as const)('%s: a ordem fica como está', (_caso, id, deslocamento) => {
+    expect(idsComItemMovido(itens, id, deslocamento)).toEqual(['a', 'b', 'c']);
   });
 });

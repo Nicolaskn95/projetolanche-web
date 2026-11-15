@@ -11,3 +11,16 @@ export function comItemMovido<T>(lista: readonly T[], indice: number, deslocamen
   [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
   return copia;
 }
+
+/**
+ * Os identificadores de todos os itens, na ordem em que ficam depois de mover o item uma
+ * posição para cima (-1) ou para baixo (1): é o corpo das rotas de ordenação.
+ */
+export function idsComItemMovido(
+  itens: readonly { readonly id: string }[],
+  id: string,
+  deslocamento: -1 | 1,
+): string[] {
+  const ids = itens.map((item) => item.id);
+  return comItemMovido(ids, ids.indexOf(id), deslocamento);
+}
