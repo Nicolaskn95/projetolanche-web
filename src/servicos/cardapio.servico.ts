@@ -5,19 +5,27 @@ import {
   type CriarGrupoOpcoesEntrada,
   type DefinirCategoriaAtivaEntrada,
   type DefinirOpcaoEsgotadaEntrada,
+  type DefinirProdutoEsgotadoEntrada,
   type GrupoOpcoes,
   type OrdenarEntrada,
+  type Produto,
   rotaAtualizarCategoria,
   rotaAtualizarGrupoOpcoes,
+  rotaAtualizarProduto,
   rotaCriarCategoria,
   rotaCriarGrupoOpcoes,
+  rotaCriarProduto,
   rotaDefinirCategoriaAtiva,
   rotaDefinirOpcaoEsgotada,
+  rotaDefinirProdutoEsgotado,
   rotaExcluirCategoria,
   rotaExcluirGrupoOpcoes,
+  rotaExcluirProduto,
   rotaObterCardapioPainel,
   rotaOrdenarCategorias,
+  rotaOrdenarProdutos,
   type SalvarCategoriaEntrada,
+  type SalvarProdutoEntrada,
 } from '@/contratos';
 
 import { chamarRotaComCorpo, chamarRotaSemCorpo } from './api/cliente-http';
@@ -38,13 +46,20 @@ export function criarCategoria(tokenAcesso: string, corpo: SalvarCategoriaEntrad
   return chamarRotaComCorpo(rotaCriarCategoria, { tokenAcesso, corpo });
 }
 
-/** Rota que altera uma categoria pelo identificador e devolve a categoria já alterada. */
-type RotaAlterarCategoria = Parameters<typeof chamarRotaComCorpo<Categoria>>[0];
+/** Rota que devolve no corpo um item do tipo `R`. */
+type RotaComCorpo<R> = Parameters<typeof chamarRotaComCorpo<R>>[0];
 
-/** Função de serviço de uma rota sobre `/api/painel/cardapio/categorias/:categoriaId`. */
-function alterarCategoria<E>(rota: RotaAlterarCategoria) {
-  return (tokenAcesso: string, categoriaId: string, corpo: E): Promise<Categoria> =>
-    chamarRotaComCorpo(rota, { tokenAcesso, parametros: { categoriaId }, corpo });
+/**
+ * Função de serviço de uma rota que altera um item pelo identificador do caminho
+ * (`:categoriaId`, `:produtoId`) e devolve o item já alterado.
+ */
+function alterarPeloId<R, E>(parametro: string, rota: RotaComCorpo<R>) {
+  return (tokenAcesso: string, id: string, corpo: E): Promise<R> =>
+    chamarRotaComCorpo(rota, { tokenAcesso, parametros: { [parametro]: id }, corpo });
+}
+
+function alterarCategoria<E>(rota: RotaComCorpo<Categoria>) {
+  return alterarPeloId<Categoria, E>('categoriaId', rota);
 }
 
 /** `PUT /api/painel/cardapio/categorias/:categoriaId`: troca o nome da categoria. */
@@ -94,4 +109,32 @@ export function definirOpcaoEsgotada(
 /** `DELETE /api/painel/cardapio/grupos-opcoes/:grupoId`: tira o grupo também dos produtos. */
 export function excluirGrupoOpcoes(tokenAcesso: string, grupoId: string): Promise<void> {
   return chamarRotaSemCorpo(rotaExcluirGrupoOpcoes, { tokenAcesso, parametros: { grupoId } });
+}
+
+/** `POST /api/painel/cardapio/produtos`: cria o produto disponível, sem foto, no fim da categoria. */
+export function criarProduto(tokenAcesso: string, corpo: SalvarProdutoEntrada): Promise<Produto> {
+  return chamarRotaComCorpo(rotaCriarProduto, { tokenAcesso, corpo });
+}
+
+function alterarProduto<E>(rota: RotaComCorpo<Produto>) {
+  return alterarPeloId<Produto, E>('produtoId', rota);
+}
+
+/**
+ * `PUT /api/painel/cardapio/produtos/:produtoId`: substitui os dados; `gruposOpcoesIds` vale
+ * na ordem enviada. Mudando de categoria, o produto vai para o fim da nova.
+ */
+export const atualizarProduto = alterarProduto<SalvarProdutoEntrada>(rotaAtualizarProduto);
+
+/** `PATCH /api/painel/cardapio/produtos/:produtoId/esgotado`: esgota ou repõe o produto. */
+export const definirProdutoEsgotado = alterarProduto<DefinirProdutoEsgotadoEntrada>(rotaDefinirProdutoEsgotado);
+
+/** `DELETE /api/painel/cardapio/produtos/:produtoId`: exclui o produto e a foto dele. */
+export function excluirProduto(tokenAcesso: string, produtoId: string): Promise<void> {
+  return chamarRotaSemCorpo(rotaExcluirProduto, { tokenAcesso, parametros: { produtoId } });
+}
+
+/** `PUT .../ordenacao/categorias/:categoriaId/produtos`: `ids` traz todos os produtos da categoria. */
+export function ordenarProdutos(tokenAcesso: string, categoriaId: string, corpo: OrdenarEntrada): Promise<void> {
+  return chamarRotaSemCorpo(rotaOrdenarProdutos, { tokenAcesso, parametros: { categoriaId }, corpo });
 }

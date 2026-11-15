@@ -4,23 +4,42 @@ import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
 import {
   atualizarCategoria,
   atualizarGrupoOpcoes,
+  atualizarProduto,
   criarCategoria,
   criarGrupoOpcoes,
+  criarProduto,
   definirCategoriaAtiva,
   definirOpcaoEsgotada,
+  definirProdutoEsgotado,
   excluirCategoria,
   excluirGrupoOpcoes,
+  excluirProduto,
   obterCardapioPainel,
   ordenarCategorias,
+  ordenarProdutos,
 } from '@/servicos/cardapio.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
-import { cardapioPreenchido, categoriaLanches, categoriaPorcoes, grupoAdicionais } from '../apoio/cardapio';
+import {
+  cardapioPreenchido,
+  categoriaLanches,
+  categoriaPorcoes,
+  grupoAdicionais,
+  produtoXSalada,
+} from '../apoio/cardapio';
 
 const { id } = categoriaLanches;
 const grupoId = grupoAdicionais.id;
 const opcaoId = grupoAdicionais.opcoes[0].id;
+const produtoId = produtoXSalada.id;
+const corpoProduto = {
+  categoriaId: id,
+  nome: 'X-Salada',
+  descricao: 'Pão, hambúrguer, queijo, alface e tomate.',
+  preco: 2500,
+  gruposOpcoesIds: [grupoId],
+};
 const corpoGrupo = {
   nome: 'Adicionais',
   minimo: 0,
@@ -103,6 +122,36 @@ const servicosComCorpo = [
     resposta: grupoAdicionais,
     respostaForaDoContrato: { ...grupoAdicionais, maximo: 0 },
   },
+  {
+    nome: 'criarProduto',
+    chamar: () => criarProduto('token-acesso', corpoProduto),
+    metodo: 'POST',
+    caminho: '/api/painel/cardapio/produtos',
+    status: 201,
+    corpoEnviado: corpoProduto,
+    resposta: produtoXSalada,
+    respostaForaDoContrato: { ...produtoXSalada, preco: 25.5 },
+  },
+  {
+    nome: 'atualizarProduto',
+    chamar: () => atualizarProduto('token-acesso', produtoId, corpoProduto),
+    metodo: 'PUT',
+    caminho: `/api/painel/cardapio/produtos/${produtoId}`,
+    status: 200,
+    corpoEnviado: corpoProduto,
+    resposta: produtoXSalada,
+    respostaForaDoContrato: { ...produtoXSalada, fotoUrl: 'sem-url' },
+  },
+  {
+    nome: 'definirProdutoEsgotado',
+    chamar: () => definirProdutoEsgotado('token-acesso', produtoId, { esgotado: true }),
+    metodo: 'PATCH',
+    caminho: `/api/painel/cardapio/produtos/${produtoId}/esgotado`,
+    status: 200,
+    corpoEnviado: { esgotado: true },
+    resposta: { ...produtoXSalada, esgotado: true },
+    respostaForaDoContrato: { ...produtoXSalada, esgotado: 'sim' },
+  },
 ] as const;
 
 const servicosSemCorpo = [
@@ -126,6 +175,20 @@ const servicosSemCorpo = [
     metodo: 'DELETE',
     caminho: `/api/painel/cardapio/grupos-opcoes/${grupoId}`,
     corpoEnviado: undefined,
+  },
+  {
+    nome: 'excluirProduto',
+    chamar: () => excluirProduto('token-acesso', produtoId),
+    metodo: 'DELETE',
+    caminho: `/api/painel/cardapio/produtos/${produtoId}`,
+    corpoEnviado: undefined,
+  },
+  {
+    nome: 'ordenarProdutos',
+    chamar: () => ordenarProdutos('token-acesso', id, { ids: [produtoId] }),
+    metodo: 'PUT',
+    caminho: `/api/painel/cardapio/ordenacao/categorias/${id}/produtos`,
+    corpoEnviado: { ids: [produtoId] },
   },
 ] as const;
 
@@ -202,6 +265,9 @@ describe('serviços do cardápio do painel', () => {
       'OPCAO_NAO_ENCONTRADA',
     ],
     ['excluirGrupoOpcoes', () => excluirGrupoOpcoes('token-acesso', grupoId), 404, 'GRUPO_OPCOES_NAO_ENCONTRADO'],
+    ['criarProduto', () => criarProduto('token-acesso', corpoProduto), 404, 'GRUPO_OPCOES_NAO_ENCONTRADO'],
+    ['atualizarProduto', () => atualizarProduto('token-acesso', produtoId, corpoProduto), 404, 'CATEGORIA_NAO_ENCONTRADA'],
+    ['ordenarProdutos', () => ordenarProdutos('token-acesso', id, { ids: [produtoId] }), 422, 'ORDEM_INVALIDA'],
   ] as const)('%s converte o erro %i em ErroApi %s', async (_nome, chamar, status, codigo) => {
     simularRespostasApi([status, respostaErro(codigo, 'Mensagem da API.')]);
 

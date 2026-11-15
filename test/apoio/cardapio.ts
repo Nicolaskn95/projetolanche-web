@@ -1,4 +1,4 @@
-import type { CardapioPainel, Categoria, GrupoOpcoes } from '@/contratos';
+import type { CardapioPainel, Categoria, GrupoOpcoes, Produto } from '@/contratos';
 
 /** Categorias no formato de `categoriaSchema`, na ordem do cardápio; "Porções" está pausada. */
 export const categoriaLanches: Categoria = {
@@ -51,21 +51,22 @@ export const grupoPontoCarne: GrupoOpcoes = {
   quantidadeProdutos: 0,
 };
 
+/** Produto de "Lanches" com o grupo de adicionais. */
+export const produtoXSalada: Produto = {
+  id: '65f1a2b3c4d5e6f708192c01',
+  categoriaId: categoriaLanches.id,
+  nome: 'X-Salada',
+  descricao: 'Pão, hambúrguer, queijo, alface e tomate.',
+  fotoUrl: null,
+  preco: 2500,
+  esgotado: false,
+  ordem: 0,
+  gruposOpcoesIds: [grupoAdicionais.id],
+};
+
 /** Cardápio no formato de `cardapioPainelSchema`, com produto e grupo de opções. */
 export const cardapioPreenchido: CardapioPainel = {
   categorias: [categoriaLanches, categoriaPorcoes, categoriaBebidas],
-  produtos: [
-    {
-      id: '65f1a2b3c4d5e6f708192c01',
-      categoriaId: categoriaLanches.id,
-      nome: 'X-Salada',
-      descricao: 'Pão, hambúrguer, queijo, alface e tomate.',
-      fotoUrl: null,
-      preco: 2500,
-      esgotado: false,
-      ordem: 0,
-      gruposOpcoesIds: ['65f1a2b3c4d5e6f708192d01'],
-    },
-  ],
+  produtos: [produtoXSalada],
   gruposOpcoes: [grupoAdicionais, grupoPontoCarne],
 };
