@@ -15,6 +15,7 @@ import {
   simularRespostasApi,
 } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
+import { simularLeituraImagem } from '../../../apoio/imagem';
 import { lojaPreenchida } from '../../../apoio/lojas';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
@@ -54,7 +55,7 @@ function imagem(nome: string, tipo: string, tamanho = 10) {
 const imagemComprimida = imagem('saida', 'image/webp', 3);
 
 function simularCompressao() {
-  vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1600, height: 1200, close: vi.fn() })));
+  simularLeituraImagem(1600, 1200);
   vi.mocked(imageCompression).mockResolvedValue(imagemComprimida);
 }
 
@@ -214,7 +215,10 @@ describe('TelaAparencia: logo', () => {
     await userEvent.click(enviarLogoBotao());
 
     expect(await within(formularioLogo()).findByText('Logo enviado.')).toBeInTheDocument();
-    expect(imageCompression).toHaveBeenCalledWith(original, expect.objectContaining({ fileType: 'image/webp' }));
+    expect(imageCompression).toHaveBeenCalledWith(
+      original,
+      expect.objectContaining({ fileType: 'image/webp', maxWidthOrHeight: 800 }),
+    );
     const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
     expect(new URL(url).pathname).toBe('/api/painel/loja/logo');
     const enviado = (opcoes.body as FormData).get('arquivo') as File;

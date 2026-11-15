@@ -10,6 +10,7 @@ import { ProvedorSessao } from '@/sessao/provedor-sessao';
 
 import { chamadaFeita, configurarBaseApi, type RespostaSimulada, simularRespostasApi } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
+import { simularLeituraImagem } from '../../../apoio/imagem';
 import { cardapioPreenchido, produtoXSalada } from '../../../apoio/cardapio';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
@@ -55,7 +56,7 @@ const imagemComprimida = imagem('saida', 'image/webp', 3);
 
 /** Foto de câmera de 1600 x 1200: a compressão precisa levar a largura a 800 px. */
 function simularCompressao() {
-  vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1600, height: 1200, close: vi.fn() })));
+  simularLeituraImagem(1600, 1200);
   vi.mocked(imageCompression).mockResolvedValue(imagemComprimida);
 }
 

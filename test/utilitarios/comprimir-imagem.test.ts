@@ -9,6 +9,8 @@ import {
   problemaDaImagem,
 } from '@/utilitarios/comprimir-imagem';
 
+import { simularLeituraImagem } from '../apoio/imagem';
+
 vi.mock('browser-image-compression', () => ({ default: vi.fn() }));
 
 const comprimirSimulado = vi.mocked(imageCompression);
@@ -17,12 +19,6 @@ function arquivo(nome: string, tipo: string, tamanho = 10) {
   return new File([new Uint8Array(tamanho)], nome, { type: tipo });
 }
 
-/** O navegador lê a imagem com estas dimensões; `fechar` confere que ela foi liberada. */
-function simularDimensoes(width: number, height: number) {
-  const fechar = vi.fn();
-  vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width, height, close: fechar })));
-  return fechar;
-}
 
 describe('problemaDaImagem', () => {
   it.each(['image/jpeg', 'image/png', 'image/webp'])('aceita %s', (tipo) => {
@@ -64,7 +60,7 @@ describe('comprimirImagem', () => {
   });
 
   it('converte para WebP com a largura limitada e devolve um arquivo .webp', async () => {
-    const fechar = simularDimensoes(1600, 1200);
+    const fechar = simularLeituraImagem(1600, 1200);
     const original = arquivo('Foto da Loja.JPG', 'image/jpeg');
 
     const resultado = await comprimirImagem(original);
@@ -82,7 +78,7 @@ describe('comprimirImagem', () => {
   });
 
   it('acrescenta .webp ao nome sem extensão', async () => {
-    simularDimensoes(10, 10);
+    simularLeituraImagem(10, 10);
 
     const resultado = await comprimirImagem(arquivo('logo', 'image/png'));
 
@@ -90,8 +86,32 @@ describe('comprimirImagem', () => {
   });
 
   it.each([
+    [0, 0],
+    [0, 600],
+    [600, 0],
+  ])('imagem que o navegador mede %i x %i não chega à compressão: vira ErroLeituraImagem', async (largura, altura) => {
+    simularLeituraImagem(largura, altura);
+
+    const erro = await comprimirImagem(arquivo('vazia.png', 'image/png')).catch((e: unknown) => e);
+
+    expect(erro).toBeInstanceOf(ErroLeituraImagem);
+    expect(comprimirSimulado).not.toHaveBeenCalled();
+  });
+
+  it('libera a imagem mesmo quando a leitura das medidas falha', async () => {
+    const fechar = vi.fn();
+    const ilegivel = { close: fechar, get width(): number { throw new Error('x'); }, height: 1 };
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ilegivel));
+
+    const erro = await comprimirImagem(arquivo('foto.png', 'image/png')).catch((e: unknown) => e);
+
+    expect(erro).toBeInstanceOf(ErroLeituraImagem);
+    expect(fechar).toHaveBeenCalled();
+  });
+
+  it.each([
     ['a leitura das dimensões', () => vi.stubGlobal('createImageBitmap', vi.fn(async () => Promise.reject(new Error('x'))))],
-    ['a compressão', () => { simularDimensoes(10, 10); comprimirSimulado.mockRejectedValue(new Error('x')); }],
+    ['a compressão', () => { simularLeituraImagem(10, 10); comprimirSimulado.mockRejectedValue(new Error('x')); }],
   ])('falha em %s vira ErroLeituraImagem, com a mensagem para o usuário', async (_etapa, simular) => {
     simular();
 
