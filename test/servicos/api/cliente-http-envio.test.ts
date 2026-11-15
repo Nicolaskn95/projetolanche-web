@@ -129,6 +129,24 @@ describe('enviar', () => {
     expect(chamadaFeita(fetchSimulado, 1).opcoes.credentials).toBeUndefined();
   });
 
+  it('envia o arquivo em multipart/form-data, no campo dado, sem fixar o Content-Type', async () => {
+    const fetchSimulado = simularRespostasApi([201, { nome: 'X' }]);
+    const conteudo = new File(['imagem'], 'logo.webp', { type: 'image/webp' });
+
+    await enviar(rotaCriarItem, { arquivo: { campo: 'arquivo', conteudo }, tokenAcesso: 't' });
+
+    const { opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
+    expect(opcoes.body).toBeInstanceOf(FormData);
+    const formulario = opcoes.body as FormData;
+    expect([...formulario.keys()]).toEqual(['arquivo']);
+    const enviado = formulario.get('arquivo') as File;
+    expect(enviado.name).toBe('logo.webp');
+    expect(await enviado.text()).toBe('imagem');
+    // O navegador põe o Content-Type com o separador (boundary) do multipart.
+    expect(cabecalhos.has('Content-Type')).toBe(false);
+    expect(cabecalhos.get('Authorization')).toBe('Bearer t');
+  });
+
   it('com 204 não lê o corpo da resposta', async () => {
     simularRespostasApi([204]);
     const lerTexto = vi.spyOn(Response.prototype, 'text');

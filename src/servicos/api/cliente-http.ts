@@ -25,15 +25,28 @@ export function obterUrlBaseApi(): string {
   return valor;
 }
 
-/** O que uma chamada leva além da rota. Todos os campos são opcionais. */
-export interface OpcoesEnvio {
+/** Arquivo de uma rota com `entrada.arquivo`: o campo do multipart e o conteúdo. */
+export interface ArquivoEnvio {
+  readonly campo: string;
+  readonly conteudo: Blob;
+}
+
+interface OpcoesEnvioComuns {
   /** Valor de cada trecho `:nome` do caminho da rota. */
   readonly parametros?: Readonly<Record<string, string>>;
-  /** Corpo JSON (`entrada.corpo` da rota). */
-  readonly corpo?: unknown;
   /** Token de acesso da sessão, enviado em `Authorization: Bearer`. */
   readonly tokenAcesso?: string;
 }
+
+/**
+ * O que uma chamada leva além da rota. Todos os campos são opcionais, mas uma chamada leva
+ * corpo JSON (`entrada.corpo`) ou arquivo em `multipart/form-data` (`entrada.arquivo`), nunca os dois.
+ */
+export type OpcoesEnvio = OpcoesEnvioComuns &
+  (
+    | { readonly corpo?: unknown; readonly arquivo?: never }
+    | { readonly arquivo: ArquivoEnvio; readonly corpo?: never }
+  );
 
 /** Rotas cujo cookie de renovação precisa ir e voltar (seção 3.3). */
 const PREFIXO_ROTAS_AUTENTICACAO = '/api/autenticacao/';
@@ -62,6 +75,16 @@ function montarCabecalhos({ corpo, tokenAcesso }: OpcoesEnvio): Headers {
   return cabecalhos;
 }
 
+/** O corpo da requisição: JSON, multipart com o arquivo, ou nenhum. */
+function montarCorpo({ corpo, arquivo }: OpcoesEnvio): BodyInit | undefined {
+  if (arquivo !== undefined) {
+    const formulario = new FormData();
+    formulario.append(arquivo.campo, arquivo.conteudo);
+    return formulario;
+  }
+  return corpo === undefined ? undefined : JSON.stringify(corpo);
+}
+
 async function lerJson(resposta: Response): Promise<unknown> {
   const texto = await resposta.text();
   try {
@@ -83,7 +106,7 @@ export async function enviar(
   const resposta = await fetch(new URL(caminho, obterUrlBaseApi()), {
     method: rota.metodo,
     headers: montarCabecalhos(opcoes),
-    body: opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo),
+    body: montarCorpo(opcoes),
     cache: 'no-store',
     credentials: rota.caminho.startsWith(PREFIXO_ROTAS_AUTENTICACAO) ? 'include' : undefined,
   });

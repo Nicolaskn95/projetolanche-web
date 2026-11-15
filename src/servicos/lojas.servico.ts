@@ -1,13 +1,17 @@
 import {
+  type AtualizarCorPrincipalEntrada,
   type AtualizarDadosLojaEntrada,
   type AtualizarHorariosLojaEntrada,
   type LojaPainel,
+  rotaAtualizarCorPrincipal,
   rotaAtualizarDadosLoja,
   rotaAtualizarHorariosLoja,
+  rotaEnviarLogo,
   rotaObterLoja,
+  rotaRemoverLogo,
 } from '@/contratos';
 
-import { chamarRotaComCorpo } from './api/cliente-http';
+import { chamarRotaComCorpo, chamarRotaSemCorpo } from './api/cliente-http';
 
 /*
  * Rotas do painel: a loja é sempre a da sessão, identificada pelo token de acesso. Nada aqui
@@ -35,3 +39,23 @@ export const atualizarDadosLoja = salvarParteDaLoja<AtualizarDadosLojaEntrada>(r
 /** `PUT /api/painel/loja/horarios`: substitui o horário da semana inteira (RF23). */
 export const atualizarHorariosLoja =
   salvarParteDaLoja<AtualizarHorariosLojaEntrada>(rotaAtualizarHorariosLoja);
+
+/** `PUT /api/painel/loja/cor-principal`: a cor dos botões e do cabeçalho do cardápio (RF12). */
+export const atualizarCorPrincipal =
+  salvarParteDaLoja<AtualizarCorPrincipalEntrada>(rotaAtualizarCorPrincipal);
+
+/**
+ * `PUT /api/painel/loja/logo`: envia ou troca o logo, em `multipart/form-data` (RF12). O
+ * arquivo já vai comprimido (`comprimirImagem`), no campo definido pelo contrato.
+ */
+export function enviarLogo(tokenAcesso: string, logo: Blob): Promise<LojaPainel> {
+  return chamarRotaComCorpo(rotaEnviarLogo, {
+    tokenAcesso,
+    arquivo: { campo: rotaEnviarLogo.entrada.arquivo.campo, conteudo: logo },
+  });
+}
+
+/** `DELETE /api/painel/loja/logo`: tira o logo da loja. Responde 204, mesmo sem logo. */
+export function removerLogo(tokenAcesso: string): Promise<void> {
+  return chamarRotaSemCorpo(rotaRemoverLogo, { tokenAcesso });
+}

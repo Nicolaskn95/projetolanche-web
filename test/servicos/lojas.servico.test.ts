@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
 import {
+  atualizarCorPrincipal,
   atualizarDadosLoja,
   atualizarHorariosLoja,
+  enviarLogo,
   obterLoja,
+  removerLogo,
 } from '@/servicos/lojas.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
@@ -12,6 +15,8 @@ import { respostaErro } from '../apoio/autenticacao';
 import { entradaDadosLoja, lojaPreenchida } from '../apoio/lojas';
 
 const entradaHorarios = { horarios: lojaPreenchida.horarios };
+const entradaCor = { corPrincipal: '#1E3A8A' };
+const logo = new File(['webp'], 'logo.webp', { type: 'image/webp' });
 
 const servicos = [
   {
@@ -34,6 +39,13 @@ const servicos = [
     metodo: 'PUT',
     caminho: '/api/painel/loja/horarios',
     corpoEnviado: entradaHorarios,
+  },
+  {
+    nome: 'atualizarCorPrincipal',
+    chamar: () => atualizarCorPrincipal('token-acesso', entradaCor),
+    metodo: 'PUT',
+    caminho: '/api/painel/loja/cor-principal',
+    corpoEnviado: entradaCor,
   },
 ] as const;
 
@@ -77,5 +89,52 @@ describe('serviços da loja', () => {
 
     expect(erro).toBeInstanceOf(ErroApi);
     expect(erro).toMatchObject({ codigo: 'NAO_AUTENTICADO', mensagem: 'Mensagem da API.' });
+  });
+});
+
+describe('serviços do logo', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('enviarLogo envia o arquivo no campo do contrato, com o token, e devolve a loja validada', async () => {
+    const lojaComLogo = { ...lojaPreenchida, logoUrl: 'http://imagens.teste/loja/logo/a.webp' };
+    const fetchSimulado = simularRespostasApi([200, lojaComLogo]);
+
+    await expect(enviarLogo('token-acesso', logo)).resolves.toEqual(lojaComLogo);
+
+    const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
+    expect(url).toBe(`${URL_API_TESTE}/api/painel/loja/logo`);
+    expect(opcoes.method).toBe('PUT');
+    expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso');
+    const formulario = opcoes.body as FormData;
+    expect([...formulario.keys()]).toEqual(['arquivo']);
+    expect(formulario.get('arquivo')).toBeInstanceOf(File);
+  });
+
+  it.each([
+    [413, 'IMAGEM_MUITO_GRANDE'],
+    [415, 'FORMATO_IMAGEM_INVALIDO'],
+  ] as const)('enviarLogo converte o erro %i em ErroApi %s', async (status, codigo) => {
+    simularRespostasApi([status, respostaErro(codigo, 'Mensagem da API.')]);
+
+    await expect(enviarLogo('token-acesso', logo)).rejects.toMatchObject({ codigo });
+  });
+
+  it('removerLogo chama DELETE no logo com o token e resolve com 204', async () => {
+    const fetchSimulado = simularRespostasApi([204]);
+
+    await expect(removerLogo('token-acesso')).resolves.toBeUndefined();
+
+    const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
+    expect(url).toBe(`${URL_API_TESTE}/api/painel/loja/logo`);
+    expect(opcoes.method).toBe('DELETE');
+    expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso');
+  });
+
+  it('removerLogo converte a resposta de erro em ErroApi', async () => {
+    simularRespostasApi([403, respostaErro('ACESSO_NEGADO', 'Mensagem da API.')]);
+
+    await expect(removerLogo('token-acesso')).rejects.toBeInstanceOf(ErroApi);
   });
 });
