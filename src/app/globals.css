@@ -83,3 +83,30 @@ body {
   background-size: 1.5rem 0.75rem;
   background-repeat: repeat-x;
 }
+
+/*
+ * A personalizacao do item sobe do pe da tela ao abrir, como uma folha: o movimento responde
+ * ao toque no produto. Quem pede menos movimento ve a folha aparecer sem animacao.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .folha-personalizacao[open] {
+    animation: subir-folha 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .folha-personalizacao[open]::backdrop {
+    animation: escurecer-fundo 220ms ease-out;
+  }
+}
+
+@keyframes subir-folha {
+  from {
+    transform: translateY(2rem);
+    opacity: 0;
+  }
+}
+
+@keyframes escurecer-fundo {
+  from {
+    opacity: 0;
+  }
+}
