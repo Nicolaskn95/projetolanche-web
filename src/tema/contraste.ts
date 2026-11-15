@@ -44,3 +44,14 @@ export function variaveisTema(corPrincipal: CorHex): VariaveisTema {
     '--cor-principal-contraste': corDeContraste(corPrincipal),
   };
 }
+
+/**
+ * A regra CSS que o layout do cardápio escreve no HTML do servidor: as variáveis do tema no
+ * `:root`. A cor chega validada por `corHexSchema`, então não há como ela fechar a regra.
+ */
+export function regraCssTema(corPrincipal: CorHex): string {
+  const declaracoes = Object.entries(variaveisTema(corPrincipal)).map(
+    ([nome, valor]) => `${nome}:${valor}`,
+  );
+  return `:root{${declaracoes.join(';')}}`;
+}

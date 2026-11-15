@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { COR_PRINCIPAL_PADRAO } from '@/contratos';
-import { corDeContraste, variaveisTema } from '@/tema/contraste';
+import { corDeContraste, regraCssTema, variaveisTema } from '@/tema/contraste';
 
 const PRETO = '#000000';
 const BRANCO = '#ffffff';
@@ -39,5 +39,16 @@ describe('variaveisTema', () => {
       '--cor-principal': '#1E3A8A',
       '--cor-principal-contraste': BRANCO,
     });
+  });
+});
+
+describe('regraCssTema', () => {
+  it('escreve no :root a cor da loja e a cor de texto legível sobre ela', () => {
+    expect(regraCssTema('#1D4ED8')).toBe(
+      ':root{--cor-principal:#1D4ED8;--cor-principal-contraste:#ffffff}',
+    );
+    expect(regraCssTema('#FACC15')).toBe(
+      ':root{--cor-principal:#FACC15;--cor-principal-contraste:#000000}',
+    );
   });
 });
