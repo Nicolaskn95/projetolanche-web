@@ -33,9 +33,9 @@ function produto(nome: string) {
   return screen.getByRole('article', { name: nome });
 }
 
-async function abrir(nome: string) {
+async function abrir(nome: string, aberta = true) {
   const usuario = userEvent.setup();
-  render(<CardapioDaLoja cardapio={cardapio} />);
+  render(<CardapioDaLoja cardapio={{ ...cardapio, loja: { ...cardapio.loja, aberta } }} />);
   await usuario.click(within(produto(nome)).getByRole('button', { name: nome }));
   return { usuario, dialogo: screen.getByRole('dialog', { name: nome }) };
 }
@@ -197,5 +197,22 @@ describe('Personalização do item (RF02)', () => {
     const acai = produto('Açaí com frutas');
     expect(within(acai).getByText('Indisponível')).toBeVisible();
     expect(within(acai).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  describe('com a loja fechada (decisão 4 da etapa 1)', () => {
+    it('abre, avisa que a loja está fechada e deixa adicionar', async () => {
+      const { usuario, dialogo } = await abrir('Monte seu lanche', false);
+
+      expect(within(dialogo).getByText('A loja está fechada agora.')).toBeVisible();
+      expect(dialogo).toHaveTextContent('Você pode ver o cardápio, mas ela não está recebendo pedidos.');
+      await usuario.click(within(dialogo).getByRole('radio', { name: 'Brioche' }));
+      expect(botaoAdicionar()).toBeEnabled();
+    });
+
+    it('com a loja aberta, a personalização não mostra o aviso', async () => {
+      const { dialogo } = await abrir('Monte seu lanche');
+
+      expect(within(dialogo).queryByText(/A loja está fechada agora/u)).toBeNull();
+    });
   });
 });

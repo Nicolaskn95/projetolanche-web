@@ -80,6 +80,15 @@ describe('CardapioDaLoja (RF01)', () => {
     expect(within(produto('X-Burguer')).queryByText('Esgotado')).not.toBeInTheDocument();
   });
 
+  it('o produto esgotado tem o preço riscado e a foto apagada; o disponível, não', () => {
+    render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+
+    expect(within(produto('X-Bacon')).getByText('R$ 28,90')).toHaveClass('line-through');
+    expect(within(produto('X-Bacon')).getByRole('img')).toHaveClass('grayscale');
+    expect(within(produto('X-Burguer')).getByText('R$ 24,90')).not.toHaveClass('line-through');
+    expect(within(produto('X-Burguer')).getByRole('img')).not.toHaveClass('grayscale');
+  });
+
   it('as fotos da primeira categoria carregam já; as demais, ao chegar perto da tela', () => {
     const comFotoNaSegunda = {
       ...cardapioLancheDoZe,

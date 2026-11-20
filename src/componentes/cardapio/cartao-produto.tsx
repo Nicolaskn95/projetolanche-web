@@ -17,6 +17,8 @@ interface PropriedadesCartaoProduto {
   readonly produto: ProdutoPublico;
   /** A foto está na primeira dobra da tela e carrega já. */
   readonly naPrimeiraDobra: boolean;
+  /** Fechada, a personalização abre do mesmo jeito, com o aviso de loja fechada. */
+  readonly lojaAberta: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ interface PropriedadesCartaoProduto {
  * abre a personalização do item (RF02). Esgotado, ou sem opções para montar o item (dúvida 2),
  * aparece marcado e sem ação.
  */
-export function CartaoProduto({ produto, naPrimeiraDobra }: PropriedadesCartaoProduto) {
+export function CartaoProduto({ produto, naPrimeiraDobra, lojaAberta }: PropriedadesCartaoProduto) {
   const [personalizando, setPersonalizando] = useState(false);
   const marca = marcaDeIndisponivel(produto);
   const idNome = `produto-${produto.id}`;
@@ -59,7 +61,7 @@ export function CartaoProduto({ produto, naPrimeiraDobra }: PropriedadesCartaoPr
         </div>
         <FotoProduto produto={produto} naPrimeiraDobra={naPrimeiraDobra} apagada={marca !== null} />
       </article>
-      {personalizando && <PersonalizacaoItem produto={produto} aoFechar={() => setPersonalizando(false)} />}
+      {personalizando && <PersonalizacaoItem produto={produto} lojaAberta={lojaAberta} aoFechar={() => setPersonalizando(false)} />}
     </>
   );
 }
@@ -87,7 +89,7 @@ function PrecoProduto({ preco, marca }: { readonly preco: number; readonly marca
   );
 }
 
-interface PropriedadesFotoProduto extends PropriedadesCartaoProduto {
+interface PropriedadesFotoProduto extends Pick<PropriedadesCartaoProduto, 'produto' | 'naPrimeiraDobra'> {
   /** O produto não pode ser adicionado: a foto fica apagada. */
   readonly apagada: boolean;
 }
