@@ -133,7 +133,7 @@ export const produtoAcaiSemFrutas: ProdutoPublico = {
   ],
 };
 
-/** Loja aberta, com logo, duas categorias e um produto esgotado. */
+/** Loja aberta e recebendo pedidos, com logo, duas categorias e um produto esgotado. */
 export const cardapioLancheDoZe: CardapioPublico = {
   loja: {
     nome: 'Lanche do Zé',
@@ -141,9 +141,23 @@ export const cardapioLancheDoZe: CardapioPublico = {
     logoUrl: `${URL_IMAGENS}/logo.webp`,
     corPrincipal: '#1D4ED8',
     telefone: '11987654321',
-    endereco: null,
+    endereco: {
+      cep: '01310100',
+      logradouro: 'Avenida Paulista',
+      numero: '1000',
+      complemento: null,
+      bairro: 'Bela Vista',
+      cidade: 'São Paulo',
+      uf: 'SP',
+    },
     horarios: { ...semanaFechada(), sexta: [{ abertura: '18:00', fechamento: '02:00' }] },
     aberta: true,
+    recebendoPedidos: true,
+    motivoIndisponibilidade: null,
+    proximaAberturaEm: null,
+    pedidoMinimo: 2000,
+    tempoEstimadoEntregaMinutos: 45,
+    tempoEstimadoRetiradaMinutos: 20,
   },
   categorias: [
     { id: '65f1a2b3c4d5e6f708192a01', nome: 'Lanches', produtos: [produtoXBurguer, produtoXBacon] },
@@ -151,10 +165,21 @@ export const cardapioLancheDoZe: CardapioPublico = {
   ],
 };
 
-/** A mesma loja fora do horário, sem logo e com cor clara (texto preto sobre ela). */
+/**
+ * A mesma loja fora do horário (abre na sexta às 18:00, horário de Brasília), sem logo e com
+ * cor clara (texto preto sobre ela).
+ */
 export const cardapioFechadoSemLogo: CardapioPublico = {
   ...cardapioLancheDoZe,
-  loja: { ...cardapioLancheDoZe.loja, logoUrl: null, corPrincipal: '#FACC15', aberta: false },
+  loja: {
+    ...cardapioLancheDoZe.loja,
+    logoUrl: null,
+    corPrincipal: '#FACC15',
+    aberta: false,
+    recebendoPedidos: false,
+    motivoIndisponibilidade: 'fechada',
+    proximaAberturaEm: '2026-11-20T21:00:00.000Z',
+  },
 };
 
 /** Loja sem nenhuma categoria publicada. */
