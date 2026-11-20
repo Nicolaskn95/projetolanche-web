@@ -125,15 +125,21 @@ function montarDadosLoja(campos: Record<string, string>) {
   };
 }
 
+interface PropriedadesFormularioDadosLoja {
+  readonly loja: LojaPainel;
+  /** Recebe a loja que a rota devolveu (o aviso de loja sem endereço depende dela, E2-9). */
+  readonly aoSalvar: (loja: LojaPainel) => void;
+}
+
 /** Nome, telefone e endereço da loja (RF23). Começa preenchido com o que a loja já tem. */
-export function FormularioDadosLoja({ loja }: { readonly loja: LojaPainel }) {
+export function FormularioDadosLoja({ loja, aoSalvar }: PropriedadesFormularioDadosLoja) {
   const { chamarAutenticado } = useSessao();
   const { erros, enviando, concluido, aoEnviar } = useEnvioFormulario({
     esquema: atualizarDadosLojaEntradaSchema,
     campos: CAMPOS,
     montarEntrada: montarDadosLoja,
     enviar: (entrada) => chamarAutenticado((token) => atualizarDadosLoja(token, entrada)),
-    aoConcluir: () => undefined,
+    aoConcluir: aoSalvar,
     continuaNaTela: true,
   });
   const iniciais = valoresIniciais(loja);

@@ -5,6 +5,8 @@ import {
   atualizarCorPrincipal,
   atualizarDadosLoja,
   atualizarHorariosLoja,
+  atualizarRegrasPedido,
+  definirLojaPausada,
   enviarLogo,
   obterLoja,
   removerLogo,
@@ -16,6 +18,12 @@ import { entradaDadosLoja, lojaPreenchida } from '../apoio/lojas';
 
 const entradaHorarios = { horarios: lojaPreenchida.horarios };
 const entradaCor = { corPrincipal: '#1E3A8A' };
+const entradaPausa = { pausada: true };
+const entradaRegras = {
+  pedidoMinimo: 2000,
+  tempoEstimadoEntregaMinutos: 45,
+  tempoEstimadoRetiradaMinutos: null,
+};
 const logo = new File(['webp'], 'logo.webp', { type: 'image/webp' });
 
 const servicos = [
@@ -46,6 +54,20 @@ const servicos = [
     metodo: 'PUT',
     caminho: '/api/painel/loja/cor-principal',
     corpoEnviado: entradaCor,
+  },
+  {
+    nome: 'definirLojaPausada',
+    chamar: () => definirLojaPausada('token-acesso', entradaPausa),
+    metodo: 'PATCH',
+    caminho: '/api/painel/loja/pausada',
+    corpoEnviado: entradaPausa,
+  },
+  {
+    nome: 'atualizarRegrasPedido',
+    chamar: () => atualizarRegrasPedido('token-acesso', entradaRegras),
+    metodo: 'PUT',
+    caminho: '/api/painel/loja/regras-pedido',
+    corpoEnviado: entradaRegras,
   },
 ] as const;
 

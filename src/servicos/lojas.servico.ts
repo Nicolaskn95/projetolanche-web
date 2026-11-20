@@ -2,10 +2,14 @@ import {
   type AtualizarCorPrincipalEntrada,
   type AtualizarDadosLojaEntrada,
   type AtualizarHorariosLojaEntrada,
+  type AtualizarRegrasPedidoEntrada,
+  type DefinirLojaPausadaEntrada,
   type LojaPainel,
   rotaAtualizarCorPrincipal,
   rotaAtualizarDadosLoja,
   rotaAtualizarHorariosLoja,
+  rotaAtualizarRegrasPedido,
+  rotaDefinirLojaPausada,
   rotaEnviarLogo,
   rotaObterLoja,
   rotaRemoverLogo,
@@ -19,10 +23,10 @@ import { chamarRotaComCorpo, chamarRotaSemCorpo } from './api/cliente-http';
  * entrega o token e o renova quando a API responde NAO_AUTENTICADO.
  */
 
-/** Rota que substitui uma parte da loja e devolve a loja inteira, já com a mudança. */
+/** Rota que muda uma parte da loja e devolve a loja inteira, já com a mudança. */
 type RotaParteDaLoja = Parameters<typeof chamarRotaComCorpo<LojaPainel>>[0];
 
-/** Função de serviço de uma rota `PUT /api/painel/loja/<parte>`. */
+/** Função de serviço de uma rota `PUT` ou `PATCH /api/painel/loja/<parte>`. */
 function salvarParteDaLoja<E>(rota: RotaParteDaLoja) {
   return (tokenAcesso: string, corpo: E): Promise<LojaPainel> =>
     chamarRotaComCorpo(rota, { tokenAcesso, corpo });
@@ -43,6 +47,13 @@ export const atualizarHorariosLoja =
 /** `PUT /api/painel/loja/cor-principal`: a cor dos botões e do cabeçalho do cardápio (RF12). */
 export const atualizarCorPrincipal =
   salvarParteDaLoja<AtualizarCorPrincipalEntrada>(rotaAtualizarCorPrincipal);
+
+/** `PATCH /api/painel/loja/pausada`: pausa ou retoma o recebimento de pedidos (RF24). */
+export const definirLojaPausada = salvarParteDaLoja<DefinirLojaPausadaEntrada>(rotaDefinirLojaPausada);
+
+/** `PUT /api/painel/loja/regras-pedido`: pedido mínimo e tempos estimados (RF25). */
+export const atualizarRegrasPedido =
+  salvarParteDaLoja<AtualizarRegrasPedidoEntrada>(rotaAtualizarRegrasPedido);
 
 /**
  * `PUT /api/painel/loja/logo`: envia ou troca o logo, em `multipart/form-data` (RF12). O
