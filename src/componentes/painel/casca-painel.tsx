@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, type ReactNode, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useEffect, useId, useState } from 'react';
 
 import type { SessaoLojista } from '@/contratos';
 import { Botao } from '@/componentes/base/botao';
@@ -89,8 +89,30 @@ function Cabecalho({ sessao }: { readonly sessao: SessaoLojista }) {
 }
 
 /**
+ * Faixa sob o cabeçalho enquanto a renovação da sessão não chega à API (decisão 1 da etapa 1):
+ * a tela continua aberta e a renovação se repete sozinha.
+ */
+function AvisoSemConexao() {
+  const idTitulo = useId();
+  return (
+    <div role="status" aria-labelledby={idTitulo} className="border-b border-erro/40 bg-erro-fundo text-erro">
+      <p className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 text-sm md:px-8">
+        <Girador />
+        <span>
+          <strong id={idTitulo} className="font-semibold">
+            Sem conexão
+          </strong>
+          {'. '}
+          Tentando reconectar sozinho. O painel continua aberto, mas o que você salvar agora pode não chegar.
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/**
  * Casca do painel do lojista: espera a sessão, leva quem não tem sessão de lojista para o
- * lugar certo e mostra o cabeçalho com a loja, a navegação e a saída.
+ * lugar certo e mostra o cabeçalho com a loja, a navegação e a saída, e o aviso de sem conexão.
  */
 export function CascaPainel({ children }: { readonly children: ReactNode }) {
   const { estado } = useSessao();
@@ -103,20 +125,26 @@ export function CascaPainel({ children }: { readonly children: ReactNode }) {
     }
   }, [destino, roteador]);
 
+  const semConexao = estado.situacao !== 'encerrada' && estado.semConexao;
+
   if (estado.situacao !== 'ativa' || estado.sessao.papel !== 'lojista') {
     return (
-      <main className="flex flex-1 items-center justify-center px-4">
-        <p role="status" className="flex items-center gap-3 text-texto-suave">
-          <Girador className="size-5" />
-          Abrindo o painel…
-        </p>
-      </main>
+      <>
+        {semConexao && <AvisoSemConexao />}
+        <main className="flex flex-1 items-center justify-center px-4">
+          <p role="status" className="flex items-center gap-3 text-texto-suave">
+            <Girador className="size-5" />
+            Abrindo o painel…
+          </p>
+        </main>
+      </>
     );
   }
 
   return (
     <ContextoSessaoLojista.Provider value={estado.sessao}>
       <Cabecalho sessao={estado.sessao} />
+      {semConexao && <AvisoSemConexao />}
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8 md:py-12">
         {children}
       </main>

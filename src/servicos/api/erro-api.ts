@@ -40,3 +40,18 @@ export class ErroRespostaForaDoContrato extends Error {
 export function temCodigo(erro: unknown, codigo: CodigoErro): erro is ErroApi {
   return erro instanceof ErroApi && erro.codigo === codigo;
 }
+
+/** Primeiro status de erro do servidor: daí para cima a falha é dele, não do pedido. */
+const PRIMEIRO_STATUS_ERRO_SERVIDOR = 500;
+
+/**
+ * Diz se o erro é de conexão, e não uma resposta da API sobre o pedido: a requisição não saiu
+ * (o `fetch` lança `TypeError`) ou a API, ou um proxy na frente dela, respondeu 5xx. Repetir
+ * mais tarde pode dar certo.
+ */
+export function ehFalhaDeConexao(erro: unknown): boolean {
+  if (erro instanceof ErroApi || erro instanceof ErroRespostaForaDoContrato) {
+    return erro.status >= PRIMEIRO_STATUS_ERRO_SERVIDOR;
+  }
+  return erro instanceof TypeError;
+}

@@ -20,10 +20,21 @@ export function configurarBaseApi() {
   vi.stubEnv('URL_API_INTERNA', URL_API_TESTE);
 }
 
-/** Uma resposta simulada da API: status e corpo (texto vai como está; o resto, como JSON). */
-export type RespostaSimulada = readonly [status: number, corpo?: unknown];
+/** A requisição não chega à API (sem internet, DNS, servidor fora do ar): o `fetch` rejeita. */
+export const FALHA_DE_REDE = 'falha-de-rede';
 
-function criarResposta([status, corpo]: RespostaSimulada): Response {
+/**
+ * Uma resposta simulada da API: status e corpo (texto vai como está; o resto, como JSON), ou
+ * `FALHA_DE_REDE`.
+ */
+export type RespostaSimulada = readonly [status: number, corpo?: unknown] | typeof FALHA_DE_REDE;
+
+function criarResposta(simulada: RespostaSimulada): Response {
+  if (simulada === FALHA_DE_REDE) {
+    // É o que o `fetch` do navegador lança quando a requisição não sai.
+    throw new TypeError('Failed to fetch');
+  }
+  const [status, corpo] = simulada;
   if (corpo === undefined) {
     return new Response(null, { status });
   }

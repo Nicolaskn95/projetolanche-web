@@ -1,12 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CascaPainel, useSessaoLojista } from '@/componentes/painel/casca-painel';
 import { InicioPainel } from '@/componentes/painel/inicio-painel';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
 
-import { chamadaFeita, configurarBaseApi, simularRespostasApi } from '../../apoio/api';
+import { chamadaFeita, configurarBaseApi, FALHA_DE_REDE, simularRespostasApi } from '../../apoio/api';
 import { respostaErro, sessaoLojista, sessaoSuperAdmin } from '../../apoio/autenticacao';
 import { roteadorSimulado } from '../../apoio/navegacao';
 
@@ -107,5 +107,52 @@ describe('CascaPainel', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     expect(() => render(<Tela />)).toThrow('CascaPainel');
+  });
+
+  describe('sem conexão na renovação da sessão', () => {
+    const avancar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const avisoSemConexao = () => screen.queryByRole('status', { name: 'Sem conexão' });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('ao abrir sem conexão avisa, não leva ao login e abre o painel quando a conexão volta', async () => {
+      simularRespostasApi(FALHA_DE_REDE, [200, sessaoLojista]);
+      renderizarPainel();
+      await avancar(0);
+
+      expect(avisoSemConexao()).toHaveTextContent('Tentando reconectar');
+      expect(screen.getByText('Abrindo o painel…')).toBeVisible();
+      expect(roteadorSimulado.replace).not.toHaveBeenCalled();
+
+      await avancar(2_000);
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Olá, Zé' })).toBeVisible();
+      expect(avisoSemConexao()).toBeNull();
+    });
+
+    it('com o painel aberto, a renovação sem conexão mantém a tela e mostra o aviso até reconectar', async () => {
+      simularRespostasApi([200, sessaoLojista], [503, respostaErro('ERRO_INTERNO')], [200, sessaoLojista]);
+      renderizarPainel();
+      await avancar(0);
+      expect(avisoSemConexao()).toBeNull();
+
+      await avancar(840_000);
+
+      expect(avisoSemConexao()).toBeVisible();
+      expect(screen.getByRole('heading', { level: 1, name: 'Olá, Zé' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Sair' })).toBeEnabled();
+      expect(roteadorSimulado.replace).not.toHaveBeenCalled();
+
+      await avancar(2_000);
+
+      expect(avisoSemConexao()).toBeNull();
+      expect(screen.getByRole('heading', { level: 1, name: 'Olá, Zé' })).toBeVisible();
+    });
   });
 });

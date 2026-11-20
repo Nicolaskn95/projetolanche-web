@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ErroApi } from '@/servicos/api/erro-api';
 import {
+  calcularAtrasoNovaTentativa,
   calcularAtrasoRenovacao,
   criarGerenciadorSessao,
   type EstadoSessao,
 } from '@/sessao/gerenciador-sessao';
 
-import { chamadaFeita, configurarBaseApi, simularRespostasApi } from '../apoio/api';
+import { chamadaFeita, configurarBaseApi, FALHA_DE_REDE, simularRespostasApi } from '../apoio/api';
 import { respostaErro, sessaoLojista } from '../apoio/autenticacao';
 
 const sessaoRenovada = { ...sessaoLojista, tokenAcesso: 'token-renovado' };
@@ -40,6 +41,19 @@ describe('calcularAtrasoRenovacao', () => {
   });
 });
 
+describe('calcularAtrasoNovaTentativa', () => {
+  it.each([
+    [1, 2_000],
+    [2, 5_000],
+    [3, 10_000],
+    [4, 30_000],
+    [5, 30_000],
+    [50, 30_000],
+  ])('depois de %i falha(s) de conexão seguidas tenta de novo em %i ms', (falhas, atraso) => {
+    expect(calcularAtrasoNovaTentativa(falhas)).toBe(atraso);
+  });
+});
+
 describe('criarGerenciadorSessao', () => {
   beforeEach(() => {
     configurarBaseApi();
@@ -53,7 +67,7 @@ describe('criarGerenciadorSessao', () => {
     const { ultimo, fetchSimulado } = await criarAtivo();
 
     expect(caminhosChamados(fetchSimulado)).toEqual(['/api/autenticacao/renovar']);
-    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoLojista });
+    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoLojista, semConexao: false });
   });
 
   it('ao iniciar com a sessão recém-criada fica ativa com ela, sem renovar', async () => {
@@ -63,7 +77,7 @@ describe('criarGerenciadorSessao', () => {
     await gerenciador.iniciar(sessaoLojista);
 
     expect(fetchSimulado).not.toHaveBeenCalled();
-    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoLojista });
+    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoLojista, semConexao: false });
   });
 
   it('ao iniciar com SESSAO_INVALIDA fica encerrada', async () => {
@@ -143,7 +157,7 @@ describe('criarGerenciadorSessao', () => {
 
     await vi.advanceTimersByTimeAsync(1);
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
-    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoRenovada });
+    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoRenovada, semConexao: false });
 
     await vi.advanceTimersByTimeAsync(840_000);
     expect(fetchSimulado).toHaveBeenCalledTimes(3);
@@ -211,6 +225,136 @@ describe('criarGerenciadorSessao', () => {
     await Promise.all([primeira, gerenciador.iniciar()]);
 
     expect(fetchSimulado).toHaveBeenCalledOnce();
-    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoLojista });
+    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoLojista, semConexao: false });
+  });
+
+  describe('sem conexão (decisão 1 da etapa 1)', () => {
+    const erroInterno = [500, respostaErro('ERRO_INTERNO')] as const;
+    const ativaSemConexao = { situacao: 'ativa', sessao: sessaoLojista, semConexao: true };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    it('ao abrir sem conexão continua verificando, avisa e tenta de novo até conseguir', async () => {
+      const fetchSimulado = simularRespostasApi(FALHA_DE_REDE, erroInterno, [200, sessaoLojista]);
+      const { gerenciador, ultimo } = criarComEstados();
+
+      await gerenciador.iniciar();
+      expect(ultimo()).toEqual({ situacao: 'verificando', semConexao: true });
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(fetchSimulado).toHaveBeenCalledTimes(2);
+      expect(ultimo()).toEqual({ situacao: 'verificando', semConexao: true });
+
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(fetchSimulado).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchSimulado).toHaveBeenCalledTimes(3);
+      expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoLojista, semConexao: false });
+    });
+
+    it.each([
+      ['sem rede', FALHA_DE_REDE],
+      ['com erro 5xx', erroInterno],
+    ] as const)(
+      'a renovação agendada %s mantém a sessão aberta e avisa',
+      async (_caso, falha) => {
+        const { ultimo } = await criarAtivo(falha);
+
+        await vi.advanceTimersByTimeAsync(840_000);
+
+        expect(ultimo()).toEqual(ativaSemConexao);
+      },
+    );
+
+    it('repete com intervalos crescentes e, ao reconectar, volta à renovação normal', async () => {
+      const { fetchSimulado, ultimo } = await criarAtivo(
+        FALHA_DE_REDE,
+        FALHA_DE_REDE,
+        FALHA_DE_REDE,
+        FALHA_DE_REDE,
+        [200, sessaoRenovada],
+        [200, sessaoLojista],
+      );
+      const chamadasDepois = async (ms: number) => {
+        await vi.advanceTimersByTimeAsync(ms);
+        return fetchSimulado.mock.calls.length;
+      };
+
+      expect(await chamadasDepois(840_000)).toBe(2);
+      expect(await chamadasDepois(2_000)).toBe(3);
+      expect(await chamadasDepois(5_000)).toBe(4);
+      expect(await chamadasDepois(10_000)).toBe(5);
+      expect(await chamadasDepois(29_999)).toBe(5);
+      expect(await chamadasDepois(1)).toBe(6);
+      expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoRenovada, semConexao: false });
+
+      expect(await chamadasDepois(839_999)).toBe(6);
+      expect(await chamadasDepois(1)).toBe(7);
+    });
+
+    it('a contagem de intervalos recomeça depois de reconectar', async () => {
+      const { fetchSimulado } = await criarAtivo(
+        FALHA_DE_REDE,
+        FALHA_DE_REDE,
+        [200, sessaoRenovada],
+        FALHA_DE_REDE,
+        [200, sessaoLojista],
+      );
+
+      await vi.advanceTimersByTimeAsync(840_000 + 2_000 + 5_000);
+      expect(fetchSimulado).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(840_000);
+      expect(fetchSimulado).toHaveBeenCalledTimes(5);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(fetchSimulado).toHaveBeenCalledTimes(6);
+    });
+
+    it('SESSAO_INVALIDA numa nova tentativa encerra a sessão e para de tentar', async () => {
+      const { fetchSimulado, ultimo } = await criarAtivo(FALHA_DE_REDE, [401, respostaErro('SESSAO_INVALIDA')]);
+
+      await vi.advanceTimersByTimeAsync(840_000 + 2_000);
+      expect(ultimo()).toEqual({ situacao: 'encerrada' });
+      await vi.advanceTimersByTimeAsync(900_000);
+      expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    });
+
+    it('outra resposta 4xx na renovação também encerra, como antes', async () => {
+      const { ultimo } = await criarAtivo([403, respostaErro('ACESSO_NEGADO')]);
+
+      await vi.advanceTimersByTimeAsync(840_000);
+
+      expect(ultimo()).toEqual({ situacao: 'encerrada' });
+    });
+
+    it('a chamada que pede renovação sem conexão recebe o erro e a sessão continua aberta', async () => {
+      const { gerenciador, ultimo } = await criarAtivo(FALHA_DE_REDE);
+      const chamada = vi.fn(async () => Promise.reject(naoAutenticado()));
+
+      await expect(gerenciador.chamarAutenticado(chamada)).rejects.toBeInstanceOf(TypeError);
+
+      expect(chamada).toHaveBeenCalledOnce();
+      expect(ultimo()).toEqual(ativaSemConexao);
+    });
+
+    it('sem conexão, a próxima chamada ainda usa o token de acesso que a sessão tem', async () => {
+      const { gerenciador } = await criarAtivo(FALHA_DE_REDE);
+      await vi.advanceTimersByTimeAsync(840_000);
+      const chamada = vi.fn(async (token: string) => token);
+
+      await expect(gerenciador.chamarAutenticado(chamada)).resolves.toBe('token-acesso-lojista');
+    });
+
+    it('sair durante a falta de conexão para as novas tentativas', async () => {
+      const { gerenciador, fetchSimulado, ultimo } = await criarAtivo(FALHA_DE_REDE, [204]);
+      await vi.advanceTimersByTimeAsync(840_000);
+
+      await gerenciador.sair();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(fetchSimulado).toHaveBeenCalledTimes(3);
+      expect(ultimo()).toEqual({ situacao: 'encerrada' });
+    });
   });
 });

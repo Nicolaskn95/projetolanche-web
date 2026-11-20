@@ -1,14 +1,19 @@
 import type { Sessao } from '@/contratos';
-import { temCodigo } from '@/servicos/api/erro-api';
+import { ehFalhaDeConexao, temCodigo } from '@/servicos/api/erro-api';
 import { renovarSessao, sair as sairNaApi } from '@/servicos/autenticacao.servico';
 
-/** Situação da sessão vista pelas telas do painel (seção 5.2 do ARQUITETURA.md). */
+/**
+ * Situação da sessão vista pelas telas do painel (seção 5.2 do ARQUITETURA.md).
+ * `semConexao`: a última renovação não chegou à API (rede ou 5xx) e está sendo repetida; a
+ * tela continua aberta (decisão 1 da etapa 1). Só `SESSAO_INVALIDA`, ou outra recusa da API,
+ * encerra a sessão.
+ */
 export type EstadoSessao =
-  | { readonly situacao: 'verificando' }
-  | { readonly situacao: 'ativa'; readonly sessao: Sessao }
+  | { readonly situacao: 'verificando'; readonly semConexao: boolean }
+  | { readonly situacao: 'ativa'; readonly sessao: Sessao; readonly semConexao: boolean }
   | { readonly situacao: 'encerrada' };
 
-export const ESTADO_INICIAL_SESSAO: EstadoSessao = { situacao: 'verificando' };
+export const ESTADO_INICIAL_SESSAO: EstadoSessao = { situacao: 'verificando', semConexao: false };
 
 /** Quanto antes do fim da validade do token de acesso a renovação acontece. */
 const ANTECEDENCIA_RENOVACAO_SEGUNDOS = 60;
@@ -22,6 +27,26 @@ export function calcularAtrasoRenovacao(validadeSegundos: number): number {
   return segundos * 1000;
 }
 
+/** Espera antes de cada nova tentativa sem conexão; da última em diante, repete a última. */
+const ATRASOS_NOVA_TENTATIVA_MS = [2_000, 5_000, 10_000, 30_000] as const;
+
+/** Milissegundos até tentar renovar de novo depois de `falhasSeguidas` falhas de conexão (1 ou mais). */
+export function calcularAtrasoNovaTentativa(falhasSeguidas: number): number {
+  const indice = Math.min(falhasSeguidas, ATRASOS_NOVA_TENTATIVA_MS.length) - 1;
+  return ATRASOS_NOVA_TENTATIVA_MS[indice];
+}
+
+/**
+ * O estado depois de uma renovação que falhou: sem conexão, o mesmo estado com o aviso;
+ * qualquer outro erro (a API recusou a sessão), encerrada. Encerrada continua encerrada.
+ */
+function estadoAposFalha(estado: EstadoSessao, erro: unknown): EstadoSessao {
+  if (estado.situacao === 'encerrada' || !ehFalhaDeConexao(erro)) {
+    return { situacao: 'encerrada' };
+  }
+  return { ...estado, semConexao: true };
+}
+
 export interface GerenciadorSessao {
   /**
    * Com a sessão recém-criada pelo login ou cadastro, fica ativa com ela. Sem ela, renova
@@ -30,7 +55,7 @@ export interface GerenciadorSessao {
   iniciar(sessaoRecemCriada?: Sessao): Promise<void>;
   /**
    * Faz a chamada com o token de acesso. Com `NAO_AUTENTICADO`, renova uma vez e repete;
-   * qualquer outro erro, ou o erro da repetição, chega a quem chamou.
+   * qualquer outro erro, o da renovação ou o da repetição, chega a quem chamou.
    */
   chamarAutenticado<T>(chamada: (tokenAcesso: string) => Promise<T>): Promise<T>;
   /** Encerra a sessão na API e aqui, mesmo que a API falhe. */
@@ -50,30 +75,46 @@ export function criarGerenciadorSessao(
   let estado = ESTADO_INICIAL_SESSAO;
   let renovacaoEmAndamento: Promise<string> | undefined;
   let temporizador: ReturnType<typeof setTimeout> | undefined;
+  /** Falhas de conexão seguidas da renovação; volta a zero quando ela dá certo. */
+  let falhasSeguidas = 0;
   /** Só avisa mudanças e agenda renovação entre `iniciar` e `descartar`. */
   let ouvindo = false;
 
-  function mudar(novo: EstadoSessao) {
+  /** Troca o estado e avisa; com `atrasoRenovacao`, agenda a próxima renovação. */
+  function mudar(novo: EstadoSessao, atrasoRenovacao?: number) {
     estado = novo;
     clearTimeout(temporizador);
     if (!ouvindo) {
       return;
     }
     aoMudar(novo);
-    if (novo.situacao === 'ativa') {
+    if (atrasoRenovacao !== undefined) {
       temporizador = setTimeout(() => {
         renovar().catch(() => undefined);
-      }, calcularAtrasoRenovacao(novo.sessao.validadeSegundos));
+      }, atrasoRenovacao);
     }
+  }
+
+  /** Fica ativa com a sessão e renova pouco antes de a validade dela acabar. */
+  function ativar(sessao: Sessao) {
+    falhasSeguidas = 0;
+    mudar({ situacao: 'ativa', sessao, semConexao: false }, calcularAtrasoRenovacao(sessao.validadeSegundos));
+  }
+
+  /** Sem conexão, mantém o estado com o aviso e tenta de novo; recusada, encerra. */
+  function registrarFalha(erro: unknown) {
+    falhasSeguidas += 1;
+    const novo = estadoAposFalha(estado, erro);
+    mudar(novo, novo.situacao === 'encerrada' ? undefined : calcularAtrasoNovaTentativa(falhasSeguidas));
   }
 
   async function executarRenovacao(): Promise<string> {
     try {
       const sessao = await renovarSessao();
-      mudar({ situacao: 'ativa', sessao });
+      ativar(sessao);
       return sessao.tokenAcesso;
     } catch (erro) {
-      mudar({ situacao: 'encerrada' });
+      registrarFalha(erro);
       throw erro;
     } finally {
       renovacaoEmAndamento = undefined;
@@ -89,7 +130,7 @@ export function criarGerenciadorSessao(
     async iniciar(sessaoRecemCriada) {
       ouvindo = true;
       if (sessaoRecemCriada) {
-        mudar({ situacao: 'ativa', sessao: sessaoRecemCriada });
+        ativar(sessaoRecemCriada);
         return;
       }
       await renovar().catch(() => undefined);
