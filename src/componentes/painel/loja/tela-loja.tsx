@@ -1,9 +1,9 @@
 'use client';
 
+import { CaixaMensagem } from '@/componentes/base/caixa-mensagem';
 import { obterLoja } from '@/servicos/lojas.servico';
 
 import { TelaDoPainel } from '../tela-do-painel';
-import { AvisoSemEndereco } from './aviso-sem-endereco';
 import { CartaoPausa } from './cartao-pausa';
 import { FormularioDadosLoja } from './formulario-dados-loja';
 import { FormularioHorariosLoja } from './formulario-horarios-loja';
@@ -27,7 +27,14 @@ export function TelaLoja() {
         const trocarLoja = (salva: typeof loja) => atualizar(() => salva);
         return (
           <div className="flex flex-col gap-6 lg:gap-8">
-            {loja.endereco === null && <AvisoSemEndereco />}
+            {loja.endereco === null && (
+              // Loja sem endereço não recebe pedidos (dúvida E2-9); o aviso some ao salvar os dados com endereço.
+              <CaixaMensagem
+                tom="alerta"
+                titulo="Falta o endereço da loja"
+                texto="A loja não recebe pedidos até o endereço ser preenchido. Preencha em Contato e endereço e salve os dados."
+              />
+            )}
             <CartaoPausa loja={loja} aoMudar={trocarLoja} />
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
               <div className="flex flex-col gap-6 lg:gap-8">

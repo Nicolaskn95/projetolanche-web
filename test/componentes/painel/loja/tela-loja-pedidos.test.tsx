@@ -112,10 +112,13 @@ describe('TelaLoja: pausa de pedidos (RF24)', () => {
   it('pausar envia pausada verdadeiro e mostra a loja pausada assim que a rota responde', async () => {
     const fetchSimulado = await abrirTela(lojaPreenchida, [200, { ...lojaPreenchida, pausada: true }]);
     expect(cartaoPausa()).toHaveAccessibleName('Pedidos liberados');
+    expect(cartaoPausa()).not.toHaveTextContent('depois que o endereço for preenchido');
+    expect(within(cartaoPausa()).getByRole('heading')).not.toHaveClass('text-alerta');
 
     await userEvent.click(within(cartaoPausa()).getByRole('button', { name: 'Pausar pedidos' }));
 
     expect(await screen.findByRole('region', { name: 'Pedidos pausados' })).toBeVisible();
+    expect(within(cartaoPausa()).getByRole('heading')).toHaveClass('text-alerta');
     expect(within(cartaoPausa()).getByRole('status')).toHaveTextContent('Pedidos pausados.');
     expect(within(cartaoPausa()).getByRole('button', { name: 'Retomar pedidos' })).toBeEnabled();
     expect(envio(fetchSimulado, 2)).toEqual({

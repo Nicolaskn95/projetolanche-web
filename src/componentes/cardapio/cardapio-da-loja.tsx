@@ -1,4 +1,5 @@
 import type { CardapioPublico, CategoriaPublica } from '@/contratos';
+import { CaixaMensagem } from '@/componentes/base/caixa-mensagem';
 
 import { AvisoLojaFechada } from './aviso-loja-fechada';
 import { CabecalhoLoja } from './cabecalho-loja';
@@ -31,7 +32,11 @@ export function CardapioDaLoja({ cardapio }: { readonly cardapio: CardapioPublic
             />
           ))
         ) : (
-          <CardapioVazio />
+          <CaixaMensagem
+            tom="vazio"
+            titulo="O cardápio ainda está vazio"
+            texto="Esta loja ainda não publicou nenhum produto. Volte mais tarde."
+          />
         )}
       </main>
     </>
@@ -81,15 +86,6 @@ function SecaoCategoria({ categoria, naPrimeiraDobra, lojaAberta }: Propriedades
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-function CardapioVazio() {
-  return (
-    <section className="flex flex-col gap-2 rounded-2xl border border-dashed border-borda px-6 py-12 text-center">
-      <h2 className="font-titulo text-xl font-bold">O cardápio ainda está vazio</h2>
-      <p className="text-texto-suave">Esta loja ainda não publicou nenhum produto. Volte mais tarde.</p>
     </section>
   );
 }
