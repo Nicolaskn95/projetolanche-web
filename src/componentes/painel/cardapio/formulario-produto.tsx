@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { type Categoria, type GrupoOpcoes, type Produto, salvarProdutoEntradaSchema, type SalvarProdutoEntrada } from '@/contratos';
+import type { Categoria, GrupoOpcoes, Produto, SalvarProdutoEntrada } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
 import { CampoSelecao } from '@/componentes/base/campo-selecao';
@@ -11,7 +11,13 @@ import { CampoTextoLongo } from '@/componentes/base/campo-texto-longo';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
 import { useSessao } from '@/sessao/provedor-sessao';
 import { limparTextoReais } from '@/utilitarios/dinheiro';
-import { CAMPOS_DO_PRODUTO, entradaDoProduto, type ProdutoRascunho, rascunhoDoProduto } from '@/utilitarios/rascunho-produto';
+import {
+  CAMPOS_DO_PRODUTO,
+  entradaDoProduto,
+  esquemaDoProduto,
+  type ProdutoRascunho,
+  rascunhoDoProduto,
+} from '@/utilitarios/rascunho-produto';
 
 import { GruposDoProduto } from './grupos-do-produto';
 
@@ -54,7 +60,7 @@ export function FormularioProduto({
   const { chamarAutenticado } = useSessao();
   const [rascunho, setRascunho] = useState(() => rascunhoDoProduto(categoriaId, produto));
   const { erros, enviando, aoEnviar, limparAvisos } = useEnvioFormulario({
-    esquema: salvarProdutoEntradaSchema,
+    esquema: esquemaDoProduto,
     campos: CAMPOS_DO_PRODUTO,
     montarEntrada: () => entradaDoProduto(rascunho, gruposOpcoes),
     enviar: (entrada) => chamarAutenticado((token) => salvar(token, entrada)),
@@ -84,6 +90,7 @@ export function FormularioProduto({
         <CampoTexto
           rotulo="Preço (R$)"
           nome="preco"
+          required
           inputMode="decimal"
           autoComplete="off"
           placeholder="0,00"

@@ -1,4 +1,12 @@
-import { type GrupoOpcoes, MAXIMO_GRUPOS_POR_PRODUTO, type Produto } from '@/contratos';
+import { z } from 'zod';
+
+import {
+  centavosSchema,
+  type GrupoOpcoes,
+  MAXIMO_GRUPOS_POR_PRODUTO,
+  type Produto,
+  salvarProdutoEntradaSchema,
+} from '@/contratos';
 
 import { centavosEmTextoReais, reaisParaCentavos } from './dinheiro';
 import { comItemMovido } from './lista';
@@ -68,11 +76,23 @@ export function gruposDoRascunho(rascunho: ProdutoRascunho, gruposOpcoes: readon
   return gruposNaOrdem(rascunho.gruposOpcoesIds, gruposOpcoes);
 }
 
-/** A entrada da rota de criar ou de editar o produto, com o preço em centavos inteiros. */
+/**
+ * A entrada da rota de criar ou de editar o produto, com o preço em centavos inteiros. O campo
+ * de preço sem nenhum algarismo vai sem preço, para `esquemaDoProduto` recusar: vazio não vira
+ * R$ 0,00 (decisão 2 da etapa 1).
+ */
 export function entradaDoProduto(rascunho: ProdutoRascunho, gruposOpcoes: readonly GrupoOpcoes[]) {
   return {
     ...rascunho,
-    preco: reaisParaCentavos(rascunho.preco),
+    preco: /\d/u.test(rascunho.preco) ? reaisParaCentavos(rascunho.preco) : undefined,
     gruposOpcoesIds: gruposDoRascunho(rascunho, gruposOpcoes).map((grupo) => grupo.id),
   };
 }
+
+/**
+ * O esquema do contrato para salvar o produto, só com a mensagem de preço faltando dita ao
+ * lojista. O valor digitado continua passando pelas regras de `centavosSchema`; 0 é aceito.
+ */
+export const esquemaDoProduto = salvarProdutoEntradaSchema.extend({
+  preco: z.number({ error: 'Informe o preço do produto. Para um item sem custo, digite 0.' }).pipe(centavosSchema),
+});

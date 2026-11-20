@@ -247,6 +247,19 @@ describe('TelaCardapio: criar produto', () => {
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
   });
 
+  it('não envia produto sem preço: o campo vazio não vira R$ 0,00 e recebe o foco', async () => {
+    const fetchSimulado = await abrirTela(cardapio);
+
+    await userEvent.click(botao('Novo produto em Lanches'));
+    await userEvent.type(formulario().getByRole('textbox', { name: 'Nome do produto' }), 'X-Tudo');
+    await userEvent.click(formulario().getByRole('button', { name: 'Criar produto' }));
+
+    const preco = formulario().getByRole('textbox', { name: 'Preço (R$)' });
+    expect(preco).toHaveAccessibleDescription('Informe o preço do produto. Para um item sem custo, digite 0.');
+    expect(preco).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
   it('mostra no campo de preço o detalhe de VALIDACAO devolvido pela API e a mensagem no topo', async () => {
     const erro = {
       ...respostaErro('VALIDACAO', 'Confira os campos informados.'),
@@ -256,6 +269,7 @@ describe('TelaCardapio: criar produto', () => {
 
     await userEvent.click(botao('Novo produto em Lanches'));
     await userEvent.type(formulario().getByRole('textbox', { name: 'Nome do produto' }), 'X-Tudo');
+    await userEvent.type(formulario().getByRole('textbox', { name: 'Preço (R$)' }), '999');
     await userEvent.click(formulario().getByRole('button', { name: 'Criar produto' }));
 
     expect(await formulario().findByRole('alert')).toHaveTextContent('Confira os campos informados.');
@@ -283,6 +297,7 @@ describe('TelaCardapio: criar produto', () => {
 
     await userEvent.click(botao('Novo produto em Lanches'));
     await userEvent.type(formulario().getByRole('textbox', { name: 'Nome do produto' }), 'Suco');
+    await userEvent.type(formulario().getByRole('textbox', { name: 'Preço (R$)' }), '0');
     await userEvent.selectOptions(formulario().getByRole('combobox', { name: 'Categoria' }), 'Bebidas');
     await userEvent.click(formulario().getByRole('button', { name: 'Criar produto' }));
 

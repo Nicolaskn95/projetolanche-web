@@ -5,6 +5,7 @@ import {
   comGrupoMovidoNoProduto,
   comGrupoNoProduto,
   entradaDoProduto,
+  esquemaDoProduto,
   gruposDoRascunho,
   gruposForaDoProduto,
   rascunhoDoProduto,
@@ -91,5 +92,33 @@ describe('entradaDoProduto', () => {
 
     expect(entrada).toEqual({ ...rascunho, preco: 2750 });
     expect(salvarProdutoEntradaSchema.parse(entrada)).toEqual(entrada);
+  });
+});
+
+describe('preço obrigatório (decisão 2 da etapa 1)', () => {
+  const preenchido = { ...novo, nome: 'X-Bacon' };
+  const MENSAGEM = 'Informe o preço do produto. Para um item sem custo, digite 0.';
+
+  function errosDoPreco(preco: string) {
+    const resultado = esquemaDoProduto.safeParse(entradaDoProduto({ ...preenchido, preco }, []));
+    return resultado.success ? [] : resultado.error.issues.filter((problema) => problema.path[0] === 'preco').map((problema) => problema.message);
+  }
+
+  it.each(['', ','])('o campo sem nenhum algarismo ("%s") não vira R$ 0,00: vai sem preço', (preco) => {
+    expect(entradaDoProduto({ ...preenchido, preco }, []).preco).toBeUndefined();
+    expect(errosDoPreco(preco)).toEqual([MENSAGEM]);
+  });
+
+  it.each([
+    ['0', 0],
+    ['0,00', 0],
+    [',5', 50],
+  ])('"%s" digitado é aceito como %i centavos', (preco, centavos) => {
+    expect(errosDoPreco(preco)).toEqual([]);
+    expect(esquemaDoProduto.parse(entradaDoProduto({ ...preenchido, preco }, [])).preco).toBe(centavos);
+  });
+
+  it('mantém as regras do contrato para o valor digitado', () => {
+    expect(errosDoPreco('99999999')).toEqual(['O valor é maior que o permitido.']);
   });
 });
