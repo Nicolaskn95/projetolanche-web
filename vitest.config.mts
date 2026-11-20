@@ -25,6 +25,8 @@ export default defineConfig({
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
+    // O conferir.sh poe 1 ao rodar o mutator, que ja executa varios npm test em paralelo.
+    ...(process.env.MAX_WORKERS_TESTE ? { maxWorkers: Number(process.env.MAX_WORKERS_TESTE) } : {}),
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
