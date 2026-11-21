@@ -116,6 +116,13 @@ describe('TelaPedidos: colunas e cartões', () => {
     expect(delivery.queryByText('Retirada na loja')).toBeNull();
     expect(delivery.getByText('Dinheiro')).toBeInTheDocument();
     expect(texto(delivery.getByText(/de troco$/u))).toBe('Levar R$ 70,00 de troco');
+    expect(texto(delivery.getByText(/^Troco para/u))).toBe('Troco para R$ 100,00');
+  });
+
+  it('o cartão mostra a hora do pedido no fuso da loja', async () => {
+    await abrirTela([pedidoPainelNovo]);
+
+    expect(within(cartao(12)).getByText('18:00')).toBeInTheDocument();
   });
 
   it('Delivery sem complemento nem referência, e Dinheiro sem troco', async () => {
@@ -130,6 +137,7 @@ describe('TelaPedidos: colunas e cartões', () => {
     expect(delivery.getByText('Avenida Paulista, 1000')).toBeInTheDocument();
     expect(delivery.queryByText(/^Ref\./u)).toBeNull();
     expect(delivery.getByText('Sem troco')).toBeInTheDocument();
+    expect(delivery.queryByText(/^Troco para/u)).toBeNull();
   });
 
   it('mostra só os botões que `acoes` permite: no Novo, recusar e não cancelar (E2-4)', async () => {

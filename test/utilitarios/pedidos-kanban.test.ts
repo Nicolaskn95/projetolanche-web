@@ -77,17 +77,18 @@ describe('ruaDoEndereco', () => {
 
 describe('pagamentoParaLer', () => {
   it('Cartão na entrega, sem troco', () => {
-    expect(pagamentoParaLer(pedidoPainelNovo.pagamento)).toEqual({ forma: 'Cartão na entrega', troco: null });
+    expect(pagamentoParaLer(pedidoPainelNovo.pagamento)).toEqual({ forma: 'Cartão na entrega', trocoPara: null, troco: null });
   });
 
   it('Dinheiro sem "troco para" diz que não precisa de troco', () => {
-    expect(pagamentoParaLer(pedidoPainelConcluido.pagamento)).toEqual({ forma: 'Dinheiro', troco: 'Sem troco' });
+    expect(pagamentoParaLer(pedidoPainelConcluido.pagamento)).toEqual({ forma: 'Dinheiro', trocoPara: null, troco: 'Sem troco' });
   });
 
   it('Dinheiro com troco diz o troco a levar, o que o servidor calculou (seção 5.3)', () => {
-    const { forma, troco } = pagamentoParaLer(pedidoPainelEmPreparo.pagamento);
+    const { forma, trocoPara, troco } = pagamentoParaLer(pedidoPainelEmPreparo.pagamento);
 
     expect(forma).toBe('Dinheiro');
+    expect(trocoPara?.replace(/\s/gu, ' ')).toBe('Troco para R$ 100,00');
     // O Intl separa "R$" do valor com espaço não separável.
     expect(troco?.replace(/\s/gu, ' ')).toBe('Levar R$ 70,00 de troco');
   });

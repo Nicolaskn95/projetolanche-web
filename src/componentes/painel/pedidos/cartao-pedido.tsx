@@ -12,6 +12,7 @@ import {
   ROTULOS_STATUS_PEDIDO,
 } from '@/contratos';
 import type { Encerramento } from '@/ganchos/use-acoes-pedidos';
+import { horaNaLoja } from '@/utilitarios/data-hora-loja';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { formatarTelefone } from '@/utilitarios/formatar-contato';
 import { entradaDoAvanco, pagamentoParaLer, ruaDoEndereco } from '@/utilitarios/pedidos-kanban';
@@ -59,7 +60,7 @@ function Entrega({ endereco }: { readonly endereco: EnderecoEntrega | null }) {
 
 /**
  * Um pedido no Kanban, com o que o RF09 pede para preparar e entregar sem abrir nada: número,
- * cliente, itens com observações, endereço ou Retirada, pagamento e troco, e o total. Os botões
+ * cliente, itens com observações, endereço ou Retirada, pagamento e troco ("troco para" e a levar), hora do pedido, e o total. Os botões
  * saem de `acoes`, calculadas no servidor (seção 5.1); recusar e cancelar pedem o motivo (RF26).
  */
 export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerrar }: PropriedadesCartaoPedido) {
@@ -76,7 +77,12 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
       className="flex flex-col gap-3 rounded-xl border border-borda bg-superficie p-4 shadow-xs focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <p className="font-titulo text-2xl font-extrabold tabular-nums">#{pedido.numero}</p>
+        <p className="flex items-baseline gap-2">
+          <span className="font-titulo text-2xl font-extrabold tabular-nums">#{pedido.numero}</span>
+          <time dateTime={pedido.criadoEm} className="text-sm font-semibold text-texto-suave tabular-nums">
+            {horaNaLoja(pedido.criadoEm)}
+          </time>
+        </p>
         <p className="text-sm font-semibold text-texto-suave">{pedido.tipo === 'delivery' ? 'Delivery' : 'Retirada'}</p>
       </div>
       <div className="text-sm">
@@ -100,6 +106,7 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
             Total {formatarCentavos(pedido.total)}
           </span>
         </p>
+        {pagamento.trocoPara !== null && <p>{pagamento.trocoPara}</p>}
         {pagamento.troco !== null && <p>{pagamento.troco}</p>}
       </Parte>
 

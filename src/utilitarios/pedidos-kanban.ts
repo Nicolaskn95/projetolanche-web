@@ -69,13 +69,17 @@ const NOME_FORMA: Record<FormaPagamento, string> = {
 };
 
 /**
- * A forma de pagamento e, no Dinheiro, o troco a levar, que o servidor calcula (`trocoPara - total`,
+ * A forma de pagamento e, no Dinheiro, o "troco para" e o troco a levar, que o servidor calcula (`trocoPara - total`,
  * seção 5.3): `troco` é `null` quando a forma não tem troco.
  */
-export function pagamentoParaLer({ forma, troco }: PagamentoPedido) {
+export function pagamentoParaLer({ forma, trocoPara, troco }: PagamentoPedido) {
   const nome = NOME_FORMA[forma];
   if (forma !== 'dinheiro') {
-    return { forma: nome, troco: null };
+    return { forma: nome, trocoPara: null, troco: null };
   }
-  return { forma: nome, troco: troco === null ? 'Sem troco' : `Levar ${formatarCentavos(troco)} de troco` };
+  return {
+    forma: nome,
+    trocoPara: trocoPara === null ? null : `Troco para ${formatarCentavos(trocoPara)}`,
+    troco: troco === null ? 'Sem troco' : `Levar ${formatarCentavos(troco)} de troco`,
+  };
 }
