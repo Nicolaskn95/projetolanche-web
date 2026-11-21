@@ -1,7 +1,16 @@
 import '@testing-library/jest-dom/vitest';
 
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
+
+import { ContextoAudioFalso } from './audio';
+import { socketsCriados } from './tempo-real';
+
+// Nenhum teste chega à rede pelo tempo real: o `socket.io-client` é o emissor falso (seção 3.8).
+vi.mock('socket.io-client', async () => (await import('./tempo-real')).moduloSocketFalso);
+
+// O jsdom não tem Web Audio; o alerta sonoro do Kanban (RF09) toca num contexto falso.
+globalThis.AudioContext = ContextoAudioFalso as unknown as typeof AudioContext;
 
 /*
  * O jsdom tem o elemento <dialog>, mas não `showModal` nem `close`. Aqui eles fazem o mínimo
@@ -25,4 +34,6 @@ afterEach(() => {
   cleanup();
   // O carrinho fica no localStorage (RF03): cada teste começa com o aparelho limpo.
   globalThis.localStorage?.clear();
+  socketsCriados.length = 0;
+  ContextoAudioFalso.criados.length = 0;
 });

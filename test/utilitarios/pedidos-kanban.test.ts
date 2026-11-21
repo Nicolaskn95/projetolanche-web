@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PedidoPainel } from '@/contratos';
 import {
   colunasDoKanban,
-  comPedidoSalvo,
+  comPedidoAtual,
   entradaDoAvanco,
   pagamentoParaLer,
   ruaDoEndereco,
@@ -49,13 +49,19 @@ describe('colunasDoKanban', () => {
   });
 });
 
-describe('comPedidoSalvo', () => {
-  it('troca o pedido de mesmo id pela versão salva, sem mexer na ordem', () => {
+describe('comPedidoAtual', () => {
+  it('troca o pedido de mesmo id pela versão nova, sem mexer na ordem', () => {
     const salvo = { ...pedidoPainelNovo, status: 'confirmado' } as const;
 
-    const lista = comPedidoSalvo({ pedidos: [pedidoPainelConcluido, pedidoPainelNovo, pedidoPainelEmPreparo] }, salvo);
+    const lista = comPedidoAtual({ pedidos: [pedidoPainelConcluido, pedidoPainelNovo, pedidoPainelEmPreparo] }, salvo);
 
     expect(lista.pedidos).toEqual([pedidoPainelConcluido, salvo, pedidoPainelEmPreparo]);
+  });
+
+  it('põe no fim um pedido que a lista ainda não tem, como o que acabou de chegar (RF09)', () => {
+    const lista = comPedidoAtual({ pedidos: [pedidoPainelConcluido, pedidoPainelEmPreparo] }, pedidoPainelNovo);
+
+    expect(lista.pedidos).toEqual([pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo]);
   });
 });
 

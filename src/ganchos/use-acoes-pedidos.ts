@@ -10,7 +10,7 @@ import {
   ROTULOS_STATUS_PEDIDO,
 } from '@/contratos';
 import { avancarStatusPedido, cancelarPedidoLoja, recusarPedido } from '@/servicos/pedidos-painel.servico';
-import { comPedidoSalvo } from '@/utilitarios/pedidos-kanban';
+import { comPedidoAtual } from '@/utilitarios/pedidos-kanban';
 
 import { recarregarNoCodigo, useAcaoPorVez } from './use-acao-por-vez';
 import type { AcoesRecurso } from './use-recurso-da-sessao';
@@ -40,7 +40,7 @@ export function useAcoesPedidos({ atualizar, recarregar }: AcoesRecurso<ListaPed
     return executar(
       (token) => avancarStatusPedido(token, pedido.id, entrada),
       (salvo) => {
-        atualizar((lista) => comPedidoSalvo(lista, salvo));
+        atualizar((lista) => comPedidoAtual(lista, salvo));
         setFoco({ pedidoId: salvo.id });
         return `Pedido #${salvo.numero} foi para ${ROTULOS_STATUS_PEDIDO[salvo.status]}.`;
       },
@@ -51,7 +51,7 @@ export function useAcoesPedidos({ atualizar, recarregar }: AcoesRecurso<ListaPed
     return executar(
       (token) => ROTA_DO_ENCERRAMENTO[tipo](token, pedido.id, entrada),
       (salvo) => {
-        atualizar((lista) => comPedidoSalvo(lista, salvo));
+        atualizar((lista) => comPedidoAtual(lista, salvo));
         setFoco({ colunaId });
         return `Pedido #${salvo.numero} foi ${PALAVRA_DO_ENCERRAMENTO[tipo]}.`;
       },

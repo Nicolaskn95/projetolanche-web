@@ -58,6 +58,11 @@ export interface GerenciadorSessao {
    * qualquer outro erro, o da renovação ou o da repetição, chega a quem chamou.
    */
   chamarAutenticado<T>(chamada: (tokenAcesso: string) => Promise<T>): Promise<T>;
+  /**
+   * Renova agora e devolve o token de acesso novo; a falha segue a mesma regra da renovação
+   * agendada. Uma renovação em andamento é aproveitada.
+   */
+  renovar(): Promise<string>;
   /** Encerra a sessão na API e aqui, mesmo que a API falhe. */
   sair(): Promise<void>;
   /** Para a renovação agendada e deixa de avisar mudanças. `iniciar` religa. */
@@ -149,6 +154,8 @@ export function criarGerenciadorSessao(
         return chamada(await renovar());
       }
     },
+
+    renovar,
 
     async sair() {
       try {

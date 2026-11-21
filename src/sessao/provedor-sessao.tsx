@@ -15,6 +15,7 @@ import { retirarSessaoRecemCriada } from './sessao-recem-criada';
 export interface ValorSessao {
   readonly estado: EstadoSessao;
   readonly chamarAutenticado: GerenciadorSessao['chamarAutenticado'];
+  readonly renovar: GerenciadorSessao['renovar'];
   readonly sair: GerenciadorSessao['sair'];
 }
 
@@ -38,6 +39,7 @@ export function ProvedorSessao({ children }: { readonly children: ReactNode }) {
     () => ({
       estado,
       chamarAutenticado: gerenciador.chamarAutenticado,
+      renovar: gerenciador.renovar,
       sair: gerenciador.sair,
     }),
     [estado, gerenciador],

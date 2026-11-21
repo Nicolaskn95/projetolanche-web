@@ -138,6 +138,15 @@ describe('criarGerenciadorSessao', () => {
     ]);
   });
 
+  it('renova quando pedido (ex: o tempo real desconectado pelo servidor) e fica ativa com o token novo', async () => {
+    const { gerenciador, ultimo, fetchSimulado } = await criarAtivo([200, sessaoRenovada]);
+
+    await expect(gerenciador.renovar()).resolves.toBe('token-renovado');
+
+    expect(caminhosChamados(fetchSimulado)).toEqual(['/api/autenticacao/renovar', '/api/autenticacao/renovar']);
+    expect(ultimo()).toEqual({ situacao: 'ativa', sessao: sessaoRenovada, semConexao: false });
+  });
+
   it('recusa chamar sem sessão ativa', async () => {
     simularRespostasApi([401, respostaErro('SESSAO_INVALIDA')]);
     const { gerenciador } = criarComEstados();

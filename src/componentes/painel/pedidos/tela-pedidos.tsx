@@ -7,9 +7,12 @@ import type { ListaPedidosPainel } from '@/contratos';
 import { type Foco, useAcoesPedidos } from '@/ganchos/use-acoes-pedidos';
 import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
 import { listarPedidosPainel } from '@/servicos/pedidos-painel.servico';
+import { useAlertaSonoro } from '@/tempo-real/use-alerta-sonoro';
+import { useTempoRealPainel } from '@/tempo-real/use-tempo-real-painel';
 import { type ColunaComPedidos, colunasDoKanban } from '@/utilitarios/pedidos-kanban';
 
 import { TelaDoPainel } from '../tela-do-painel';
+import { AtivarSom } from './ativar-som';
 import { CartaoPedido } from './cartao-pedido';
 
 function focarAoAparecer(elemento: HTMLElement | null) {
@@ -76,13 +79,17 @@ function Coluna({ coluna, foco, acoesDoKanban }: PropriedadesColuna) {
 
 /**
  * O Kanban (RF09, seção 5.1): as colunas de `COLUNAS_KANBAN` lado a lado. No celular e no tablet
- * a fileira desliza de lado, uma coluna de cada vez; na tela larga as cinco cabem juntas.
+ * a fileira desliza de lado, uma coluna de cada vez; na tela larga as cinco cabem juntas. Fica em
+ * tempo real pelo canal `/painel`, com o alerta sonoro a cada pedido novo.
  */
 function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel; readonly acoes: AcoesRecurso<ListaPedidosPainel> }) {
   const acoesDoKanban = useAcoesPedidos(acoes);
+  const alerta = useAlertaSonoro();
+  useTempoRealPainel(acoes, alerta.tocar);
   const { aviso, foco } = acoesDoKanban;
   return (
     <div className="flex flex-col gap-4">
+      {!alerta.ativo && <AtivarSom aoAtivar={alerta.ativar} />}
       <AvisoErro mensagem={aviso.erro} />
       <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
         {aviso.anuncio}
@@ -96,7 +103,7 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
   );
 }
 
-/** Pedidos da loja em /painel/pedidos (RF09, RF26). O tempo real entra na F20. */
+/** Pedidos da loja em /painel/pedidos (RF09, RF26), em tempo real. */
 export function TelaPedidos() {
   return (
     <TelaDoPainel

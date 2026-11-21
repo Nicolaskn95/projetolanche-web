@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useCancelarPedido } from '@/acompanhamento/use-cancelar-pedido';
 import { CabecalhoComVolta } from '@/componentes/cardapio/cabecalho-com-volta';
 import type { LojaPublica, PedidoPublico } from '@/contratos';
+import { useTempoRealAcompanhamento } from '@/tempo-real/use-tempo-real-acompanhamento';
 
 import { CancelarPedido } from './cancelar-pedido';
 import { ComandaDoPedido } from './comanda-do-pedido';
@@ -19,11 +20,12 @@ interface PropriedadesTela {
 /**
  * A página de acompanhamento (`/<slug>/pedidos/<token>`), pensada para o celular (RNF06): o status
  * de agora, a previsão e o motivo (RF17, RF26), os itens e o total, e o cancelamento enquanto o
- * servidor deixar (`podeCancelar`, RF19). A atualização em tempo real entra na F20.
+ * servidor deixar (`podeCancelar`, RF19). Atualiza sozinha pelo canal `/acompanhamento` (RF17).
  */
 export function TelaAcompanhamento({ loja, pedidoInicial }: PropriedadesTela) {
   const [pedido, setPedido] = useState(pedidoInicial);
   const cancelamento = useCancelarPedido(loja.slug, pedido.tokenAcompanhamento, setPedido);
+  useTempoRealAcompanhamento(loja.slug, pedido.tokenAcompanhamento, setPedido);
   return (
     <>
       <CabecalhoComVolta slug={loja.slug} titulo="Seu pedido" nomeLoja={loja.nome} />

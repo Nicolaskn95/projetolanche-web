@@ -1,0 +1,190 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { PedidoPainel } from '@/contratos';
+import { CascaPainel } from '@/componentes/painel/casca-painel';
+import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
+import { ProvedorSessao } from '@/sessao/provedor-sessao';
+
+import { ContextoAudioFalso, ultimoContextoAudio } from '../../../apoio/audio';
+import { chamadaFeita, configurarBaseApi, type RespostaSimulada, simularRespostasApi, URL_API_TESTE } from '../../../apoio/api';
+import { sessaoLojista } from '../../../apoio/autenticacao';
+import { pedidoPainelEmPreparo, pedidoPainelNovo } from '../../../apoio/pedidos';
+import { socketsCriados, ultimoSocket } from '../../../apoio/tempo-real';
+
+vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
+
+/* Tempo real no Kanban (RF09, E2-6, seção 11.12), com o emissor falso, sem rede. */
+
+const pedidoQueChegou: PedidoPainel = {
+  ...pedidoPainelNovo,
+  id: '65f1a2b3c4d5e6f708193c20',
+  numero: 20,
+  cliente: { nome: 'Diego Ramos', whatsapp: '11955554444' },
+};
+
+async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSimulada[]) {
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], ...depois);
+  const tela = render(
+    <ProvedorSessao>
+      <CascaPainel>
+        <TelaPedidos />
+      </CascaPainel>
+    </ProvedorSessao>,
+  );
+  await screen.findByRole('region', { name: 'Novo' });
+  // O canal abre num efeito, que pode rodar logo depois de o Kanban aparecer.
+  await vi.waitFor(() => ultimoSocket());
+  return { fetchSimulado, tela };
+}
+
+const coluna = (nome: string) => screen.getByRole('region', { name: nome });
+const numerosNaColuna = (nome: string) =>
+  within(coluna(nome))
+    .queryAllByRole('listitem', { name: /^Pedido #/u })
+    .map((item) => item.getAttribute('aria-label'));
+const caminho = (fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) =>
+  new URL(chamadaFeita(fetchSimulado, indice).url).pathname;
+
+/** Quantas vezes o alerta tocou: cada alerta são dois bipes. */
+const alertasTocados = () => ContextoAudioFalso.criados.flatMap((contexto) => contexto.sons).length / 2;
+
+describe('TelaPedidos: tempo real', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('abre o canal /painel com o token de acesso da sessão no auth, sem tenantId (RNF08)', async () => {
+    await abrirTela([]);
+
+    const socket = ultimoSocket();
+    expect(socketsCriados).toHaveLength(1);
+    expect(socket.url).toBe(`${URL_API_TESTE}/painel`);
+    expect(socket.pedidosDeConexao).toBe(1);
+    expect(socket.lerAuth()).toEqual({ tokenAcesso: sessaoLojista.tokenAcesso });
+  });
+
+  it('a cada connect relê a lista pela rota e substitui o que está na tela', async () => {
+    const { fetchSimulado } = await abrirTela(
+      [pedidoPainelNovo],
+      [200, { pedidos: [pedidoPainelEmPreparo] }],
+      [200, { pedidos: [pedidoPainelNovo, pedidoPainelEmPreparo] }],
+    );
+
+    ultimoSocket().simularConexao();
+    await screen.findByRole('listitem', { name: 'Pedido #13' });
+    expect(numerosNaColuna('Novo')).toEqual([]);
+    expect(caminho(fetchSimulado, 2)).toBe('/api/painel/pedidos');
+
+    ultimoSocket().simularConexao();
+    await screen.findByRole('listitem', { name: 'Pedido #12' });
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
+  });
+
+  it('pedido:recebido põe o cartão na coluna Novo e toca o alerta uma vez (RF09, E2-6)', async () => {
+    await abrirTela([pedidoPainelNovo]);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ativar som' }));
+
+    ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
+
+    expect(numerosNaColuna('Novo')).toEqual(['Pedido #12', 'Pedido #20']);
+    expect(within(coluna('Novo')).getByText('Diego Ramos')).toBeInTheDocument();
+    expect(alertasTocados()).toBe(1);
+  });
+
+  it('pedido:atualizado troca o cartão de coluna, sem tocar som', async () => {
+    await abrirTela([pedidoPainelNovo]);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ativar som' }));
+
+    ultimoSocket().simularEvento('pedido:atualizado', {
+      pedido: { ...pedidoPainelNovo, status: 'confirmado', acoes: pedidoPainelEmPreparo.acoes },
+    });
+
+    expect(numerosNaColuna('Novo')).toEqual([]);
+    expect(numerosNaColuna('Confirmado')).toEqual(['Pedido #12']);
+    expect(alertasTocados()).toBe(0);
+  });
+
+  it.each(['recusado', 'cancelado'] as const)('pedido:atualizado %s tira o cartão do Kanban', async (status) => {
+    await abrirTela([pedidoPainelNovo, pedidoPainelEmPreparo]);
+
+    ultimoSocket().simularEvento('pedido:atualizado', { pedido: { ...pedidoPainelEmPreparo, status } });
+
+    expect(screen.queryByRole('listitem', { name: 'Pedido #13' })).toBeNull();
+    expect(numerosNaColuna('Novo')).toEqual(['Pedido #12']);
+  });
+
+  it('carga fora do contrato é descartada e provoca a releitura pela rota', async () => {
+    const { fetchSimulado } = await abrirTela([pedidoPainelNovo], [200, { pedidos: [pedidoPainelEmPreparo] }]);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ativar som' }));
+
+    ultimoSocket().simularEvento('pedido:recebido', { pedido: { ...pedidoQueChegou, total: -1 } });
+
+    await screen.findByRole('listitem', { name: 'Pedido #13' });
+    expect(screen.queryByRole('listitem', { name: 'Pedido #20' })).toBeNull();
+    expect(caminho(fetchSimulado, 2)).toBe('/api/painel/pedidos');
+    expect(alertasTocados()).toBe(0);
+  });
+
+  it('desconectado pelo servidor, renova a sessão e reconecta com o token novo', async () => {
+    const renovada = { ...sessaoLojista, tokenAcesso: 'token-novo' };
+    const { fetchSimulado } = await abrirTela([], [200, renovada]);
+    const primeiro = ultimoSocket();
+
+    primeiro.simularDesconexao('io server disconnect');
+
+    await vi.waitFor(() => expect(socketsCriados).toHaveLength(2));
+    expect(caminho(fetchSimulado, 2)).toBe('/api/autenticacao/renovar');
+    expect(primeiro.fechado).toBe(true);
+    expect(ultimoSocket().pedidosDeConexao).toBe(1);
+    expect(ultimoSocket().lerAuth()).toEqual({ tokenAcesso: 'token-novo' });
+  });
+
+  it('a queda de rede não renova a sessão: o Socket.io reconecta sozinho', async () => {
+    const { fetchSimulado } = await abrirTela([]);
+
+    ultimoSocket().simularDesconexao('transport close');
+
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(socketsCriados).toHaveLength(1);
+  });
+
+  it('ao sair da tela, fecha a conexão', async () => {
+    const { tela } = await abrirTela([]);
+
+    tela.unmount();
+
+    expect(ultimoSocket().fechado).toBe(true);
+  });
+});
+
+describe('TelaPedidos: Ativar som (RF09)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('mostra "Ativar som" até o primeiro gesto; antes dele o pedido chega sem som', async () => {
+    await abrirTela([]);
+
+    expect(screen.getByRole('button', { name: 'Ativar som' })).toBeVisible();
+    ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
+    expect(numerosNaColuna('Novo')).toEqual(['Pedido #20']);
+    expect(ContextoAudioFalso.criados).toHaveLength(0);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ativar som' }));
+
+    expect(screen.queryByRole('button', { name: 'Ativar som' })).toBeNull();
+    expect(ultimoContextoAudio().retomadas).toBeGreaterThan(0);
+  });
+
+  it('qualquer toque ou tecla na tela também libera o som e tira o aviso', async () => {
+    await abrirTela([]);
+
+    await userEvent.setup().keyboard('{Shift}');
+
+    expect(screen.queryByRole('button', { name: 'Ativar som' })).toBeNull();
+    ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
+    expect(alertasTocados()).toBe(1);
+  });
+});

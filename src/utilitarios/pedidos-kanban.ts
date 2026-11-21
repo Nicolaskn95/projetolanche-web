@@ -36,9 +36,16 @@ export function colunasDoKanban(pedidos: readonly PedidoPainel[]): readonly Colu
   }));
 }
 
-/** A lista com o pedido trocado pela versão que a API devolveu depois de uma ação. */
-export function comPedidoSalvo(lista: ListaPedidosPainel, salvo: PedidoPainel): ListaPedidosPainel {
-  return { pedidos: lista.pedidos.map((pedido) => (pedido.id === salvo.id ? salvo : pedido)) };
+/**
+ * A lista com a versão mais nova de um pedido: a que a API devolveu depois de uma ação ou a que
+ * chegou pelo tempo real. O pedido que a lista ainda não tem (acabou de chegar) vai para o fim,
+ * que é o lugar dele na ordem de `criadoEm`.
+ */
+export function comPedidoAtual(lista: ListaPedidosPainel, atual: PedidoPainel): ListaPedidosPainel {
+  if (!lista.pedidos.some((pedido) => pedido.id === atual.id)) {
+    return { pedidos: [...lista.pedidos, atual] };
+  }
+  return { pedidos: lista.pedidos.map((pedido) => (pedido.id === atual.id ? atual : pedido)) };
 }
 
 /**
