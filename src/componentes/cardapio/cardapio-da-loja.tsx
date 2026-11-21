@@ -1,3 +1,5 @@
+import { AgentMain, AgentSkip } from '@affordances/md/react';
+
 import type { CardapioPublico, CategoriaPublica } from '@/contratos';
 import { CaixaMensagem } from '@/componentes/base/caixa-mensagem';
 
@@ -15,35 +17,42 @@ function ancoraCategoria(categoria: CategoriaPublica): string {
 /**
  * O cardápio público de uma loja (RF01), pensado para o celular (RNF06): cabeçalho na cor da
  * loja, atalhos para as categorias e os produtos de cada uma, na ordem que a API devolve, e o
- * carrinho da loja no pé da tela (RF03).
+ * carrinho da loja no pé da tela (RF03). Em markdown, para agentes de IA, vão só o cabeçalho e o
+ * conteúdo; atalhos e carrinho ficam de fora (contratos/decisoes/affordances-md.md).
  */
 export function CardapioDaLoja({ cardapio }: { readonly cardapio: CardapioPublico }) {
   const { loja, categorias } = cardapio;
   return (
     <>
-      <CabecalhoLoja loja={loja} />
+      <AgentMain>
+        <CabecalhoLoja loja={loja} />
+      </AgentMain>
       {categorias.length > 0 && <AtalhosCategorias categorias={categorias} />}
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-4 pt-6 pb-16">
-        <AvisoLojaIndisponivel disponibilidade={loja} />
-        <RegrasDaLoja loja={loja} />
-        {categorias.length > 0 ? (
-          categorias.map((categoria, indice) => (
-            <SecaoCategoria
-              key={categoria.id}
-              categoria={categoria}
-              naPrimeiraDobra={indice === 0}
-              disponibilidade={loja}
+      <AgentMain>
+        <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-4 pt-6 pb-16">
+          <AvisoLojaIndisponivel disponibilidade={loja} />
+          <RegrasDaLoja loja={loja} />
+          {categorias.length > 0 ? (
+            categorias.map((categoria, indice) => (
+              <SecaoCategoria
+                key={categoria.id}
+                categoria={categoria}
+                naPrimeiraDobra={indice === 0}
+                disponibilidade={loja}
+              />
+            ))
+          ) : (
+            <CaixaMensagem
+              tom="vazio"
+              titulo="O cardápio ainda está vazio"
+              texto="Esta loja ainda não publicou nenhum produto. Volte mais tarde."
             />
-          ))
-        ) : (
-          <CaixaMensagem
-            tom="vazio"
-            titulo="O cardápio ainda está vazio"
-            texto="Esta loja ainda não publicou nenhum produto. Volte mais tarde."
-          />
-        )}
-      </main>
-      <CarrinhoDaLoja slug={loja.slug} />
+          )}
+        </main>
+      </AgentMain>
+      <AgentSkip>
+        <CarrinhoDaLoja slug={loja.slug} />
+      </AgentSkip>
     </>
   );
 }

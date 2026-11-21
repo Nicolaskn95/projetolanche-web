@@ -1,5 +1,6 @@
 'use client';
 
+import { AgentSkip, AgentText } from '@affordances/md/react';
 import { useState } from 'react';
 
 import { ImagemArmazenada } from '@/componentes/base/imagem-armazenada';
@@ -73,18 +74,22 @@ type Marca = ReturnType<typeof marcaDeIndisponivel>;
 function PrecoProduto({ preco, marca }: { readonly preco: number; readonly marca: Marca }) {
   return (
     <p className="mt-auto flex flex-wrap items-center gap-2 pt-2">
-      <span className={juntarClasses('font-semibold tabular-nums', marca !== null && 'text-texto-suave line-through')}>
-        {formatarCentavos(preco)}
-      </span>
+      <AgentText md={formatarCentavos(preco)}>
+        <span className={juntarClasses('font-semibold tabular-nums', marca !== null && 'text-texto-suave line-through')}>
+          {formatarCentavos(preco)}
+        </span>
+      </AgentText>
       {marca ? (
         <span className="rounded-full bg-texto px-2.5 py-0.5 text-xs font-semibold text-fundo">{marca}</span>
       ) : (
-        <span
-          aria-hidden
-          className="ml-auto grid size-9 place-items-center rounded-full bg-principal text-2xl leading-none font-bold text-principal-contraste shadow-sm"
-        >
-          +
-        </span>
+        <AgentSkip>
+          <span
+            aria-hidden
+            className="ml-auto grid size-9 place-items-center rounded-full bg-principal text-2xl leading-none font-bold text-principal-contraste shadow-sm"
+          >
+            +
+          </span>
+        </AgentSkip>
       )}
     </p>
   );
