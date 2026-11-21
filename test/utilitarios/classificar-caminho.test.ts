@@ -44,6 +44,20 @@ describe('classificarCaminho', () => {
     expect(classificarCaminho(caminho)).toBe('inexistente');
   });
 
+  it.each(['/llms.txt', '/llms-full.txt', '/api/affordances/md', '/api/affordances/md/lanche-x'])(
+    'trata %s, rota das páginas em markdown para agentes, como plataforma',
+    (caminho) => {
+      expect(classificarCaminho(caminho)).toBe('plataforma');
+    },
+  );
+
+  it.each(['/api/affordances/mdx', '/api/affordances', '/llms.txt/x', '/x/llms.txt'])(
+    'não estende a rota de agentes a %s',
+    (caminho) => {
+      expect(classificarCaminho(caminho)).toBe('inexistente');
+    },
+  );
+
   it('não confunde trecho que só começa com o nome de uma área', () => {
     expect(classificarCaminho('/painel-do-ze')).toBe('loja');
     expect(classificarCaminho('/administradora')).toBe('loja');
