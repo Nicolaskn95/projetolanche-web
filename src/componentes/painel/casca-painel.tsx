@@ -17,6 +17,7 @@ const ITENS_NAVEGACAO = [
   { href: '/painel', rotulo: 'Início' },
   { href: '/painel/cardapio', rotulo: 'Cardápio' },
   { href: '/painel/loja', rotulo: 'Loja' },
+  { href: '/painel/entrega', rotulo: 'Entrega' },
   { href: '/painel/aparencia', rotulo: 'Aparência' },
 ] as const;
 

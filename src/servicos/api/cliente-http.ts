@@ -117,7 +117,7 @@ export async function enviar(
 }
 
 /** Rota cujo sucesso tem corpo, validado por `saida.corpo`. */
-type RotaComCorpo<T> = Pick<DefinicaoRota, 'metodo' | 'caminho'> & {
+export type RotaComCorpo<T> = Pick<DefinicaoRota, 'metodo' | 'caminho'> & {
   readonly saida: { readonly status: 200 | 201; readonly corpo: ZodType<T> };
 };
 
@@ -166,4 +166,13 @@ export function validarCorpo<T>(esquema: ZodType<T>, resposta: RespostaHttp): T 
 /** Converte uma resposta de erro no padrão `respostaErroSchema` em `ErroApi`. */
 export function erroDaResposta(resposta: RespostaHttp): ErroApi {
   return new ErroApi(resposta.status, validarCorpo(respostaErroSchema, resposta));
+}
+
+/**
+ * Função de serviço de uma rota que altera um item pelo identificador do caminho
+ * (`:categoriaId`, `:produtoId`, `:zonaId`) e devolve o item já alterado.
+ */
+export function alterarPeloId<R, E>(parametro: string, rota: RotaComCorpo<R>) {
+  return (tokenAcesso: string, id: string, corpo: E): Promise<R> =>
+    chamarRotaComCorpo(rota, { tokenAcesso, parametros: { [parametro]: id }, corpo });
 }

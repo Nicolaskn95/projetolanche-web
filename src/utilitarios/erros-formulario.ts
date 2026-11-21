@@ -24,6 +24,7 @@ export function mensagemDoErro(erro: unknown): string {
 const CAMPO_POR_CODIGO: Partial<Record<CodigoErro, string>> = {
   SLUG_INDISPONIVEL: 'slug',
   EMAIL_JA_CADASTRADO: 'email',
+  ZONA_ENTREGA_DUPLICADA: 'bairro',
 };
 
 /** Campos que chegam como foram digitados: a senha pode ter espaço nas pontas. */

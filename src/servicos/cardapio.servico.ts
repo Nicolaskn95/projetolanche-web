@@ -30,7 +30,7 @@ import {
   type SalvarProdutoEntrada,
 } from '@/contratos';
 
-import { chamarRotaComCorpo, chamarRotaSemCorpo } from './api/cliente-http';
+import { alterarPeloId, chamarRotaComCorpo, chamarRotaSemCorpo, type RotaComCorpo } from './api/cliente-http';
 
 /*
  * Rotas do cardápio do painel (RF08): o cardápio é sempre o da loja da sessão, identificada
@@ -46,18 +46,6 @@ export function obterCardapioPainel(tokenAcesso: string): Promise<CardapioPainel
 /** `POST /api/painel/cardapio/categorias`: cria a categoria, ativa e no fim da lista. */
 export function criarCategoria(tokenAcesso: string, corpo: SalvarCategoriaEntrada): Promise<Categoria> {
   return chamarRotaComCorpo(rotaCriarCategoria, { tokenAcesso, corpo });
-}
-
-/** Rota que devolve no corpo um item do tipo `R`. */
-type RotaComCorpo<R> = Parameters<typeof chamarRotaComCorpo<R>>[0];
-
-/**
- * Função de serviço de uma rota que altera um item pelo identificador do caminho
- * (`:categoriaId`, `:produtoId`) e devolve o item já alterado.
- */
-function alterarPeloId<R, E>(parametro: string, rota: RotaComCorpo<R>) {
-  return (tokenAcesso: string, id: string, corpo: E): Promise<R> =>
-    chamarRotaComCorpo(rota, { tokenAcesso, parametros: { [parametro]: id }, corpo });
 }
 
 function alterarCategoria<E>(rota: RotaComCorpo<Categoria>) {
