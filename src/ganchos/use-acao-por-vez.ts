@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 
-import { ErroApi } from '@/servicos/api/erro-api';
+import type { CodigoErro } from '@/contratos';
+import { temCodigo } from '@/servicos/api/erro-api';
 import { useSessao } from '@/sessao/provedor-sessao';
 import { mensagemDoErro } from '@/utilitarios/erros-formulario';
 
@@ -50,12 +51,12 @@ export function useAcaoPorVez(aoFalhar?: (erro: unknown) => void) {
 }
 
 /**
- * Para `aoFalhar` das listas reordenáveis: `ORDEM_INVALIDA` quer dizer que a lista mudou em
- * outro lugar, e o cardápio é buscado de novo.
+ * Para `aoFalhar` das listas que podem mudar em outro lugar: com o `codigo` que diz isso (ex:
+ * `ORDEM_INVALIDA` no cardápio, `TRANSICAO_STATUS_INVALIDA` no Kanban), a lista é buscada de novo.
  */
-export function recarregarNaOrdemInvalida(recarregar: () => void) {
+export function recarregarNoCodigo(codigo: CodigoErro, recarregar: () => void) {
   return (erro: unknown) => {
-    if (erro instanceof ErroApi && erro.codigo === 'ORDEM_INVALIDA') {
+    if (temCodigo(erro, codigo)) {
       recarregar();
     }
   };

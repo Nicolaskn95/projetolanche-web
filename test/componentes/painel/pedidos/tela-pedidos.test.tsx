@@ -1,0 +1,379 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { PedidoPainel } from '@/contratos';
+import { CascaPainel } from '@/componentes/painel/casca-painel';
+import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
+import { ProvedorSessao } from '@/sessao/provedor-sessao';
+
+import {
+  chamadaFeita,
+  configurarBaseApi,
+  FALHA_DE_REDE,
+  type RespostaSimulada,
+  simularRespostasApi,
+} from '../../../apoio/api';
+import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
+import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo } from '../../../apoio/pedidos';
+
+vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
+
+/* Kanban de pedidos em /painel/pedidos (RF09, RF26, seção 5.1). */
+
+async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSimulada[]) {
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], ...depois);
+  render(
+    <ProvedorSessao>
+      <CascaPainel>
+        <TelaPedidos />
+      </CascaPainel>
+    </ProvedorSessao>,
+  );
+  await screen.findByRole('region', { name: 'Novo' });
+  return fetchSimulado;
+}
+
+function envio(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
+  const { url, opcoes } = chamadaFeita(fetchSimulado, indice);
+  return {
+    caminho: new URL(url).pathname,
+    metodo: opcoes.method,
+    corpo: opcoes.body === undefined ? undefined : (JSON.parse(String(opcoes.body)) as unknown),
+  };
+}
+
+const coluna = (nome: string) => screen.getByRole('region', { name: nome });
+const cartao = (numero: number) => screen.getByRole('listitem', { name: `Pedido #${numero}` });
+const numerosNaColuna = (nome: string) =>
+  within(coluna(nome))
+    .queryAllByRole('listitem', { name: /^Pedido #/u })
+    .map((item) => item.getAttribute('aria-label'));
+/** O texto do elemento com espaços comuns no lugar do espaço não separável do Intl. */
+const texto = (elemento: HTMLElement) => elemento.textContent?.replace(/\s/gu, ' ');
+
+describe('TelaPedidos: colunas e cartões', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('mostra só as colunas da seção 5.1, na ordem, e deixa de fora recusados e cancelados', async () => {
+    const recusado: PedidoPainel = { ...pedidoPainelNovo, id: '65f1a2b3c4d5e6f708193c09', numero: 30, status: 'recusado' };
+    const cancelado: PedidoPainel = { ...pedidoPainelNovo, id: '65f1a2b3c4d5e6f708193c0a', numero: 31, status: 'cancelado' };
+    await abrirTela([pedidoPainelConcluido, pedidoPainelNovo, recusado, pedidoPainelEmPreparo, cancelado]);
+
+    expect(screen.getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent)).toEqual([
+      'Novo',
+      'Confirmado',
+      'Em Preparo',
+      'Saiu / Pronto',
+      'Concluído',
+    ]);
+    expect(numerosNaColuna('Novo')).toEqual(['Pedido #12']);
+    expect(numerosNaColuna('Em Preparo')).toEqual(['Pedido #13']);
+    // A coluna Concluído mostra o que a rota devolveu (os do dia), sem filtro na tela (E2-3).
+    expect(numerosNaColuna('Concluído')).toEqual(['Pedido #9']);
+    expect(screen.queryByRole('listitem', { name: 'Pedido #30' })).toBeNull();
+    expect(screen.queryByRole('listitem', { name: 'Pedido #31' })).toBeNull();
+    expect(within(coluna('Novo')).getByText('1 pedido')).toBeInTheDocument();
+    expect(within(coluna('Em Preparo')).getByText('1 pedido')).toBeInTheDocument();
+  });
+
+  it('coluna sem pedido diz que está vazia, com a contagem zero', async () => {
+    await abrirTela([pedidoPainelNovo, { ...pedidoPainelNovo, id: '65f1a2b3c4d5e6f708193c0b', numero: 14 }]);
+
+    expect(within(coluna('Novo')).getByText('2 pedidos')).toBeInTheDocument();
+    expect(within(coluna('Confirmado')).getByText('0 pedidos')).toBeInTheDocument();
+    expect(within(coluna('Confirmado')).getByText('Nenhum pedido aqui.')).toBeInTheDocument();
+    expect(within(coluna('Novo')).queryByText('Nenhum pedido aqui.')).toBeNull();
+  });
+
+  it('o cartão da Retirada mostra o cliente, os itens com opções e observação, a Retirada, o pagamento e o total', async () => {
+    await abrirTela([pedidoPainelNovo]);
+
+    const novo = within(cartao(12));
+    expect(novo.getByText('Retirada')).toBeInTheDocument();
+    expect(novo.queryByText('Delivery')).toBeNull();
+    expect(novo.getByText('Ana Souza')).toBeInTheDocument();
+    expect(novo.getByText('(11) 98765-4321')).toBeInTheDocument();
+    expect(novo.getByText('2× X-Burger')).toBeInTheDocument();
+    expect(novo.getByText('Bacon')).toBeInTheDocument();
+    expect(novo.getByText('Obs.: Sem picles')).toBeInTheDocument();
+    expect(novo.getByText('Retirada na loja')).toBeInTheDocument();
+    expect(novo.getByText('Cartão na entrega')).toBeInTheDocument();
+    expect(texto(novo.getByText(/^Total/u))).toBe('Total R$ 58,00');
+  });
+
+  it('o cartão do Delivery mostra o endereço com referência e o troco a levar', async () => {
+    await abrirTela([pedidoPainelEmPreparo]);
+
+    const delivery = within(cartao(13));
+    expect(delivery.getByText('Delivery')).toBeInTheDocument();
+    expect(delivery.getByText('(11) 3456-7890')).toBeInTheDocument();
+    expect(delivery.getByText('Avenida Paulista, 1000, Apto 12')).toBeInTheDocument();
+    expect(delivery.getByText('Bela Vista, São Paulo')).toBeInTheDocument();
+    expect(delivery.getByText('Ref.: Perto do metrô')).toBeInTheDocument();
+    expect(delivery.queryByText('Retirada na loja')).toBeNull();
+    expect(delivery.getByText('Dinheiro')).toBeInTheDocument();
+    expect(texto(delivery.getByText(/de troco$/u))).toBe('Levar R$ 70,00 de troco');
+  });
+
+  it('Delivery sem complemento nem referência, e Dinheiro sem troco', async () => {
+    const semExtras: PedidoPainel = {
+      ...pedidoPainelEmPreparo,
+      endereco: { ...pedidoPainelEmPreparo.endereco!, complemento: null, pontoReferencia: null },
+      pagamento: { forma: 'dinheiro', trocoPara: null, troco: null },
+    };
+    await abrirTela([semExtras]);
+
+    const delivery = within(cartao(13));
+    expect(delivery.getByText('Avenida Paulista, 1000')).toBeInTheDocument();
+    expect(delivery.queryByText(/^Ref\./u)).toBeNull();
+    expect(delivery.getByText('Sem troco')).toBeInTheDocument();
+  });
+
+  it('mostra só os botões que `acoes` permite: no Novo, recusar e não cancelar (E2-4)', async () => {
+    await abrirTela([pedidoPainelNovo, pedidoPainelEmPreparo, pedidoPainelConcluido]);
+
+    const novo = within(cartao(12));
+    expect(novo.getByRole('button', { name: 'Marcar como Confirmado' })).toBeInTheDocument();
+    expect(novo.getByRole('button', { name: 'Recusar' })).toBeInTheDocument();
+    expect(novo.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+
+    const emPreparo = within(cartao(13));
+    expect(emPreparo.getByRole('button', { name: 'Marcar como Saiu para Entrega' })).toBeInTheDocument();
+    expect(emPreparo.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    expect(emPreparo.queryByRole('button', { name: 'Recusar' })).toBeNull();
+
+    expect(within(cartao(9)).queryAllByRole('button')).toEqual([]);
+  });
+
+  it('não mostra avanço para um destino que não é de avanço', async () => {
+    await abrirTela([{ ...pedidoPainelNovo, acoes: { ...pedidoPainelNovo.acoes, proximoStatus: 'cancelado' } }]);
+
+    expect(within(cartao(12)).queryByRole('button', { name: /^Marcar como/u })).toBeNull();
+  });
+});
+
+describe('TelaPedidos: avançar', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('envia o próximo status de `acoes`, move o cartão de coluna, anuncia e põe o foco nele', async () => {
+    const confirmado: PedidoPainel = {
+      ...pedidoPainelNovo,
+      status: 'confirmado',
+      acoes: { proximoStatus: 'em_preparo', podeRecusar: false, podeCancelar: true },
+    };
+    const fetchSimulado = await abrirTela([pedidoPainelNovo], [200, confirmado]);
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
+
+    expect(await screen.findByText('Pedido #12 foi para Confirmado.')).toBeInTheDocument();
+    expect(envio(fetchSimulado, 2)).toEqual({
+      caminho: `/api/painel/pedidos/${pedidoPainelNovo.id}/status`,
+      metodo: 'POST',
+      corpo: { status: 'confirmado' },
+    });
+    expect(numerosNaColuna('Novo')).toEqual([]);
+    expect(numerosNaColuna('Confirmado')).toEqual(['Pedido #12']);
+    // Recebe o foco pelo programa, sem entrar na ordem do Tab.
+    expect(cartao(12)).toHaveFocus();
+    expect(cartao(12)).toHaveAttribute('tabindex', '-1');
+    expect(within(cartao(12)).getByRole('button', { name: 'Marcar como Em Preparo' })).toBeInTheDocument();
+  });
+
+  it('TRANSICAO_STATUS_INVALIDA relê a lista e mostra a mensagem da API', async () => {
+    const jaConfirmado: PedidoPainel = { ...pedidoPainelNovo, status: 'confirmado' };
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelNovo],
+      [422, respostaErro('TRANSICAO_STATUS_INVALIDA', 'O pedido já está Confirmado.')],
+      [200, { pedidos: [jaConfirmado] }],
+    );
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('O pedido já está Confirmado.');
+    expect(envio(fetchSimulado, 3)).toMatchObject({ caminho: '/api/painel/pedidos', metodo: 'GET' });
+    await vi.waitFor(() => expect(numerosNaColuna('Confirmado')).toEqual(['Pedido #12']));
+  });
+
+  it('outro erro mostra a mensagem e não relê a lista', async () => {
+    const fetchSimulado = await abrirTela([pedidoPainelNovo], FALHA_DE_REDE);
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível concluir agora.');
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    expect(numerosNaColuna('Novo')).toEqual(['Pedido #12']);
+  });
+
+  it('enquanto uma ação termina, os botões dos cartões ficam travados', async () => {
+    let responder: (resposta: Response) => void = () => undefined;
+    await abrirTela([pedidoPainelNovo, pedidoPainelEmPreparo]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolver) => (responder = resolver))),
+    );
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
+
+    const outro = within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' });
+    const cancelar = within(cartao(13)).getByRole('button', { name: 'Cancelar' });
+    expect(outro).toBeDisabled();
+    expect(cancelar).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(cancelar);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    responder(new Response(JSON.stringify({ ...pedidoPainelNovo, status: 'confirmado' }), { status: 200 }));
+    await vi.waitFor(() => expect(outro).toBeEnabled());
+    expect(cancelar).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('recusar pede o motivo pelo esquema do contrato antes de enviar', async () => {
+    const fetchSimulado = await abrirTela([pedidoPainelNovo]);
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Recusar' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Recusar o pedido #12' }));
+    await userEvent.type(dialogo.getByLabelText('Motivo'), '   ');
+    await userEvent.click(dialogo.getByRole('button', { name: 'Recusar pedido' }));
+
+    expect(dialogo.getByText('Informe o motivo para o cliente.')).toBeInTheDocument();
+    expect(dialogo.getByLabelText('Motivo')).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(dialogo.getByLabelText('Motivo')).toHaveAttribute('maxlength', '200');
+  });
+
+  it('recusa com o motivo, o cartão sai do Kanban e o foco vai ao título da coluna', async () => {
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelNovo],
+      [200, { ...pedidoPainelNovo, status: 'recusado', acoes: { proximoStatus: null, podeRecusar: false, podeCancelar: false } }],
+    );
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Recusar' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Recusar o pedido #12' }));
+    expect(dialogo.getByText('O motivo é enviado ao cliente.')).toBeInTheDocument();
+    await userEvent.type(dialogo.getByLabelText('Motivo'), '  Acabou o pão.  ');
+    await userEvent.click(dialogo.getByRole('button', { name: 'Recusar pedido' }));
+
+    expect(await screen.findByText('Pedido #12 foi recusado.')).toBeInTheDocument();
+    expect(envio(fetchSimulado, 2)).toEqual({
+      caminho: `/api/painel/pedidos/${pedidoPainelNovo.id}/recusa`,
+      metodo: 'POST',
+      corpo: { motivo: 'Acabou o pão.' },
+    });
+    expect(screen.queryByRole('listitem', { name: 'Pedido #12' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Novo' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Novo' })).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('cancela um pedido em andamento pela rota de cancelamento', async () => {
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelEmPreparo],
+      [200, { ...pedidoPainelEmPreparo, status: 'cancelado' }],
+    );
+
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Cancelar' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Cancelar o pedido #13' }));
+    await userEvent.type(dialogo.getByLabelText('Motivo'), 'Motoboy não apareceu.');
+    await userEvent.click(dialogo.getByRole('button', { name: 'Cancelar pedido' }));
+
+    expect(await screen.findByText('Pedido #13 foi cancelado.')).toBeInTheDocument();
+    expect(envio(fetchSimulado, 2)).toEqual({
+      caminho: `/api/painel/pedidos/${pedidoPainelEmPreparo.id}/cancelamento`,
+      metodo: 'POST',
+      corpo: { motivo: 'Motoboy não apareceu.' },
+    });
+    expect(screen.queryByRole('listitem', { name: 'Pedido #13' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Em Preparo' })).toHaveFocus();
+  });
+
+  it('com falha, o diálogo continua aberto com o motivo digitado e a mensagem', async () => {
+    await abrirTela([pedidoPainelNovo], FALHA_DE_REDE, FALHA_DE_REDE);
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
+    await screen.findByRole('alert');
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Recusar' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Recusar o pedido #12' }));
+    // Antes do próprio envio, o diálogo não mostra o erro da ação anterior.
+    expect(dialogo.queryByRole('alert')).toBeNull();
+    await userEvent.type(dialogo.getByLabelText('Motivo'), 'Acabou o pão.');
+    await userEvent.click(dialogo.getByRole('button', { name: 'Recusar pedido' }));
+
+    expect(await dialogo.findByRole('alert')).toHaveTextContent('Não foi possível concluir agora.');
+    expect(dialogo.getByLabelText('Motivo')).toHaveValue('Acabou o pão.');
+    expect(cartao(12)).toBeInTheDocument();
+  });
+
+  it('enquanto o motivo é enviado, o botão diz que está recusando', async () => {
+    await abrirTela([pedidoPainelNovo]);
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)));
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Recusar' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Recusar o pedido #12' }));
+    expect(dialogo.getByRole('button', { name: 'Recusar pedido' })).toBeEnabled();
+    await userEvent.type(dialogo.getByLabelText('Motivo'), 'Acabou o pão.');
+    await userEvent.click(dialogo.getByRole('button', { name: 'Recusar pedido' }));
+
+    expect(dialogo.getByRole('button', { name: 'Recusando…' })).toBeDisabled();
+  });
+
+  it('Voltar fecha o diálogo sem enviar', async () => {
+    const fetchSimulado = await abrirTela([pedidoPainelNovo]);
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Recusar' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Voltar' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('TelaPedidos: carregando e falha', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('mostra o carregamento enquanto a lista não chega', async () => {
+    simularRespostasApi([200, sessaoLojista]);
+    const fetchDaSessao = fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((...argumentos: Parameters<typeof fetch>) =>
+        String(argumentos[0]).endsWith('/api/painel/pedidos') ? new Promise<Response>(() => undefined) : fetchDaSessao(...argumentos),
+      ),
+    );
+    render(
+      <ProvedorSessao>
+        <CascaPainel>
+          <TelaPedidos />
+        </CascaPainel>
+      </ProvedorSessao>,
+    );
+
+    expect(await screen.findByText('Carregando os pedidos…')).toBeInTheDocument();
+  });
+
+  it('se a lista não abre, mostra o aviso com Tentar de novo', async () => {
+    simularRespostasApi([200, sessaoLojista], FALHA_DE_REDE, [200, { pedidos: [pedidoPainelNovo] }]);
+    render(
+      <ProvedorSessao>
+        <CascaPainel>
+          <TelaPedidos />
+        </CascaPainel>
+      </ProvedorSessao>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('listitem', { name: 'Pedido #12' })).toBeInTheDocument();
+  });
+});

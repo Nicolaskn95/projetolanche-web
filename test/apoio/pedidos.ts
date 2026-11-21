@@ -1,4 +1,4 @@
-import type { CriarPedidoEntrada, PedidoPublico } from '@/contratos';
+import type { CriarPedidoEntrada, PedidoPainel, PedidoPublico } from '@/contratos';
 
 import { produtoRefrigerante } from './cardapio-publico';
 
@@ -35,4 +35,79 @@ export const entradaPedido: CriarPedidoEntrada = {
   itens: [{ produtoId: produtoRefrigerante.id, quantidade: 2, observacao: null, opcoes: [], precoUnitarioEsperado: produtoRefrigerante.preco }],
   entrega: { tipo: 'retirada' },
   pagamento: { forma: 'cartao_entrega' },
+};
+
+/** Ações de um pedido `novo` no Kanban: confirmar ou recusar, nunca cancelar (E2-4). */
+const ACOES_NOVO = { proximoStatus: 'confirmado', podeRecusar: true, podeCancelar: false } as const;
+
+/**
+ * Pedido `novo` no formato de `pedidoPainelSchema`: Retirada, Cartão na entrega, um X-Burger com
+ * opção e observação.
+ */
+export const pedidoPainelNovo: PedidoPainel = {
+  id: '65f1a2b3c4d5e6f708193c01',
+  numero: 12,
+  status: 'novo',
+  tipo: 'retirada',
+  criadoEm: '2026-11-21T21:00:00.000Z',
+  cliente: { nome: 'Ana Souza', whatsapp: '11987654321' },
+  itens: [
+    {
+      produtoId: '65f1a2b3c4d5e6f708192b01',
+      nome: 'X-Burger',
+      precoUnitario: 2500,
+      quantidade: 2,
+      observacao: 'Sem picles',
+      opcoes: [
+        {
+          grupoId: '65f1a2b3c4d5e6f708192c01',
+          nomeGrupo: 'Adicionais',
+          opcaoId: '65f1a2b3c4d5e6f708192d01',
+          nome: 'Bacon',
+          precoAdicional: 400,
+        },
+      ],
+      total: 5800,
+    },
+  ],
+  endereco: null,
+  total: 5800,
+  pagamento: { forma: 'cartao_entrega', trocoPara: null, troco: null },
+  acoes: ACOES_NOVO,
+};
+
+/** Pedido `em_preparo` no Delivery, em Dinheiro com troco para R$ 100,00. */
+export const pedidoPainelEmPreparo: PedidoPainel = {
+  ...pedidoPainelNovo,
+  id: '65f1a2b3c4d5e6f708193c02',
+  numero: 13,
+  status: 'em_preparo',
+  tipo: 'delivery',
+  cliente: { nome: 'Bruno Lima', whatsapp: '1134567890' },
+  itens: [{ ...pedidoPainelNovo.itens[0], quantidade: 1, observacao: null, opcoes: [], total: 2500 }],
+  endereco: {
+    cep: '01310100',
+    logradouro: 'Avenida Paulista',
+    numero: '1000',
+    complemento: 'Apto 12',
+    pontoReferencia: 'Perto do metrô',
+    bairro: 'Bela Vista',
+    cidade: 'São Paulo',
+    uf: 'SP',
+  },
+  total: 3000,
+  pagamento: { forma: 'dinheiro', trocoPara: 10000, troco: 7000 },
+  acoes: { proximoStatus: 'saiu_para_entrega', podeRecusar: false, podeCancelar: true },
+};
+
+/** Pedido `concluido` do dia, em Dinheiro sem troco; sem ações. */
+export const pedidoPainelConcluido: PedidoPainel = {
+  ...pedidoPainelNovo,
+  id: '65f1a2b3c4d5e6f708193c03',
+  numero: 9,
+  status: 'concluido',
+  cliente: { nome: 'Carla Dias', whatsapp: '11912345678' },
+  itens: [{ ...pedidoPainelNovo.itens[0], observacao: null }],
+  pagamento: { forma: 'dinheiro', trocoPara: null, troco: null },
+  acoes: { proximoStatus: null, podeRecusar: false, podeCancelar: false },
 };

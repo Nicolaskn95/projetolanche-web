@@ -62,6 +62,7 @@ describe('CascaPainel', () => {
     const navegacao = await screen.findByRole('navigation', { name: 'Painel' });
     expect(navegacao).toContainElement(screen.getByRole('link', { name: 'Início' }));
     expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Pedidos' })).toHaveAttribute('href', '/painel/pedidos');
     expect(screen.getByRole('link', { name: 'Cardápio' })).toHaveAttribute('href', '/painel/cardapio');
     expect(screen.getByRole('link', { name: 'Loja' })).toHaveAttribute('href', '/painel/loja');
     expect(screen.getByRole('link', { name: 'Loja' })).not.toHaveAttribute('aria-current');

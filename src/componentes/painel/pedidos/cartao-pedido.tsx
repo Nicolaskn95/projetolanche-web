@@ -1,0 +1,137 @@
+'use client';
+
+import { type ReactNode, useState } from 'react';
+
+import { Botao } from '@/componentes/base/botao';
+import { ItemDaComanda } from '@/componentes/acompanhamento/comanda-do-pedido';
+import {
+  type AvancarStatusPedidoEntrada,
+  type EnderecoEntrega,
+  type MotivoPedidoEntrada,
+  type PedidoPainel,
+  ROTULOS_STATUS_PEDIDO,
+} from '@/contratos';
+import type { Encerramento } from '@/ganchos/use-acoes-pedidos';
+import { formatarCentavos } from '@/utilitarios/dinheiro';
+import { formatarTelefone } from '@/utilitarios/formatar-contato';
+import { entradaDoAvanco, pagamentoParaLer, ruaDoEndereco } from '@/utilitarios/pedidos-kanban';
+
+import { BotaoLinha } from '../cardapio/botao-linha';
+import { DialogoMotivo } from './dialogo-motivo';
+
+interface PropriedadesCartaoPedido {
+  readonly pedido: PedidoPainel;
+  /** Outra ação do Kanban está em andamento: os botões ficam travados. */
+  readonly ocupado: boolean;
+  /** Erro da última ação do Kanban, para o diálogo do motivo. */
+  readonly erro: string | undefined;
+  /** O cartão recebe o foco ao aparecer (ele acabou de mudar de coluna). */
+  readonly focar: boolean;
+  readonly aoAvancar: (entrada: AvancarStatusPedidoEntrada) => void;
+  readonly aoEncerrar: (tipo: Encerramento, entrada: MotivoPedidoEntrada) => void;
+}
+
+function focarAoAparecer(elemento: HTMLElement | null) {
+  elemento?.focus();
+}
+
+/** Uma parte do cartão, separada da anterior por um tracejado, como numa comanda. */
+function Parte({ children }: { readonly children: ReactNode }) {
+  return <div className="flex flex-col gap-0.5 border-t border-dashed border-borda pt-3 text-sm">{children}</div>;
+}
+
+function Entrega({ endereco }: { readonly endereco: EnderecoEntrega | null }) {
+  if (endereco === null) {
+    return <p className="font-semibold">Retirada na loja</p>;
+  }
+  return (
+    <>
+      <p className="font-semibold break-words">{ruaDoEndereco(endereco)}</p>
+      <p className="break-words">
+        {endereco.bairro}, {endereco.cidade}
+      </p>
+      {endereco.pontoReferencia !== null && (
+        <p className="break-words text-texto-suave">Ref.: {endereco.pontoReferencia}</p>
+      )}
+    </>
+  );
+}
+
+/**
+ * Um pedido no Kanban, com o que o RF09 pede para preparar e entregar sem abrir nada: número,
+ * cliente, itens com observações, endereço ou Retirada, pagamento e troco, e o total. Os botões
+ * saem de `acoes`, calculadas no servidor (seção 5.1); recusar e cancelar pedem o motivo (RF26).
+ */
+export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerrar }: PropriedadesCartaoPedido) {
+  const [encerrando, setEncerrando] = useState<Encerramento | null>(null);
+  const avanco = entradaDoAvanco(pedido.acoes);
+  const pagamento = pagamentoParaLer(pedido.pagamento);
+  const nome = `Pedido #${pedido.numero}`;
+
+  return (
+    <li
+      ref={focar ? focarAoAparecer : undefined}
+      tabIndex={-1}
+      aria-label={nome}
+      className="flex flex-col gap-3 rounded-xl border border-borda bg-superficie p-4 shadow-xs focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-titulo text-2xl font-extrabold tabular-nums">#{pedido.numero}</p>
+        <p className="text-sm font-semibold text-texto-suave">{pedido.tipo === 'delivery' ? 'Delivery' : 'Retirada'}</p>
+      </div>
+      <div className="text-sm">
+        <p className="text-base font-semibold break-words">{pedido.cliente.nome}</p>
+        <p className="text-texto-suave tabular-nums">{formatarTelefone(pedido.cliente.whatsapp)}</p>
+      </div>
+      <Parte>
+        <ul className="flex flex-col gap-2 text-base">
+          {pedido.itens.map((item, indice) => (
+            <ItemDaComanda key={`${item.produtoId}-${indice}`} item={item} />
+          ))}
+        </ul>
+      </Parte>
+      <Parte>
+        <Entrega endereco={pedido.endereco} />
+      </Parte>
+      <Parte>
+        <p className="flex items-baseline justify-between gap-3">
+          <span className="font-semibold">{pagamento.forma}</span>
+          <span className="font-titulo text-lg font-extrabold tabular-nums">
+            Total {formatarCentavos(pedido.total)}
+          </span>
+        </p>
+        {pagamento.troco !== null && <p>{pagamento.troco}</p>}
+      </Parte>
+
+      {/* Sem ação nenhuma (ex: concluído), a caixa vazia não ocupa espaço. */}
+      <div className="flex flex-col gap-2 empty:hidden">
+          {avanco !== null && (
+            <Botao disabled={ocupado} onClick={() => aoAvancar(avanco)} className="px-4">
+              Marcar como {ROTULOS_STATUS_PEDIDO[avanco.status]}
+            </Botao>
+          )}
+          {pedido.acoes.podeRecusar && (
+            <BotaoLinha travado={ocupado} onClick={() => setEncerrando('recusa')}>
+              Recusar
+            </BotaoLinha>
+          )}
+          {pedido.acoes.podeCancelar && (
+            <BotaoLinha travado={ocupado} onClick={() => setEncerrando('cancelamento')}>
+              Cancelar
+            </BotaoLinha>
+          )}
+      </div>
+
+      {encerrando !== null && (
+        <DialogoMotivo
+          numero={pedido.numero}
+          tipo={encerrando}
+          ocupado={ocupado}
+          erro={erro}
+          aoEnviar={(entrada) => aoEncerrar(encerrando, entrada)}
+          aoFechar={() => setEncerrando(null)}
+        />
+      )}
+    </li>
+  );
+}

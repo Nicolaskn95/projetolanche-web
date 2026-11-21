@@ -1,0 +1,74 @@
+/*
+ * O Kanban de pedidos (RF09, seção 5.1) como a tela mostra. A máquina de estados é do servidor:
+ * aqui só se agrupa pelas colunas do contrato e se escreve o pedido para ler de relance.
+ */
+import {
+  type AcoesPedidoPainel,
+  avancarStatusPedidoEntradaSchema,
+  type AvancarStatusPedidoEntrada,
+  COLUNAS_KANBAN,
+  type EnderecoEntrega,
+  type FormaPagamento,
+  type ListaPedidosPainel,
+  type PagamentoPedido,
+  type PedidoPainel,
+} from '@/contratos';
+import { formatarCentavos } from '@/utilitarios/dinheiro';
+
+export type ColunaKanban = (typeof COLUNAS_KANBAN)[number];
+
+export interface ColunaComPedidos {
+  readonly id: ColunaKanban['id'];
+  readonly titulo: ColunaKanban['titulo'];
+  readonly pedidos: readonly PedidoPainel[];
+}
+
+/**
+ * Os pedidos em cada coluna de `COLUNAS_KANBAN`, na ordem das colunas e, dentro delas, na ordem
+ * recebida (`criadoEm` crescente). Status sem coluna (recusado, cancelado, aguardando pagamento)
+ * não aparecem: é assim que um pedido recusado ou cancelado sai do Kanban.
+ */
+export function colunasDoKanban(pedidos: readonly PedidoPainel[]): readonly ColunaComPedidos[] {
+  return COLUNAS_KANBAN.map(({ id, titulo, status }) => ({
+    id,
+    titulo,
+    pedidos: pedidos.filter((pedido) => (status as readonly string[]).includes(pedido.status)),
+  }));
+}
+
+/** A lista com o pedido trocado pela versão que a API devolveu depois de uma ação. */
+export function comPedidoSalvo(lista: ListaPedidosPainel, salvo: PedidoPainel): ListaPedidosPainel {
+  return { pedidos: lista.pedidos.map((pedido) => (pedido.id === salvo.id ? salvo : pedido)) };
+}
+
+/**
+ * O corpo de `rotaAvancarStatusPedido` a partir de `acoes.proximoStatus`, ou `null` quando não há
+ * avanço: sem próximo status, ou com um que não é destino de avanço (recusa e cancelamento têm
+ * rotas próprias). A tela só mostra o botão de avançar com o corpo pronto.
+ */
+export function entradaDoAvanco({ proximoStatus }: AcoesPedidoPainel): AvancarStatusPedidoEntrada | null {
+  const resultado = avancarStatusPedidoEntradaSchema.safeParse({ status: proximoStatus });
+  return resultado.success ? resultado.data : null;
+}
+
+/** Rua, número e, se houver, complemento: "Avenida Paulista, 1000, Apto 12". */
+export function ruaDoEndereco({ logradouro, numero, complemento }: EnderecoEntrega): string {
+  return [logradouro, numero, complemento].filter((parte) => parte !== null).join(', ');
+}
+
+const NOME_FORMA: Record<FormaPagamento, string> = {
+  dinheiro: 'Dinheiro',
+  cartao_entrega: 'Cartão na entrega',
+};
+
+/**
+ * A forma de pagamento e, no Dinheiro, o troco a levar, que o servidor calcula (`trocoPara - total`,
+ * seção 5.3): `troco` é `null` quando a forma não tem troco.
+ */
+export function pagamentoParaLer({ forma, troco }: PagamentoPedido) {
+  const nome = NOME_FORMA[forma];
+  if (forma !== 'dinheiro') {
+    return { forma: nome, troco: null };
+  }
+  return { forma: nome, troco: troco === null ? 'Sem troco' : `Levar ${formatarCentavos(troco)} de troco` };
+}

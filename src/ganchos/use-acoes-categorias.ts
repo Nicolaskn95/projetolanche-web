@@ -11,7 +11,7 @@ import {
 } from '@/utilitarios/categorias-do-cardapio';
 import { idsComItemMovido } from '@/utilitarios/lista';
 
-import { recarregarNaOrdemInvalida, useAcaoPorVez } from './use-acao-por-vez';
+import { recarregarNoCodigo, useAcaoPorVez } from './use-acao-por-vez';
 import type { AcoesRecurso } from './use-recurso-da-sessao';
 
 /** A última categoria movida, para a linha dela pôr o foco de volta no botão usado. */
@@ -30,7 +30,7 @@ export function useAcoesCategorias(
   categorias: readonly Categoria[],
   { atualizar, recarregar }: AcoesRecurso<CardapioPainel>,
 ) {
-  const { executar, ...resto } = useAcaoPorVez(recarregarNaOrdemInvalida(recarregar));
+  const { executar, ...resto } = useAcaoPorVez(recarregarNoCodigo('ORDEM_INVALIDA', recarregar));
   const [movida, setMovida] = useState<CategoriaMovida | null>(null);
 
   function alternarAtiva({ id, nome, ativa }: Categoria) {

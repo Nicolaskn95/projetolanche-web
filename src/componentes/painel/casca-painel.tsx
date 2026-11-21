@@ -15,6 +15,7 @@ import { useSessao } from '@/sessao/provedor-sessao';
 /** Páginas do painel na navegação. As próximas fatias acrescentam as suas aqui. */
 const ITENS_NAVEGACAO = [
   { href: '/painel', rotulo: 'Início' },
+  { href: '/painel/pedidos', rotulo: 'Pedidos' },
   { href: '/painel/cardapio', rotulo: 'Cardápio' },
   { href: '/painel/loja', rotulo: 'Loja' },
   { href: '/painel/entrega', rotulo: 'Entrega' },

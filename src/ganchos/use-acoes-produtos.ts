@@ -12,7 +12,7 @@ import {
   semProduto,
 } from '@/utilitarios/produtos-do-cardapio';
 
-import { recarregarNaOrdemInvalida, useAcaoPorVez } from './use-acao-por-vez';
+import { recarregarNoCodigo, useAcaoPorVez } from './use-acao-por-vez';
 import type { AcoesRecurso } from './use-recurso-da-sessao';
 
 /** O último produto movido, para o cartão dele pôr o foco de volta no botão usado. */
@@ -26,7 +26,7 @@ export interface ProdutoMovido {
  * da categoria. Uma de cada vez, como nas categorias; `ORDEM_INVALIDA` recarrega o cardápio.
  */
 export function useAcoesProdutos(cardapio: CardapioPainel, { atualizar, recarregar }: AcoesRecurso<CardapioPainel>) {
-  const { executar, ...resto } = useAcaoPorVez(recarregarNaOrdemInvalida(recarregar));
+  const { executar, ...resto } = useAcaoPorVez(recarregarNoCodigo('ORDEM_INVALIDA', recarregar));
   const [movido, setMovido] = useState<ProdutoMovido | null>(null);
 
   function guardar(salvo: Produto) {

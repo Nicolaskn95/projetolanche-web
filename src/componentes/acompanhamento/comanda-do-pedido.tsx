@@ -29,7 +29,8 @@ export function ComandaDoPedido({ pedido }: { readonly pedido: PedidoPublico }) 
   );
 }
 
-function ItemDaComanda({ item }: { readonly item: ItemPedido }) {
+/** Um item como a loja o gravou: quantidade, nome, opções, observação e o total dele. */
+export function ItemDaComanda({ item }: { readonly item: ItemPedido }) {
   return (
     <li className="flex items-start justify-between gap-4">
       <span className="flex min-w-0 flex-col">
