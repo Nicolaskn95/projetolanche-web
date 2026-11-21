@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { enderecoNaArea, type BuscaEndereco } from '@/checkout/entrega';
 import type { Entrega } from '@/checkout/use-entrega';
 import { CampoSelecao } from '@/componentes/base/campo-selecao';
@@ -128,18 +130,9 @@ function SituacaoDaBusca({ busca, aoTentarDeNovo, aoRetirar }: PropriedadesSitua
       );
     case 'nao_atendido':
       return (
-        <div role="status" className={`${ESTILO_QUADRO} border-alerta/40 bg-alerta-fundo text-alerta`}>
-          <p>
-            <strong className="font-semibold">A loja não entrega neste endereço.</strong> Você pode retirar o pedido na loja.
-          </p>
-          <button
-            type="button"
-            onClick={aoRetirar}
-            className={`inline-flex min-h-11 items-center self-start rounded-full border border-current px-5 font-semibold hover:bg-alerta/10 ${FOCO_LOJA}`}
-          >
-            Retirar na loja
-          </button>
-        </div>
+        <OfertaRetirada papel="status" aoRetirar={aoRetirar}>
+          <strong className="font-semibold">A loja não entrega neste endereço.</strong> Você pode retirar o pedido na loja.
+        </OfertaRetirada>
       );
     case 'atendido':
       return (
@@ -157,6 +150,29 @@ function SituacaoDaBusca({ busca, aoTentarDeNovo, aoRetirar }: PropriedadesSitua
     default:
       return null;
   }
+}
+
+interface PropriedadesOfertaRetirada {
+  /** `alert` quando é a resposta a um envio; `status` quando aparece enquanto o cliente preenche. */
+  readonly papel: 'alert' | 'status';
+  readonly aoRetirar: () => void;
+  readonly children: ReactNode;
+}
+
+/** Bairro não atendido bloqueia o Delivery e oferece a Retirada (RF20). */
+export function OfertaRetirada({ papel, aoRetirar, children }: PropriedadesOfertaRetirada) {
+  return (
+    <div role={papel} className={`${ESTILO_QUADRO} border-alerta/40 bg-alerta-fundo text-alerta`}>
+      <p>{children}</p>
+      <button
+        type="button"
+        onClick={aoRetirar}
+        className={`inline-flex min-h-11 items-center self-start rounded-full border border-current px-5 font-semibold hover:bg-alerta/10 ${FOCO_LOJA}`}
+      >
+        Retirar na loja
+      </button>
+    </div>
+  );
 }
 
 /** O que o cliente completa, quando o servidor já resolveu o bairro ou pediu para escolher. */

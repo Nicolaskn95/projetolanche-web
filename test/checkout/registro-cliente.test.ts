@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { lerRegistroCliente, SEM_REGISTRO } from '@/checkout/registro-cliente';
+import { gravarRegistroCliente, lerRegistroCliente, SEM_REGISTRO } from '@/checkout/registro-cliente';
 import type { EnderecoEntrega } from '@/contratos';
 
 const endereco: EnderecoEntrega = {
@@ -50,5 +50,74 @@ describe('lerRegistroCliente', () => {
     });
 
     expect(lerRegistroCliente('lanche-do-ze')).toBe(SEM_REGISTRO);
+  });
+});
+
+describe('gravarRegistroCliente', () => {
+  const ana = { nome: 'Ana Souza', whatsapp: '11987654321' };
+  const outro: EnderecoEntrega = { ...endereco, cep: '03101000', numero: '250', complemento: null, bairro: 'Mooca' };
+
+  function guardado(slug = 'lanche-do-ze') {
+    return JSON.parse(String(localStorage.getItem(`projetolanche:cliente:${slug}`))) as unknown;
+  }
+
+  it('sem registro, grava nome, WhatsApp e, no Delivery, o endereço enviado (RF04, RF16)', () => {
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', endereco });
+
+    expect(guardado()).toEqual({ versao: 1, ...ana, enderecos: [endereco] });
+  });
+
+  it('na Retirada, troca nome e WhatsApp e mantém os endereços', () => {
+    guardar('lanche-do-ze', registro);
+
+    gravarRegistroCliente('lanche-do-ze', { nome: 'Ana S.', whatsapp: '11912345678' }, { tipo: 'retirada' });
+
+    expect(guardado()).toEqual({ versao: 1, nome: 'Ana S.', whatsapp: '11912345678', enderecos: [endereco] });
+  });
+
+  it('põe o endereço enviado no início da lista', () => {
+    guardar('lanche-do-ze', registro);
+
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', endereco: outro });
+
+    expect(guardado()).toMatchObject({ enderecos: [outro, endereco] });
+  });
+
+  it('não repete o mesmo CEP, número e complemento: o enviado substitui o antigo e vai para o início', () => {
+    const atualizado = { ...endereco, pontoReferencia: 'Perto da praça' };
+    guardar('lanche-do-ze', { ...registro, enderecos: [outro, endereco] });
+
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', endereco: atualizado });
+
+    expect(guardado()).toMatchObject({ enderecos: [atualizado, outro] });
+  });
+
+  it.each([
+    ['o CEP', { cep: '01002000' }],
+    ['o número', { numero: '101' }],
+    ['o complemento', { complemento: null }],
+  ])('muda %s, é outro endereço', (_campo, mudanca) => {
+    const diferente = { ...endereco, ...mudanca };
+    guardar('lanche-do-ze', registro);
+
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', endereco: diferente });
+
+    expect(guardado()).toMatchObject({ enderecos: [diferente, endereco] });
+  });
+
+  it('grava só no registro da loja do slug (E2-7)', () => {
+    guardar('pastel-da-ana', registro);
+
+    gravarRegistroCliente('lanche-do-ze', { nome: 'Bia', whatsapp: '11912345678' }, { tipo: 'retirada' });
+
+    expect(guardado('pastel-da-ana')).toEqual(registro);
+  });
+
+  it('com o armazenamento falhando, não quebra', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    expect(() => gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'retirada' })).not.toThrow();
   });
 });

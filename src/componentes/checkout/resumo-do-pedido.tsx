@@ -2,20 +2,25 @@ import { useId } from 'react';
 
 import { subtotal, totalDaLinha, type LinhaCarrinho } from '@/carrinho/carrinho';
 import { taxaDaEntrega, type EstadoEntrega } from '@/checkout/entrega';
+import { FOCO_LOJA } from '@/componentes/cardapio/estilos-loja';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { textoDaTaxa } from '@/utilitarios/taxa-entrega';
 
 interface PropriedadesResumo {
   readonly itens: readonly LinhaCarrinho[];
   readonly entrega: EstadoEntrega;
+  /** O que mudou em cada linha, pelo `idLinha`, quando o servidor recusou o carrinho (seção 5.6). */
+  readonly avisos: Readonly<Record<string, string>>;
+  readonly aoRemover: (idLinha: string) => void;
 }
 
 /**
  * O resumo do pedido, como uma comanda (seção 5.2): itens, subtotal, taxa e total. É estimativa;
  * o valor oficial é o do servidor. A taxa só aparece no Delivery, e é a que o servidor devolveu
- * (RF05, RF11): trocar para a Retirada a tira do total.
+ * (RF05, RF11): trocar para a Retirada a tira do total. A linha que mudou no cardápio mostra o
+ * que mudou e o botão para tirá-la do carrinho.
  */
-export function ResumoDoPedido({ itens, entrega }: PropriedadesResumo) {
+export function ResumoDoPedido({ itens, entrega, avisos, aoRemover }: PropriedadesResumo) {
   const id = useId();
   const valorSubtotal = subtotal(itens);
   const taxa = taxaDaEntrega(entrega);
@@ -27,13 +32,7 @@ export function ResumoDoPedido({ itens, entrega }: PropriedadesResumo) {
         </h2>
         <ul className="flex flex-col gap-3">
           {itens.map((linha) => (
-            <li key={linha.idLinha} className="flex items-start justify-between gap-4">
-              <span className="flex min-w-0 flex-col">
-                <span className="font-semibold">{`${linha.quantidade}× ${linha.nomeProduto}`}</span>
-                <span className="text-sm text-texto-suave empty:hidden">{linha.opcoesEscolhidas.join(', ')}</span>
-              </span>{' '}
-              <span className="tabular-nums">{formatarCentavos(totalDaLinha(linha))}</span>
-            </li>
+            <LinhaDoResumo key={linha.idLinha} linha={linha} aviso={avisos[linha.idLinha]} aoRemover={aoRemover} />
           ))}
         </ul>
         <dl className="flex flex-col gap-2 border-t-2 border-dashed border-borda pt-4">
@@ -55,6 +54,40 @@ export function ResumoDoPedido({ itens, entrega }: PropriedadesResumo) {
         <p className="text-sm text-texto-suave">Estimativa. O valor final é confirmado pela loja ao finalizar o pedido.</p>
       </section>
     </div>
+  );
+}
+
+interface PropriedadesLinha {
+  readonly linha: LinhaCarrinho;
+  readonly aviso: string | undefined;
+  readonly aoRemover: (idLinha: string) => void;
+}
+
+function LinhaDoResumo({ linha, aviso, aoRemover }: PropriedadesLinha) {
+  const nome = `${linha.quantidade}× ${linha.nomeProduto}`;
+  return (
+    <li className="flex flex-col gap-2">
+      <div className="flex items-start justify-between gap-4">
+        <span className="flex min-w-0 flex-col">
+          <span className="font-semibold">{nome}</span>
+          <span className="text-sm text-texto-suave empty:hidden">{linha.opcoesEscolhidas.join(', ')}</span>
+        </span>{' '}
+        <span className="tabular-nums">{formatarCentavos(totalDaLinha(linha))}</span>
+      </div>
+      {aviso !== undefined && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-erro/40 bg-erro-fundo py-2 pr-2 pl-3 text-sm text-erro">
+          <p className="font-medium">{aviso}</p>
+          <button
+            type="button"
+            aria-label={`Remover ${nome}`}
+            onClick={() => aoRemover(linha.idLinha)}
+            className={`min-h-11 shrink-0 rounded-full px-4 font-semibold underline decoration-2 underline-offset-4 hover:bg-erro/10 ${FOCO_LOJA}`}
+          >
+            Remover
+          </button>
+        </div>
+      )}
+    </li>
   );
 }
 

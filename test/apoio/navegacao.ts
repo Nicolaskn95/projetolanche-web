@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 export const roteadorSimulado = {
   replace: vi.fn<(destino: string) => void>(),
   push: vi.fn<(destino: string) => void>(),
+  refresh: vi.fn<() => void>(),
 };
 
 export const moduloNavegacaoSimulado = {

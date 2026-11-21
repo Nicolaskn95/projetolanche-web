@@ -1,11 +1,15 @@
 import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import PaginaCheckout from '@/app/[slug]/checkout/page';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi } from '../../apoio/api';
 import { renderizarNaLoja } from '../../apoio/carrinho';
 import { cardapioLancheDoZe, erroLojaNaoEncontrada } from '../../apoio/cardapio-publico';
+vi.mock('next/navigation', async (importarOriginal) => ({
+  ...(await importarOriginal<typeof import('next/navigation')>()),
+  ...(await import('../../apoio/navegacao')).moduloNavegacaoSimulado,
+}));
 
 function parametros(slug: string) {
   return Promise.resolve({ slug });

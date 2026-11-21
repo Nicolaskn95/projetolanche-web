@@ -12,14 +12,15 @@ import {
   alterarObservacao,
   alterarQuantidade,
   linhaDoItem,
+  novoCarrinho,
   removerLinha,
-  type LinhaCarrinho,
+  type Carrinho,
 } from './carrinho';
 
 const ContextoCarrinho = createContext<ArmazemCarrinho | null>(null);
 
 /** No servidor não há aparelho: o carrinho aparece depois da hidratação. */
-const SEM_ITENS: readonly LinhaCarrinho[] = [];
+const CARRINHO_DO_SERVIDOR: Carrinho = novoCarrinho('');
 
 /**
  * O carrinho da loja do slug (RF03), para o cardápio e o checkout. Fica no layout da loja:
@@ -33,13 +34,11 @@ export function ProvedorCarrinho({ slug, children }: { readonly slug: string; re
 /** As linhas do carrinho e as ações sobre elas. */
 export function useCarrinho() {
   const armazem = useContextoObrigatorio(ContextoCarrinho, 'useCarrinho', 'ProvedorCarrinho');
-  const itens = useSyncExternalStore(
-    armazem.assinar,
-    () => armazem.obter().itens,
-    () => SEM_ITENS,
-  );
+  const { itens, chaveIdempotencia } = useSyncExternalStore(armazem.assinar, armazem.obter, () => CARRINHO_DO_SERVIDOR);
   return {
     itens,
+    /** Vai no pedido (RNF10): a mesma em todas as tentativas deste carrinho. */
+    chaveIdempotencia,
     adicionar: (produto: ProdutoPublico, escolhas: Escolhas) =>
       armazem.mudar((carrinho) => adicionarLinha(carrinho, linhaDoItem(produto, escolhas, crypto.randomUUID()))),
     alterarQuantidade: (idLinha: string, quantidade: number) =>
@@ -47,5 +46,7 @@ export function useCarrinho() {
     alterarObservacao: (idLinha: string, observacao: string) =>
       armazem.mudar((carrinho) => alterarObservacao(carrinho, idLinha, observacao)),
     remover: (idLinha: string) => armazem.mudar((carrinho) => removerLinha(carrinho, idLinha)),
+    /** Depois do pedido criado: carrinho novo, chave nova (RNF10). */
+    esvaziar: () => armazem.mudar(() => novoCarrinho(crypto.randomUUID())),
   };
 }

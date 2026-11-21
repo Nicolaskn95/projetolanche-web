@@ -6,11 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { linhaDoItem, novoCarrinho } from '@/carrinho/carrinho';
 import { ProvedorCarrinho } from '@/carrinho/provedor-carrinho';
 import { TelaCheckout } from '@/componentes/checkout/tela-checkout';
-import type { EnderecoEntrega } from '@/contratos';
+import type { EnderecoEntrega, LojaPublica } from '@/contratos';
 
 import { chamadaFeita, configurarBaseApi, FALHA_DE_REDE, simularRespostasApi, URL_API_TESTE, type RespostaSimulada } from '../../apoio/api';
 import { renderizarNaLoja } from '../../apoio/carrinho';
-import { cardapioLancheDoZe, produtoRefrigerante, produtoXBurguer } from '../../apoio/cardapio-publico';
+import { cardapioFechadoSemLogo, cardapioLancheDoZe, produtoRefrigerante, produtoXBurguer } from '../../apoio/cardapio-publico';
 import {
   consultaCentroAtendido,
   consultaEscolherBairro,
@@ -18,6 +18,11 @@ import {
   zonaCentro,
   zonaMooca,
 } from '../../apoio/entregas';
+import { roteadorSimulado } from '../../apoio/navegacao';
+import { pedidoCriado, TOKEN_ACOMPANHAMENTO } from '../../apoio/pedidos';
+import { respostaErro } from '../../apoio/autenticacao';
+
+vi.mock('next/navigation', async () => (await import('../../apoio/navegacao')).moduloNavegacaoSimulado);
 
 const CHAVE = '3b241101-e2bb-4255-8caf-4136c566a962';
 
@@ -47,9 +52,9 @@ function guardarCliente(slug: string, enderecos: readonly EnderecoEntrega[] = []
   );
 }
 
-function abrirCheckout(slug = 'lanche-do-ze') {
+function abrirCheckout(slug = 'lanche-do-ze', loja: Partial<LojaPublica> = {}) {
   const usuario = userEvent.setup();
-  renderizarNaLoja(<TelaCheckout loja={{ ...cardapioLancheDoZe.loja, slug }} />, slug);
+  renderizarNaLoja(<TelaCheckout loja={{ ...cardapioLancheDoZe.loja, slug, ...loja }} />, slug);
   return usuario;
 }
 
@@ -487,5 +492,319 @@ describe('checkout: resumo', () => {
 
     expect(screen.getByRole('heading', { name: 'Seus dados' })).toHaveTextContent(/^1Seus dados$/u);
     expect(screen.getByRole('heading', { name: 'Entrega' })).toHaveTextContent(/^2Entrega$/u);
+  });
+});
+
+describe('checkout: pagamento e envio (RF06, RF20, RF25, RNF10, seção 5.6)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+    guardarCarrinho('lanche-do-ze');
+    roteadorSimulado.replace.mockClear();
+    roteadorSimulado.refresh.mockClear();
+  });
+
+  function botaoFinalizar() {
+    return screen.getByRole('button', { name: 'Finalizar pedido' });
+  }
+
+  /** Identifica, conclui a Retirada e escolhe a forma de pagamento. */
+  async function ateOPagamento(usuario: Usuario, forma: RegExp | null = /Cartão na entrega/u) {
+    await identificar(usuario);
+    await usuario.click(screen.getByRole('radio', { name: /Retirada no local/u }));
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    if (forma !== null) {
+      await usuario.click(screen.getByRole('radio', { name: forma }));
+    }
+  }
+
+  /** Identifica e conclui o Delivery na Praça da Sé, 10 (taxa de R$ 5,00). */
+  async function ateOPagamentoNoDelivery(usuario: Usuario) {
+    await identificar(usuario);
+    await escolherDelivery(usuario);
+    await digitarCep(usuario);
+    await usuario.type(screen.getByLabelText('Número'), '10');
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
+  }
+
+  function corpoEnviado(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
+    return JSON.parse(String(chamadaFeita(fetchSimulado, indice).opcoes.body)) as Record<string, unknown>;
+  }
+
+  function carrinhoGuardado() {
+    return JSON.parse(String(localStorage.getItem('projetolanche:carrinho:lanche-do-ze'))) as { chaveIdempotencia: string; itens: unknown[] };
+  }
+
+  function guardarDuasLinhas() {
+    const lanche = linhaDoItem(produtoXBurguer, { [produtoXBurguer.gruposOpcoes[0].id]: [produtoXBurguer.gruposOpcoes[0].opcoes[0].id] }, 'lanche');
+    const refri = linhaDoItem(produtoRefrigerante, {}, 'refri');
+    localStorage.setItem('projetolanche:carrinho:lanche-do-ze', JSON.stringify({ ...novoCarrinho(CHAVE), itens: [lanche, refri] }));
+  }
+
+  it('o pagamento aparece depois da entrega, com Dinheiro e Cartão na entrega em toda loja (E2-8)', async () => {
+    const usuario = abrirCheckout();
+    expect(screen.getByText('Conclua a entrega para escolher o pagamento.')).toBeVisible();
+
+    await ateOPagamento(usuario, null);
+
+    expect(screen.getByRole('heading', { name: 'Pagamento' })).toHaveTextContent(/^3Pagamento$/u);
+    expect(screen.getByRole('radio', { name: /Dinheiro/u })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: /Cartão na entrega/u })).not.toBeChecked();
+    expect(screen.queryByRole('radio', { name: /PIX/u })).toBeNull();
+  });
+
+  it('Dinheiro pede o troco como opcional; Cartão na entrega não pede nada', async () => {
+    const usuario = abrirCheckout();
+    await ateOPagamento(usuario, /Dinheiro/u);
+    expect(screen.getByLabelText('Troco para (opcional)')).toBeVisible();
+
+    await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
+
+    expect(screen.queryByLabelText('Troco para (opcional)')).toBeNull();
+  });
+
+  it('sem forma de pagamento, pede a escolha e não envia', async () => {
+    const fetchSimulado = simularRespostasApi();
+    const usuario = abrirCheckout();
+    await ateOPagamento(usuario, null);
+
+    await usuario.click(botaoFinalizar());
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolha a forma de pagamento.');
+    expect(fetchSimulado).not.toHaveBeenCalled();
+  });
+
+  it('troco zero é recusado pelo contrato no campo, sem envio', async () => {
+    const fetchSimulado = simularRespostasApi();
+    const usuario = abrirCheckout();
+    await ateOPagamento(usuario, /Dinheiro/u);
+
+    await usuario.type(screen.getByLabelText('Troco para (opcional)'), '0');
+    await usuario.click(botaoFinalizar());
+
+    expect(screen.getByLabelText('Troco para (opcional)')).toHaveAccessibleDescription(/Informe para quanto precisa de troco/u);
+    expect(fetchSimulado).not.toHaveBeenCalled();
+  });
+
+  it('envia o pedido com a chave do carrinho, o cliente, os itens, a entrega e o troco em centavos', async () => {
+    const fetchSimulado = simularRespostasApi([201, pedidoCriado]);
+    const usuario = abrirCheckout();
+    await ateOPagamento(usuario, /Dinheiro/u);
+
+    await usuario.type(screen.getByLabelText('Troco para (opcional)'), '50,00');
+    await usuario.click(botaoFinalizar());
+
+    expect(chamadaFeita(fetchSimulado).url).toBe(`${URL_API_TESTE}/api/publico/lojas/lanche-do-ze/pedidos`);
+    expect(corpoEnviado(fetchSimulado, 0)).toEqual({
+      chaveIdempotencia: CHAVE,
+      cliente: { nome: 'Ana Souza', whatsapp: '11987654321' },
+      itens: [{ produtoId: produtoRefrigerante.id, quantidade: 2, observacao: null, opcoes: [], precoUnitarioEsperado: 600 }],
+      entrega: { tipo: 'retirada' },
+      pagamento: { forma: 'dinheiro', trocoPara: 5000 },
+    });
+  });
+
+  it('TROCO_INSUFICIENTE aparece no campo de troco', async () => {
+    simularRespostasApi([422, respostaErro('TROCO_INSUFICIENTE', 'O troco precisa ser de pelo menos R$ 12,00.')]);
+    const usuario = abrirCheckout();
+    await ateOPagamento(usuario, /Dinheiro/u);
+
+    await usuario.type(screen.getByLabelText('Troco para (opcional)'), '10');
+    await usuario.click(botaoFinalizar());
+
+    expect(screen.getByLabelText('Troco para (opcional)')).toHaveAccessibleDescription(/O troco precisa ser de pelo menos R\$ 12,00\./u);
+    expect(botaoFinalizar()).toBeEnabled();
+  });
+
+  it('antes dos dados e da entrega, Finalizar fica desabilitado com o motivo (RF04)', () => {
+    abrirCheckout();
+
+    expect(botaoFinalizar()).toBeDisabled();
+    expect(botaoFinalizar()).toHaveAccessibleDescription('Preencha seus dados e a entrega para finalizar.');
+  });
+
+  it('com a loja fechada, Finalizar fica desabilitado e o horário de abertura aparece (RF20)', async () => {
+    const usuario = abrirCheckout('lanche-do-ze', cardapioFechadoSemLogo.loja);
+    await ateOPagamento(usuario);
+
+    expect(botaoFinalizar()).toBeDisabled();
+    expect(botaoFinalizar()).toHaveAccessibleDescription(/A loja está fechada agora\. Abre .+ às 18:00\./u);
+  });
+
+  it('com a loja sem endereço, Finalizar fica desabilitado com o aviso, sem horário (E2-9)', async () => {
+    const usuario = abrirCheckout('lanche-do-ze', { recebendoPedidos: false, motivoIndisponibilidade: 'sem_endereco', proximaAberturaEm: null });
+    await ateOPagamento(usuario);
+
+    expect(botaoFinalizar()).toBeDisabled();
+    expect(botaoFinalizar()).toHaveAccessibleDescription(/^A loja ainda não está recebendo pedidos\./u);
+    expect(screen.queryByText(/Abre/u)).toBeNull();
+  });
+
+  it('no Delivery, abaixo do mínimo, desabilita e mostra quanto falta; na Retirada o mesmo subtotal finaliza (RF25, E2-5)', async () => {
+    const fetchSimulado = simularRespostasApi([200, consultaCentroAtendido], [201, pedidoCriado]);
+    const usuario = abrirCheckout();
+    await ateOPagamentoNoDelivery(usuario);
+
+    expect(botaoFinalizar()).toBeDisabled();
+    expect(botaoFinalizar()).toHaveAccessibleDescription(/Faltam R\$\s8,00 para o pedido mínimo de R\$\s20,00\./u);
+
+    await usuario.click(screen.getByRole('button', { name: 'Alterar a entrega' }));
+    await usuario.click(screen.getByRole('radio', { name: /Retirada no local/u }));
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    await usuario.click(botaoFinalizar());
+
+    expect(corpoEnviado(fetchSimulado, 1)).toMatchObject({ entrega: { tipo: 'retirada' } });
+  });
+
+  it('o toque duplo envia uma única requisição, e o botão mostra que está enviando (RNF10)', async () => {
+    const fetchSimulado = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetchSimulado);
+    const usuario = abrirCheckout();
+    await ateOPagamento(usuario);
+
+    await usuario.dblClick(botaoFinalizar());
+
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Enviando o pedido…' })).toBeDisabled();
+  });
+
+  it.each([
+    ['falha de rede', FALHA_DE_REDE, /Confira sua conexão/u],
+    ['limite de requisições', [429, respostaErro('LIMITE_REQUISICOES', 'Muitas tentativas. Aguarde um instante.')], /Muitas tentativas/u],
+    ['erro do servidor', [500, respostaErro('ERRO_INTERNO', 'Erro inesperado.')], /Erro inesperado/u],
+  ] as const)('com %s, mantém tudo e tentar de novo reenvia a mesma chave (RNF10)', async (_caso, falha, mensagem) => {
+    const fetchSimulado = simularRespostasApi(falha as RespostaSimulada, [201, pedidoCriado]);
+    const usuario = abrirCheckout();
+    await ateOPagamento(usuario);
+    await usuario.click(botaoFinalizar());
+
+    expect(screen.getByRole('alert')).toHaveTextContent(mensagem);
+    await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(corpoEnviado(fetchSimulado, 1)).toEqual(corpoEnviado(fetchSimulado, 0));
+    expect(corpoEnviado(fetchSimulado, 1)).toMatchObject({ chaveIdempotencia: CHAVE });
+    expect(roteadorSimulado.replace).toHaveBeenCalledWith(`/lanche-do-ze/pedidos/${TOKEN_ACOMPANHAMENTO}`);
+  });
+
+  it('o sucesso esvazia o carrinho, com chave nova, e vai para o acompanhamento (RF17, RNF10)', async () => {
+    simularRespostasApi([201, pedidoCriado]);
+    const usuario = abrirCheckout();
+    await ateOPagamento(usuario);
+
+    await usuario.click(botaoFinalizar());
+
+    expect(roteadorSimulado.replace).toHaveBeenCalledWith(`/lanche-do-ze/pedidos/${TOKEN_ACOMPANHAMENTO}`);
+    expect(screen.getByRole('status')).toHaveTextContent('Pedido enviado. Abrindo o acompanhamento…');
+    const carrinho = carrinhoGuardado();
+    expect(carrinho.itens).toEqual([]);
+    expect(carrinho.chaveIdempotencia).not.toBe(CHAVE);
+    expect(carrinho.chaveIdempotencia).toMatch(/^[0-9a-f-]{36}$/u);
+  });
+
+  it('o sucesso na Retirada lembra nome e WhatsApp nesta loja, sem mexer nos endereços (RF04, E2-7)', async () => {
+    guardarCliente('lanche-do-ze', [enderecoLembrado]);
+    simularRespostasApi([201, pedidoCriado]);
+    const usuario = abrirCheckout();
+    await usuario.clear(screen.getByLabelText('Nome'));
+    await usuario.type(screen.getByLabelText('Nome'), 'Ana S.');
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    await usuario.click(screen.getByRole('radio', { name: /Retirada no local/u }));
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
+
+    await usuario.click(botaoFinalizar());
+
+    expect(JSON.parse(String(localStorage.getItem('projetolanche:cliente:lanche-do-ze')))).toEqual({
+      versao: 1,
+      nome: 'Ana S.',
+      whatsapp: '11987654321',
+      enderecos: [enderecoLembrado],
+    });
+  });
+
+  it('o sucesso no Delivery lembra o endereço enviado no início da lista (RF16, E2-1 revista)', async () => {
+    guardarCliente('lanche-do-ze', [enderecoLembrado]);
+    simularRespostasApi([200, consultaCentroAtendido], [201, { ...pedidoCriado, tipo: 'delivery' }]);
+    const usuario = abrirCheckout('lanche-do-ze', { pedidoMinimo: 0 });
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    await escolherDelivery(usuario);
+    await usuario.click(screen.getByRole('radio', { name: 'Outro endereço' }));
+    await digitarCep(usuario);
+    await usuario.type(screen.getByLabelText('Número'), '10');
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
+
+    await usuario.click(botaoFinalizar());
+
+    const enviado = { cep: '01001000', logradouro: 'Praça da Sé', numero: '10', complemento: null, pontoReferencia: null, bairro: 'Centro', cidade: 'São Paulo', uf: 'SP' };
+    expect(JSON.parse(String(localStorage.getItem('projetolanche:cliente:lanche-do-ze')))).toMatchObject({
+      enderecos: [enviado, enderecoLembrado],
+    });
+  });
+
+  it('CARRINHO_DESATUALIZADO relê o servidor e mostra cada detalhe na linha do índice enviado; removida a linha, reenvia com a mesma chave', async () => {
+    guardarDuasLinhas();
+    const fetchSimulado = simularRespostasApi(
+      [409, { ...respostaErro('CARRINHO_DESATUALIZADO', 'Alguns itens mudaram. Confira o carrinho.'), detalhes: [{ campo: 'itens.1', mensagem: 'Refrigerante lata esgotou.' }] }],
+      [201, pedidoCriado],
+    );
+    const usuario = abrirCheckout();
+    await ateOPagamento(usuario);
+    await usuario.click(botaoFinalizar());
+
+    expect(roteadorSimulado.refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('Alguns itens mudaram. Confira o carrinho.');
+    const [linhaLanche, linhaRefri] = within(screen.getByRole('region', { name: 'Resumo do pedido' })).getAllByRole('listitem');
+    expect(within(linhaRefri).getByText('Refrigerante lata esgotou.')).toBeVisible();
+    expect(within(linhaLanche).queryByText(/esgotou/u)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+
+    await usuario.click(within(linhaRefri).getByRole('button', { name: 'Remover 1× Refrigerante lata' }));
+    expect(screen.queryByText('Refrigerante lata esgotou.')).toBeNull();
+    await usuario.click(botaoFinalizar());
+
+    expect(corpoEnviado(fetchSimulado, 1)).toMatchObject({ chaveIdempotencia: CHAVE, itens: [{ produtoId: produtoXBurguer.id }] });
+  });
+
+  it('LOJA_INDISPONIVEL relê o servidor e mostra a mensagem; com a loja nova, o botão fica desabilitado', async () => {
+    simularRespostasApi([409, respostaErro('LOJA_INDISPONIVEL', 'A loja pausou o recebimento de pedidos.')]);
+    const usuario = userEvent.setup();
+    const tela = renderizarNaLoja(<TelaCheckout loja={cardapioLancheDoZe.loja} />);
+    await ateOPagamento(usuario);
+    await usuario.click(botaoFinalizar());
+
+    expect(roteadorSimulado.refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('A loja pausou o recebimento de pedidos.');
+
+    tela.rerender(<TelaCheckout loja={{ ...cardapioLancheDoZe.loja, recebendoPedidos: false, motivoIndisponibilidade: 'pausada' }} />);
+    expect(botaoFinalizar()).toBeDisabled();
+  });
+
+  it('BAIRRO_NAO_ATENDIDO reabre a entrega com a mensagem e a oferta de Retirada (RF20)', async () => {
+    simularRespostasApi([200, consultaCentroAtendido], [422, respostaErro('BAIRRO_NAO_ATENDIDO', 'A loja não entrega no bairro Centro. Você pode retirar na loja.')]);
+    const usuario = abrirCheckout('lanche-do-ze', { pedidoMinimo: 0 });
+    await ateOPagamentoNoDelivery(usuario);
+    await usuario.click(botaoFinalizar());
+
+    expect(screen.getByRole('alert')).toHaveTextContent('A loja não entrega no bairro Centro.');
+    expect(screen.getByLabelText('CEP')).toBeVisible();
+    expect(roteadorSimulado.refresh).not.toHaveBeenCalled();
+
+    await usuario.click(screen.getByRole('button', { name: 'Retirar na loja' }));
+    expect(screen.getByRole('radio', { name: /Retirada no local/u })).toBeChecked();
+    expect(screen.queryByText(/não entrega no bairro/u)).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(screen.getByText('Você retira o pedido na loja.')).toBeVisible();
+  });
+
+  it('PEDIDO_MINIMO_NAO_ATINGIDO mostra a mensagem junto do resumo, sem tentar de novo', async () => {
+    simularRespostasApi([200, consultaCentroAtendido], [422, respostaErro('PEDIDO_MINIMO_NAO_ATINGIDO', 'Faltam R$ 7,50 para o pedido mínimo de R$ 30,00.')]);
+    const usuario = abrirCheckout('lanche-do-ze', { pedidoMinimo: 0 });
+    await ateOPagamentoNoDelivery(usuario);
+    await usuario.click(botaoFinalizar());
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Faltam R$ 7,50 para o pedido mínimo de R$ 30,00.');
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+    expect(roteadorSimulado.replace).not.toHaveBeenCalled();
   });
 });

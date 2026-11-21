@@ -10,6 +10,7 @@ import type { EnderecoEntrega, EntregaPedidoEntrada } from '@/contratos';
 import { SEM_ERROS } from '@/utilitarios/erros-formulario';
 
 import { EnderecoDelivery } from './endereco-delivery';
+import { OpcaoEscolha } from './opcao-escolha';
 
 interface PropriedadesEscolhaEntrega {
   readonly entrega: Entrega;
@@ -33,8 +34,8 @@ export function EscolhaEntrega({ entrega, enderecos, aoConcluir }: PropriedadesE
     <div className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-3">
         <legend className="sr-only">Como você quer receber o pedido</legend>
-        <OpcaoTipo tipo="retirada" titulo="Retirada no local" detalhe="Sem taxa de entrega" atual={estado.tipo} aoEscolher={escolherTipo} focar />
-        <OpcaoTipo tipo="delivery" titulo="Delivery" detalhe="Taxa pelo bairro do endereço" atual={estado.tipo} aoEscolher={escolherTipo} />
+        <OpcaoEscolha grupo="tipoEntrega" valor="retirada" titulo="Retirada no local" detalhe="Sem taxa de entrega" atual={estado.tipo} aoEscolher={escolherTipo} focar />
+        <OpcaoEscolha grupo="tipoEntrega" valor="delivery" titulo="Delivery" detalhe="Taxa pelo bairro do endereço" atual={estado.tipo} aoEscolher={escolherTipo} />
       </fieldset>
       <AvisoErro mensagem={erros.campos.tipo} />
       {estado.tipo === 'delivery' && (
@@ -57,35 +58,5 @@ export function EscolhaEntrega({ entrega, enderecos, aoConcluir }: PropriedadesE
         </button>
       )}
     </div>
-  );
-}
-
-interface PropriedadesOpcaoTipo {
-  readonly tipo: TipoEntrega;
-  readonly titulo: string;
-  readonly detalhe: string;
-  readonly atual: TipoEntrega | null;
-  readonly aoEscolher: (tipo: TipoEntrega) => void;
-  /** Recebe o foco ao aparecer: é para onde o cliente vai depois dos dados. */
-  readonly focar?: boolean;
-}
-
-function OpcaoTipo({ tipo, titulo, detalhe, atual, aoEscolher, focar }: PropriedadesOpcaoTipo) {
-  return (
-    <label className="flex min-h-16 cursor-pointer items-center gap-4 rounded-2xl border border-borda bg-superficie px-4 py-3 transition-colors hover:border-texto-suave has-checked:border-principal has-checked:bg-principal/10 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-texto">
-      <input
-        type="radio"
-        name="tipoEntrega"
-        value={tipo}
-        checked={atual === tipo}
-        autoFocus={focar}
-        onChange={() => aoEscolher(tipo)}
-        className="size-5 shrink-0 accent-principal focus-visible:outline-none"
-      />
-      <span className="flex flex-col">
-        <span className="font-semibold">{titulo}</span>{' '}
-        <span className="text-sm text-texto-suave">{detalhe}</span>
-      </span>
-    </label>
   );
 }
