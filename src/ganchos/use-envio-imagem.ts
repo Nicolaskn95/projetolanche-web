@@ -52,7 +52,7 @@ export function useEnvioImagem({ enviar, remover, avisos }: OpcoesEnvioImagem) {
   /** Confere, comprime e envia o arquivo escolhido no campo; com problema, só mostra o aviso. */
   function enviarEscolhida() {
     const entrada = campo.current as HTMLInputElement;
-    const arquivo = entrada.files?.[0];
+    const arquivo = entrada.files![0];
     const problema = arquivo === undefined ? 'Escolha uma imagem.' : problemaDaImagem(arquivo);
     if (problema !== undefined) {
       setAviso(undefined);

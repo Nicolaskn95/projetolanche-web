@@ -115,6 +115,12 @@ describe('TelaAparencia: cor principal', () => {
     expect(previa()).toHaveStyle({ '--cor-principal': '#1E3A8A' });
   });
 
+  it('não mostra a confirmação de cor salva antes de salvar', async () => {
+    await abrirTela(lojaPreenchida);
+
+    expect(within(formularioCor()).queryByText('Cor salva.')).toBeNull();
+  });
+
   it('recusa no formulário a cor fora do formato, sem chamar a API', async () => {
     const fetchSimulado = await abrirTela(lojaPreenchida);
 

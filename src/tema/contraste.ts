@@ -32,9 +32,12 @@ function luminancia(cor: CorHex): number {
  */
 export function corDeContraste(cor: CorHex): CorContraste {
   const comFolga = luminancia(cor) + FOLGA;
-  const contrasteComPreto = comFolga / FOLGA;
-  const contrasteComBranco = (1 + FOLGA) / comFolga;
-  return contrasteComPreto >= contrasteComBranco ? '#000000' : '#ffffff';
+  const opcoes: readonly { readonly cor: CorContraste; readonly contraste: number }[] = [
+    { cor: '#000000', contraste: comFolga / FOLGA },
+    { cor: '#ffffff', contraste: (1 + FOLGA) / comFolga },
+  ];
+  // Nenhuma cor `#RRGGBB` empata os dois contrastes; a de maior contraste vem primeiro.
+  return [...opcoes].sort((a, b) => b.contraste - a.contraste)[0].cor;
 }
 
 /** As duas variáveis do tema para a cor principal da loja. */

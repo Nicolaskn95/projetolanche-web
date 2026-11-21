@@ -34,10 +34,9 @@ function proxyDeProducao(requisicao: NextRequest) {
 
 function proxyComMarkdown(requisicao: NextRequest) {
   const md = mdProxy(requisicao);
-  const recusada =
-    classificarCaminho(md.page.pathname) === "inexistente" ||
-    (md.markdown && ehPaginaDoPedido(md.page.pathname));
-  if (recusada) {
+  const inexistente = classificarCaminho(md.page.pathname) === "inexistente";
+  const pedidoEmMarkdown = md.markdown && ehPaginaDoPedido(md.page.pathname);
+  if (inexistente || pedidoEmMarkdown) {
     return md.rewrite(new URL(CAMINHO_NAO_ENCONTRADO, requisicao.url));
   }
   return md.next();

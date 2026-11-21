@@ -11,7 +11,7 @@ export type Escolhas = Readonly<Record<string, readonly string[]>>;
 export const SEM_ESCOLHAS: Escolhas = {};
 
 export function escolhidasNoGrupo(escolhas: Escolhas, grupo: GrupoOpcoesPublico): readonly string[] {
-  return escolhas[grupo.id] ?? [];
+  return Object.entries(escolhas).flatMap(([id, opcoes]) => (id === grupo.id ? opcoes : []));
 }
 
 /**

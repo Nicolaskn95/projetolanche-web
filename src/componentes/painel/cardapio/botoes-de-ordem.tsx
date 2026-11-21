@@ -26,7 +26,7 @@ export function BotoesDeOrdem({ nome, posicao, total, ocupado, movida, aoMover }
   // Mover o item no DOM tira o foco do botão no navegador: ele volta depois da mudança.
   useEffect(() => {
     if (movida) {
-      (movida.deslocamento === -1 ? botaoSubir : botaoDescer).current?.focus();
+      (movida.deslocamento === -1 ? botaoSubir : botaoDescer).current!.focus();
     }
   }, [movida]);
 
