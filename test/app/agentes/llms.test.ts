@@ -47,7 +47,7 @@ describe('/llms.txt (contratos/decisoes/affordances-md.md)', () => {
     const texto = await resposta.text();
 
     expect(resposta.status).toBe(200);
-    expect(texto).toMatch(/^# Projeto Lanche\n\n> Cardápio digital e pedidos para lanchonetes de bairro\.\n/u);
+    expect(texto).toMatch(/^# PagMenu\n\n> Cardápio digital e pedidos para lanchonetes de bairro\.\n/u);
     const links = [...texto.matchAll(/\]\((\S+)\)/gu)].map(([, url]) => url).filter((url) => !url.endsWith('.txt'));
     expect(links).toEqual(VERSOES_MARKDOWN.map((caminho) => `${ORIGEM}${caminho}`));
     expect(texto).toContain('[Criar a conta da loja]');
@@ -65,5 +65,32 @@ describe('/llms-full.txt (contratos/decisoes/affordances-md.md)', () => {
       expect(texto).toContain(`Texto de ${caminho}.`);
     }
     expect(paginasPedidas()).toEqual(VERSOES_MARKDOWN);
+  });
+});
+
+describe('rotas dos agentes em produção (só em desenvolvimento)', () => {
+  beforeEach(() => {
+    vi.stubEnv('NODE_ENV', 'production');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['/llms.txt', llmsTxt],
+    ['/llms-full.txt', llmsFull],
+  ])('%s responde 404 e não busca página nenhuma', async (caminho, rota) => {
+    const resposta = await rota(new Request(`${ORIGEM}${caminho}`));
+
+    expect(resposta.status).toBe(404);
+    expect(pedidas).toEqual([]);
+  });
+
+  it('o handler de markdown responde 404', async () => {
+    const { GET } = await import('@/app/api/affordances/md/[[...path]]/route');
+    const resposta = await GET(new Request(`${ORIGEM}/api/affordances/md/loja1`) as never);
+
+    expect(resposta.status).toBe(404);
+    expect(pedidas).toEqual([]);
   });
 });

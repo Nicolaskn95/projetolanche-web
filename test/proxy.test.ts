@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { proxy } from '@/proxy';
 import { CAMINHO_NAO_ENCONTRADO } from '@/utilitarios/classificar-caminho';
@@ -71,6 +71,21 @@ describe('proxy', () => {
     );
 
     it.each([
+      ['/lanche-x/pedidos/abc123.md', {}],
+      ['/lanche-x/pedidos/abc123', PEDE_MARKDOWN],
+    ])('recusa a versão em markdown de %s (acompanhamento do pedido)', (caminho, cabecalhos) => {
+      const resposta = responder(caminho, cabecalhos);
+
+      expect(resposta.headers.get('x-middleware-rewrite')).toBe(`${HANDLER_MD}${CAMINHO_NAO_ENCONTRADO}`);
+    });
+
+    it('a página do pedido em HTML segue normalmente', () => {
+      const resposta = responder('/lanche-x/pedidos/abc123');
+
+      expect(resposta.headers.get('x-middleware-next')).toBe('1');
+    });
+
+    it.each([
       ['/login.md', {}],
       ['/ab.md', {}],
       ['/Loja1.md', {}],
@@ -85,6 +100,37 @@ describe('proxy', () => {
       expect(resposta.headers.get('x-middleware-request-x-affordances-md-adopt')).toBe(
         `token-do-build;200;${CAMINHO_NAO_ENCONTRADO}`,
       );
+    });
+  });
+
+  describe('em produção o markdown para agentes fica desligado', () => {
+    beforeEach(() => {
+      vi.stubEnv('NODE_ENV', 'production');
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it.each(['/', '/painel', '/loja1', '/loja1/pedidos/abc123'])('%s segue para o App Router', (caminho) => {
+      const resposta = responder(caminho);
+
+      expect(resposta.headers.get('x-middleware-next')).toBe('1');
+    });
+
+    it.each(['/lanche-x.md', '/llms.txt', '/llms-full.txt', '/api/affordances/md/lanche-x', '/login'])(
+      'leva %s para a página de não encontrado',
+      (caminho) => {
+        const resposta = responder(caminho);
+
+        expect(resposta.headers.get('x-middleware-rewrite')).toBe(`${ORIGEM}${CAMINHO_NAO_ENCONTRADO}`);
+      },
+    );
+
+    it('Accept: text/markdown não leva ao handler: a página responde em HTML', () => {
+      const resposta = responder('/lanche-x', PEDE_MARKDOWN);
+
+      expect(resposta.headers.get('x-middleware-next')).toBe('1');
+      expect(resposta.headers.get('x-middleware-rewrite')).toBeNull();
     });
   });
 });

@@ -12,5 +12,6 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Páginas públicas também em markdown para agentes de IA (contratos/decisoes/affordances-md.md).
-export default withMd(nextConfig);
+// Páginas públicas também em markdown para agentes de IA, só fora de produção
+// (contratos/decisoes/affordances-md.md; mesma condição de `agentesMdAtivo`).
+export default process.env.NODE_ENV === "production" ? nextConfig : withMd(nextConfig);

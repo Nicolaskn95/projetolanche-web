@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SLUGS_RESERVADOS } from '@/contratos';
-import { classificarCaminho, ehSlugDeLoja } from '@/utilitarios/classificar-caminho';
+import { classificarCaminho, ehPaginaDoPedido, ehSlugDeLoja } from '@/utilitarios/classificar-caminho';
 
 describe('classificarCaminho', () => {
   it('trata a raiz como página da plataforma', () => {
@@ -74,4 +74,38 @@ describe('ehSlugDeLoja', () => {
     expect(ehSlugDeLoja('api')).toBe(false);
     expect(ehSlugDeLoja('Loja1')).toBe(false);
   });
+});
+
+describe('classificarCaminho em produção (markdown para agentes desligado)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each(['/llms.txt', '/llms-full.txt', '/api/affordances/md/loja1'])(
+    'trata %s como inexistente',
+    (caminho) => {
+      expect(classificarCaminho(caminho)).toBe('plataforma');
+      vi.stubEnv('NODE_ENV', 'production');
+      expect(classificarCaminho(caminho)).toBe('inexistente');
+    },
+  );
+
+  it('mantém a raiz, o painel e as lojas', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+
+    expect(['/', '/painel', '/loja1'].map(classificarCaminho)).toEqual(['plataforma', 'plataforma', 'loja']);
+  });
+});
+
+describe('ehPaginaDoPedido', () => {
+  it.each(['/loja1/pedidos/abc', '/loja1/pedidos/abc/'])('%s é a página do pedido', (caminho) => {
+    expect(ehPaginaDoPedido(caminho)).toBe(true);
+  });
+
+  it.each(['/loja1', '/loja1/pedidos', '/loja1/pedidos/abc/x', '/pedidos/abc', '/loja1/checkout/abc'])(
+    '%s não é',
+    (caminho) => {
+      expect(ehPaginaDoPedido(caminho)).toBe(false);
+    },
+  );
 });

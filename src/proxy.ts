@@ -1,17 +1,43 @@
-import { mdProxy } from '@affordances/md/next/proxy';
-import type { NextRequest } from 'next/server';
+import { mdProxy } from "@affordances/md/next/proxy";
+import { type NextRequest, NextResponse } from "next/server";
 
-import { CAMINHO_NAO_ENCONTRADO, classificarCaminho } from '@/utilitarios/classificar-caminho';
+import { agentesMdAtivo } from "@/utilitarios/agentes-md";
+import {
+  CAMINHO_NAO_ENCONTRADO,
+  classificarCaminho,
+  ehPaginaDoPedido,
+} from "@/utilitarios/classificar-caminho";
 
 /**
  * Proxy do Next.js 16 (antigo middleware), RNF03. Um primeiro trecho reservado ou fora do
  * formato de slug nunca chega a `[slug]` como loja: vai para a página de não encontrado.
  * A decisão é de `classificarCaminho`, aplicada à página pedida (`md.page`) tanto em HTML
  * quanto em markdown (`/x.md` ou `Accept: text/markdown`, contratos/decisoes/affordances-md.md).
+ * A versão em markdown do acompanhamento do pedido também é recusada (dado do cliente).
+ * Em produção o markdown está desligado: nem o `mdProxy` roda, e `.md` e `/llms*.txt` caem
+ * na regra de slug.
  */
 export function proxy(requisicao: NextRequest) {
+  return agentesMdAtivo()
+    ? proxyComMarkdown(requisicao)
+    : proxyDeProducao(requisicao);
+}
+
+function proxyDeProducao(requisicao: NextRequest) {
+  if (classificarCaminho(requisicao.nextUrl.pathname) === "inexistente") {
+    return NextResponse.rewrite(
+      new URL(CAMINHO_NAO_ENCONTRADO, requisicao.url),
+    );
+  }
+  return NextResponse.next();
+}
+
+function proxyComMarkdown(requisicao: NextRequest) {
   const md = mdProxy(requisicao);
-  if (classificarCaminho(md.page.pathname) === 'inexistente') {
+  const recusada =
+    classificarCaminho(md.page.pathname) === "inexistente" ||
+    (md.markdown && ehPaginaDoPedido(md.page.pathname));
+  if (recusada) {
     return md.rewrite(new URL(CAMINHO_NAO_ENCONTRADO, requisicao.url));
   }
   return md.next();
@@ -19,5 +45,5 @@ export function proxy(requisicao: NextRequest) {
 
 export const config = {
   // Arquivos internos do Next.js e o ícone não passam pelo proxy.
-  matcher: ['/((?!_next/|__nextjs|favicon\\.ico$).*)'],
+  matcher: ["/((?!_next/|__nextjs|favicon\\.ico$).*)"],
 };
