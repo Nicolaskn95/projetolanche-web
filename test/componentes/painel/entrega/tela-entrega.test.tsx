@@ -128,7 +128,7 @@ describe('TelaEntrega: novo bairro', () => {
     expect(campos.getByLabelText('Cidade')).toHaveFocus();
   });
 
-  it.each(['0', '0,00', ''])('aceita a taxa "%s" como entrega grátis, enviando zero', async (taxa) => {
+  it.each(['0', '0,00'])('aceita a taxa "%s" como entrega grátis, enviando zero', async (taxa) => {
     const fetchSimulado = await abrirTela([], [201, zonaMooca]);
 
     await preencher(formularioNovo(), { cidade: 'São Paulo', bairro: 'Mooca', taxa });
@@ -136,6 +136,18 @@ describe('TelaEntrega: novo bairro', () => {
 
     expect(envio(fetchSimulado, 2).corpo).toEqual({ cidade: 'São Paulo', bairro: 'Mooca', taxa: 0 });
     expect(await screen.findByRole('listitem', { name: 'Mooca, São Paulo' })).toHaveTextContent('Grátis');
+  });
+
+  it('não envia com a taxa em branco: mostra o erro no campo e põe o foco nele', async () => {
+    const fetchSimulado = await abrirTela([]);
+
+    await preencher(formularioNovo(), { cidade: 'São Paulo', bairro: 'Mooca', taxa: '' });
+    await userEvent.click(botao('Adicionar bairro'));
+
+    const taxa = within(formularioNovo()).getByLabelText('Taxa de entrega');
+    expect(taxa).toHaveAccessibleDescription(expect.stringContaining('Informe a taxa.'));
+    expect(taxa).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
   });
 
   it('mostra no bairro a recusa de zona duplicada, com o foco nele', async () => {

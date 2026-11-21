@@ -2,14 +2,14 @@
 
 import { type ReactNode, useState } from 'react';
 
-import { type SalvarZonaEntregaEntrada, salvarZonaEntregaEntradaSchema, type ZonaEntrega } from '@/contratos';
+import type { SalvarZonaEntregaEntrada, ZonaEntrega } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
 import { useSessao } from '@/sessao/provedor-sessao';
 import { limparTextoReais } from '@/utilitarios/dinheiro';
-import { entradaDaZona, textosDaZona } from '@/utilitarios/zonas-entrega';
+import { entradaDaZona, esquemaFormularioZona, textosDaZona } from '@/utilitarios/zonas-entrega';
 
 /** Os campos, na ordem da tela (o foco vai para o primeiro com erro). */
 const CAMPOS = ['cidade', 'bairro', 'taxa'] as const;
@@ -31,7 +31,7 @@ interface PropriedadesFormularioZona {
 
 /**
  * Cidade, bairro e taxa de uma zona de entrega (RF11), para criar ou editar. A taxa é
- * digitada em reais e vai em centavos; zero, ou em branco, é entrega grátis. Valida pelo
+ * digitada em reais e vai em centavos; obrigatória: zero é entrega grátis. Valida pelo
  * contrato antes de enviar e mostra cada erro da API no seu campo (a zona duplicada, no
  * bairro). Depois de salvar ele continua travado: quem o usa o tira da tela ou o troca.
  */
@@ -48,7 +48,7 @@ export function FormularioZona({
   const [inicial] = useState(() => textosDaZona(zona));
   const [taxa, setTaxa] = useState(inicial.taxa);
   const { erros, enviando, aoEnviar, limparAvisos } = useEnvioFormulario({
-    esquema: salvarZonaEntregaEntradaSchema,
+    esquema: esquemaFormularioZona,
     campos: CAMPOS,
     montarEntrada: entradaDaZona,
     enviar: (entrada) => chamarAutenticado((token) => salvar(token, entrada)),
@@ -86,6 +86,7 @@ export function FormularioZona({
         <CampoTexto
           rotulo="Taxa de entrega"
           nome="taxa"
+          required
           inputMode="decimal"
           autoComplete="off"
           placeholder="0,00"
