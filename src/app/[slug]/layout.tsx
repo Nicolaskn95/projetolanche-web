@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import { ProvedorCarrinho } from '@/carrinho/provedor-carrinho';
 import { regraCssTema } from '@/tema/contraste';
 import { METADADOS_LOJA_INEXISTENTE, metadadosDaLoja } from '@/utilitarios/metadados-loja';
 
@@ -19,17 +20,21 @@ export async function generateMetadata({ params }: Propriedades): Promise<Metada
 /**
  * Tema da loja (RNF07, RF12): a cor dela vai para as variáveis do `:root` já no HTML do
  * servidor. Sem loja, o conteúdo (a página de loja inexistente) fica no tema padrão.
- * A busca é a mesma da página, feita uma vez por requisição.
+ * A busca é a mesma da página, feita uma vez por requisição. O carrinho da loja (RF03) fica
+ * aqui para valer no cardápio e no checkout.
  */
 export default async function LayoutLoja({
   params,
   children,
 }: Propriedades & { readonly children: React.ReactNode }) {
-  const cardapio = await buscarCardapioDaLoja((await params).slug);
+  const { slug } = await params;
+  const cardapio = await buscarCardapioDaLoja(slug);
   return (
     <>
       {cardapio && <style>{regraCssTema(cardapio.loja.corPrincipal)}</style>}
-      {children}
+      <ProvedorCarrinho key={slug} slug={slug}>
+        {children}
+      </ProvedorCarrinho>
     </>
   );
 }

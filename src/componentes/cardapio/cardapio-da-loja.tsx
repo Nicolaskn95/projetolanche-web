@@ -3,6 +3,7 @@ import { CaixaMensagem } from '@/componentes/base/caixa-mensagem';
 
 import { AvisoLojaIndisponivel, type DisponibilidadeLoja } from './aviso-loja-indisponivel';
 import { CabecalhoLoja } from './cabecalho-loja';
+import { CarrinhoDaLoja } from './carrinho-da-loja';
 import { CartaoProduto } from './cartao-produto';
 import { RegrasDaLoja } from './regras-da-loja';
 
@@ -13,7 +14,8 @@ function ancoraCategoria(categoria: CategoriaPublica): string {
 
 /**
  * O cardápio público de uma loja (RF01), pensado para o celular (RNF06): cabeçalho na cor da
- * loja, atalhos para as categorias e os produtos de cada uma, na ordem que a API devolve.
+ * loja, atalhos para as categorias e os produtos de cada uma, na ordem que a API devolve, e o
+ * carrinho da loja no pé da tela (RF03).
  */
 export function CardapioDaLoja({ cardapio }: { readonly cardapio: CardapioPublico }) {
   const { loja, categorias } = cardapio;
@@ -41,6 +43,7 @@ export function CardapioDaLoja({ cardapio }: { readonly cardapio: CardapioPublic
           />
         )}
       </main>
+      <CarrinhoDaLoja />
     </>
   );
 }

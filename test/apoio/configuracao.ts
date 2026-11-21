@@ -23,4 +23,6 @@ if (typeof HTMLDialogElement !== 'undefined') {
 
 afterEach(() => {
   cleanup();
+  // O carrinho fica no localStorage (RF03): cada teste começa com o aparelho limpo.
+  globalThis.localStorage?.clear();
 });

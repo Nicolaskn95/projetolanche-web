@@ -1,9 +1,17 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 
+import { carrinhoCheio } from '@/carrinho/carrinho';
+import { useCarrinho } from '@/carrinho/provedor-carrinho';
+import { BotaoFecharFolha, Folha, fecharFolha } from '@/componentes/base/folha';
 import { ImagemArmazenada } from '@/componentes/base/imagem-armazenada';
-import type { GrupoOpcoesPublico, OpcaoPublica, ProdutoPublico } from '@/contratos';
+import {
+  MAXIMO_ITENS_POR_PEDIDO,
+  type GrupoOpcoesPublico,
+  type OpcaoPublica,
+  type ProdutoPublico,
+} from '@/contratos';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 import {
@@ -32,96 +40,83 @@ interface PropriedadesPersonalizacaoItem {
 
 /**
  * Personalização do item (RF02): os grupos de opções do produto, com o preço recalculado a
- * cada escolha. Abre como modal nativo (`showModal`), que prende o foco, fecha com Esc e
- * devolve o foco ao produto. No celular é uma folha que sobe do pé da tela.
- *
- * Sem carrinho nesta etapa (dúvida 11 da seção 12.2): "Adicionar" só fecha, sem guardar nada.
+ * cada escolha. "Adicionar" põe o item no carrinho (RF03) e fecha; fica desabilitado, com o
+ * motivo à vista, enquanto falta uma escolha obrigatória ou o carrinho está cheio.
  */
 export function PersonalizacaoItem({ produto, disponibilidade, aoFechar }: PropriedadesPersonalizacaoItem) {
   const [escolhas, setEscolhas] = useState<Escolhas>(SEM_ESCOLHAS);
-  const refFechar = useRef(() => {});
-  const abrirComoModal = useCallback((dialogo: HTMLDialogElement | null) => {
-    if (!dialogo) return;
-    refFechar.current = () => dialogo.close();
-    dialogo.showModal();
-  }, []);
-  const fechar = () => refFechar.current();
-
+  const carrinho = useCarrinho();
   const idTitulo = `personalizar-${produto.id}`;
-  const idPendencia = `pendencia-${produto.id}`;
-  const pendentes = gruposPendentes(produto, escolhas);
+  const idMotivo = `motivo-${produto.id}`;
+  const motivo = motivoParaNaoAdicionar(gruposPendentes(produto, escolhas), carrinhoCheio(carrinho.itens));
 
   return (
-    <dialog
-      ref={abrirComoModal}
-      aria-labelledby={idTitulo}
-      onClose={aoFechar}
-      onClick={(evento) => evento.target === evento.currentTarget && fechar()}
-      className="folha-personalizacao mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-xl overflow-hidden rounded-t-3xl bg-superficie text-texto shadow-xl backdrop:bg-black/60 md:my-auto md:rounded-3xl"
-    >
-      <div className="flex max-h-[92dvh] flex-col">
-        <div className="relative overflow-y-auto overscroll-contain">
+    <Folha idTitulo={idTitulo} aoFechar={aoFechar}>
+      <div className="relative overflow-y-auto overscroll-contain">
+        <BotaoFecharFolha />
+        {produto.fotoUrl && (
+          <div className="aspect-[4/3] w-full bg-borda">
+            <ImagemArmazenada url={produto.fotoUrl} descricao="" lado={LADO_FOTO} ajuste="cortada" carregamento="eager" />
+          </div>
+        )}
+        <header className="flex flex-col gap-2 px-5 pt-6 pr-16 pb-4">
+          <h2 id={idTitulo} className="font-titulo text-2xl leading-tight font-extrabold tracking-tight text-balance">
+            {produto.nome}
+          </h2>
+          {produto.descricao && <p className="leading-relaxed text-texto-suave">{produto.descricao}</p>}
+          <p className="font-semibold tabular-nums">{formatarCentavos(produto.preco)}</p>
+        </header>
+        <div className="flex flex-col gap-2 pb-4">
+          {produto.gruposOpcoes.map((grupo) => (
+            <GrupoDeOpcoes
+              key={grupo.id}
+              grupo={grupo}
+              escolhas={escolhas}
+              aoTocar={(opcao) => setEscolhas((atuais) => alternarOpcao(atuais, grupo, opcao))}
+            />
+          ))}
+        </div>
+      </div>
+      <footer className="flex flex-col gap-3 border-t border-borda bg-superficie px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <AvisoLojaIndisponivel disponibilidade={disponibilidade} />
+        {motivo && (
+          <p id={idMotivo} className="text-sm text-texto-suave">
+            {motivo}
+          </p>
+        )}
+        <div className="flex items-center gap-4">
+          <p className="flex flex-col">
+            <span id={`total-${produto.id}`} className="text-sm text-texto-suave">
+              Total do item
+            </span>
+            <output aria-labelledby={`total-${produto.id}`} aria-live="polite" className="font-titulo text-xl font-extrabold tabular-nums">
+              {formatarCentavos(precoDoItem(produto, escolhas))}
+            </output>
+          </p>
           <button
             type="button"
-            aria-label="Fechar"
-            onClick={fechar}
-            className="absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-full bg-superficie text-2xl leading-none shadow-md hover:bg-fundo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto active:bg-borda"
+            disabled={motivo !== null}
+            aria-describedby={motivo ? idMotivo : undefined}
+            onClick={(evento) => {
+              carrinho.adicionar(produto, escolhas);
+              fecharFolha(evento);
+            }}
+            className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-principal px-6 text-base font-bold text-principal-contraste shadow-sm transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-texto active:brightness-90 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:hover:brightness-100"
           >
-            <span aria-hidden>×</span>
+            Adicionar
           </button>
-          {produto.fotoUrl && (
-            <div className="aspect-[4/3] w-full bg-borda">
-              <ImagemArmazenada url={produto.fotoUrl} descricao="" lado={LADO_FOTO} ajuste="cortada" carregamento="eager" />
-            </div>
-          )}
-          <header className="flex flex-col gap-2 px-5 pt-6 pr-16 pb-4">
-            <h2 id={idTitulo} className="font-titulo text-2xl leading-tight font-extrabold tracking-tight text-balance">
-              {produto.nome}
-            </h2>
-            {produto.descricao && <p className="leading-relaxed text-texto-suave">{produto.descricao}</p>}
-            <p className="font-semibold tabular-nums">{formatarCentavos(produto.preco)}</p>
-          </header>
-          <div className="flex flex-col gap-2 pb-4">
-            {produto.gruposOpcoes.map((grupo) => (
-              <GrupoDeOpcoes
-                key={grupo.id}
-                grupo={grupo}
-                escolhas={escolhas}
-                aoTocar={(opcao) => setEscolhas((atuais) => alternarOpcao(atuais, grupo, opcao))}
-              />
-            ))}
-          </div>
         </div>
-        <footer className="flex flex-col gap-3 border-t border-borda bg-superficie px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <AvisoLojaIndisponivel disponibilidade={disponibilidade} />
-          {pendentes.length > 0 && (
-            <p id={idPendencia} className="text-sm text-texto-suave">
-              Falta escolher: {pendentes.map((grupo) => grupo.nome).join(', ')}.
-            </p>
-          )}
-          <div className="flex items-center gap-4">
-            <p className="flex flex-col">
-              <span id={`total-${produto.id}`} className="text-sm text-texto-suave">
-                Total do item
-              </span>
-              <output aria-labelledby={`total-${produto.id}`} aria-live="polite" className="font-titulo text-xl font-extrabold tabular-nums">
-                {formatarCentavos(precoDoItem(produto, escolhas))}
-              </output>
-            </p>
-            <button
-              type="button"
-              disabled={pendentes.length > 0}
-              aria-describedby={pendentes.length > 0 ? idPendencia : undefined}
-              onClick={fechar}
-              className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-principal px-6 text-base font-bold text-principal-contraste shadow-sm transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-texto active:brightness-90 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:hover:brightness-100"
-            >
-              Adicionar
-            </button>
-          </div>
-        </footer>
-      </div>
-    </dialog>
+      </footer>
+    </Folha>
   );
+}
+
+/** Por que o item ainda não pode entrar no carrinho, ou `null` se pode. */
+function motivoParaNaoAdicionar(pendentes: readonly GrupoOpcoesPublico[], cheio: boolean): string | null {
+  if (pendentes.length > 0) {
+    return `Falta escolher: ${pendentes.map((grupo) => grupo.nome).join(', ')}.`;
+  }
+  return cheio ? `O carrinho já tem ${MAXIMO_ITENS_POR_PEDIDO} itens, o máximo de um pedido.` : null;
 }
 
 interface PropriedadesGrupoDeOpcoes {

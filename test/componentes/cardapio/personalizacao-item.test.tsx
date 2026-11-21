@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { CardapioDaLoja } from '@/componentes/cardapio/cardapio-da-loja';
 import type { CardapioPublico, LojaPublica } from '@/contratos';
 
+import { renderizarNaLoja } from '../../apoio/carrinho';
 import {
   cardapioLancheDoZe,
   grupoEmbalagem,
@@ -35,7 +36,7 @@ function produto(nome: string) {
 
 async function abrir(nome: string, loja: Partial<LojaPublica> = {}) {
   const usuario = userEvent.setup();
-  render(<CardapioDaLoja cardapio={{ ...cardapio, loja: { ...cardapio.loja, ...loja } }} />);
+  renderizarNaLoja(<CardapioDaLoja cardapio={{ ...cardapio, loja: { ...cardapio.loja, ...loja } }} />);
   await usuario.click(within(produto(nome)).getByRole('button', { name: nome }));
   return { usuario, dialogo: screen.getByRole('dialog', { name: nome }) };
 }
@@ -163,15 +164,14 @@ describe('Personalização do item (RF02)', () => {
     expect(within(dialogo).getByRole('checkbox', { name: /Picles/u })).toBeDisabled();
   });
 
-  it('adicionar só fecha a personalização, sem gravar nada no aparelho (dúvida 11)', async () => {
-    const gravar = vi.spyOn(Storage.prototype, 'setItem');
+  it('adicionar põe o item no carrinho e fecha a personalização (RF03)', async () => {
     const { usuario, dialogo } = await abrir('Monte seu lanche');
 
     await usuario.click(within(dialogo).getByRole('radio', { name: 'Brioche' }));
     await usuario.click(botaoAdicionar());
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(gravar).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /^Ver carrinho/u })).toHaveAccessibleName(/^Ver carrinho 1 item R\$\s22,00$/u);
   });
 
   it('fecha pelo botão de fechar, pelo fundo ou pelo navegador (Esc), e reabre sem as escolhas', async () => {
@@ -195,7 +195,7 @@ describe('Personalização do item (RF02)', () => {
 
   it('abre pelo teclado', async () => {
     const usuario = userEvent.setup();
-    render(<CardapioDaLoja cardapio={cardapio} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapio} />);
 
     within(produto('Refrigerante lata')).getByRole('button', { name: 'Refrigerante lata' }).focus();
     await usuario.keyboard('{Enter}');
@@ -207,7 +207,7 @@ describe('Personalização do item (RF02)', () => {
   });
 
   it('produto com grupo obrigatório sem opções suficientes aparece indisponível e sem ação (dúvida 2)', () => {
-    render(<CardapioDaLoja cardapio={cardapio} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapio} />);
 
     const acai = produto('Açaí com frutas');
     expect(within(acai).getByText('Indisponível')).toBeVisible();

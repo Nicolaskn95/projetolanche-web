@@ -1,9 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CardapioDaLoja } from '@/componentes/cardapio/cardapio-da-loja';
 import type { CardapioPublico, LojaPublica } from '@/contratos';
 
+import { renderizarNaLoja } from '../../apoio/carrinho';
 import {
   cardapioFechadoSemLogo,
   cardapioLancheDoZe,
@@ -16,7 +17,7 @@ function produto(nome: string) {
 
 describe('CardapioDaLoja (RF01)', () => {
   it('mostra no cabeçalho o nome e o logo da loja', () => {
-    render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
     const cabecalho = screen.getByRole('banner');
     expect(within(cabecalho).getByRole('heading', { level: 1, name: 'Lanche do Zé' })).toBeVisible();
@@ -27,13 +28,13 @@ describe('CardapioDaLoja (RF01)', () => {
   });
 
   it('sem logo, o cabeçalho não tem imagem', () => {
-    render(<CardapioDaLoja cardapio={cardapioFechadoSemLogo} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioFechadoSemLogo} />);
 
     expect(within(screen.getByRole('banner')).queryByRole('img')).not.toBeInTheDocument();
   });
 
   it('mostra cada categoria, na ordem da API, com um atalho para ela', () => {
-    render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
     const titulos = screen.getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent);
     expect(titulos).toEqual(['Lanches', 'Bebidas']);
@@ -49,7 +50,7 @@ describe('CardapioDaLoja (RF01)', () => {
   });
 
   it('mostra os produtos da categoria com foto, nome, descrição e preço', () => {
-    render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
     const lanches = screen.getByRole('region', { name: 'Lanches' });
     const nomes = within(lanches).getAllByRole('heading', { level: 3 }).map((nome) => nome.textContent);
@@ -64,7 +65,7 @@ describe('CardapioDaLoja (RF01)', () => {
   });
 
   it('produto sem foto e sem descrição mostra só nome e preço', () => {
-    render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
     const refrigerante = produto('Refrigerante lata');
     expect(within(refrigerante).queryByRole('img')).not.toBeInTheDocument();
@@ -73,7 +74,7 @@ describe('CardapioDaLoja (RF01)', () => {
   });
 
   it('produto esgotado aparece marcado e sem ação de adicionar', () => {
-    render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
     const xBacon = produto('X-Bacon');
     expect(within(xBacon).getByText('Esgotado')).toBeVisible();
@@ -82,7 +83,7 @@ describe('CardapioDaLoja (RF01)', () => {
   });
 
   it('o produto esgotado tem o preço riscado e a foto apagada; o disponível, não', () => {
-    render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
     expect(produto('X-Burguer')).toHaveClass('hover:border-texto-suave');
     expect(produto('X-Bacon')).not.toHaveClass('hover:border-texto-suave');
@@ -97,22 +98,22 @@ describe('CardapioDaLoja (RF01)', () => {
       ...cardapioLancheDoZe,
       categorias: [cardapioLancheDoZe.categorias[1], cardapioLancheDoZe.categorias[0]],
     };
-    render(<CardapioDaLoja cardapio={comFotoNaSegunda} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={comFotoNaSegunda} />);
 
     expect(screen.getByRole('img', { name: 'X-Burguer' })).toHaveAttribute('loading', 'lazy');
-    render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
     expect(screen.getAllByRole('img', { name: 'X-Burguer' })[1]).toHaveAttribute('loading', 'eager');
   });
 
   it('loja recebendo pedidos diz que está aberta e não mostra aviso', () => {
-    render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
     expect(within(screen.getByRole('banner')).getByText('Aberta agora')).toBeVisible();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('com aberta: false indica no cabeçalho que a loja está fechada (RF23)', () => {
-    render(<CardapioDaLoja cardapio={cardapioFechadoSemLogo} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioFechadoSemLogo} />);
 
     expect(within(screen.getByRole('banner')).getByText('Fechada agora')).toBeVisible();
   });
@@ -131,7 +132,7 @@ describe('CardapioDaLoja (RF01)', () => {
     }
 
     it('fechada, mostra o motivo e quando abre, no fuso da loja', () => {
-      render(<CardapioDaLoja cardapio={cardapioFechadoSemLogo} />);
+      renderizarNaLoja(<CardapioDaLoja cardapio={cardapioFechadoSemLogo} />);
 
       expect(screen.getByRole('status')).toHaveTextContent(
         'A loja está fechada agora. Abre hoje às 18:00. Você pode ver o cardápio, mas ela não está recebendo pedidos.',
@@ -139,7 +140,7 @@ describe('CardapioDaLoja (RF01)', () => {
     });
 
     it('fechada e sem nenhuma faixa de horário, diz que não há horário definido', () => {
-      render(<CardapioDaLoja cardapio={cardapioIndisponivel({ proximaAberturaEm: null })} />);
+      renderizarNaLoja(<CardapioDaLoja cardapio={cardapioIndisponivel({ proximaAberturaEm: null })} />);
 
       expect(screen.getByRole('status')).toHaveTextContent(
         'A loja está fechada agora. Ela está sem horário de funcionamento definido. Você pode ver o cardápio, mas ela não está recebendo pedidos.',
@@ -147,7 +148,7 @@ describe('CardapioDaLoja (RF01)', () => {
     });
 
     it('pausada, diz que a loja não está recebendo pedidos agora, sem horário', () => {
-      render(
+      renderizarNaLoja(
         <CardapioDaLoja
           cardapio={cardapioIndisponivel({ aberta: true, motivoIndisponibilidade: 'pausada', proximaAberturaEm: null })}
         />,
@@ -160,7 +161,7 @@ describe('CardapioDaLoja (RF01)', () => {
     });
 
     it('sem endereço (E2-9), diz que a loja ainda não recebe pedidos, sem horário de abertura', () => {
-      render(
+      renderizarNaLoja(
         <CardapioDaLoja
           cardapio={cardapioIndisponivel({
             endereco: null,
@@ -177,13 +178,13 @@ describe('CardapioDaLoja (RF01)', () => {
     });
 
     it('sem motivo informado, usa o aviso da pausa', () => {
-      render(<CardapioDaLoja cardapio={cardapioIndisponivel({ motivoIndisponibilidade: null })} />);
+      renderizarNaLoja(<CardapioDaLoja cardapio={cardapioIndisponivel({ motivoIndisponibilidade: null })} />);
 
       expect(screen.getByRole('status')).toHaveTextContent('A loja não está recebendo pedidos agora.');
     });
 
     it('o aviso segue recebendoPedidos, não aberta', () => {
-      render(<CardapioDaLoja cardapio={cardapioIndisponivel({ aberta: true })} />);
+      renderizarNaLoja(<CardapioDaLoja cardapio={cardapioIndisponivel({ aberta: true })} />);
 
       expect(screen.getByRole('status')).toHaveTextContent('A loja está fechada agora.');
     });
@@ -195,21 +196,21 @@ describe('CardapioDaLoja (RF01)', () => {
     }
 
     it('mostra o pedido mínimo como mínimo para entrega e os dois tempos', () => {
-      render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+      renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
       const itens = within(regras()!).getAllByRole('listitem').map((item) => item.textContent?.replace(/\s+/gu, ' '));
       expect(itens).toEqual(['Entrega em 45 min', 'Retirada em 20 min', 'Mínimo para entrega R$ 20,00']);
     });
 
     it('qualquer mínimo acima de zero aparece', () => {
-      render(<CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, loja: { ...cardapioLancheDoZe.loja, pedidoMinimo: 1 } }} />);
+      renderizarNaLoja(<CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, loja: { ...cardapioLancheDoZe.loja, pedidoMinimo: 1 } }} />);
 
       expect(within(regras()!).getByText('R$ 0,01')).toBeVisible();
     });
 
     it('pedido mínimo zero e tempo nulo não aparecem', () => {
       const loja = { ...cardapioLancheDoZe.loja, pedidoMinimo: 0, tempoEstimadoRetiradaMinutos: null };
-      render(<CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, loja }} />);
+      renderizarNaLoja(<CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, loja }} />);
 
       const itens = within(regras()!).getAllByRole('listitem').map((item) => item.textContent?.replace(/\s+/gu, ' '));
       expect(itens).toEqual(['Entrega em 45 min']);
@@ -222,14 +223,14 @@ describe('CardapioDaLoja (RF01)', () => {
         tempoEstimadoEntregaMinutos: null,
         tempoEstimadoRetiradaMinutos: null,
       };
-      render(<CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, loja }} />);
+      renderizarNaLoja(<CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, loja }} />);
 
       expect(regras()).not.toBeInTheDocument();
     });
   });
 
   it('com uma só categoria mostra a categoria e o atalho, sem o estado vazio', () => {
-    render(
+    renderizarNaLoja(
       <CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, categorias: [cardapioLancheDoZe.categorias[0]] }} />,
     );
 
@@ -240,7 +241,7 @@ describe('CardapioDaLoja (RF01)', () => {
   });
 
   it('cardápio sem categorias mostra o estado vazio, sem atalhos', () => {
-    render(<CardapioDaLoja cardapio={cardapioSemCategorias} />);
+    renderizarNaLoja(<CardapioDaLoja cardapio={cardapioSemCategorias} />);
 
     expect(screen.getByRole('heading', { level: 2, name: 'O cardápio ainda está vazio' })).toBeVisible();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
