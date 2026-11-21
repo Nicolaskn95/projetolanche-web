@@ -40,8 +40,39 @@ export function carrinhoCheio(itens: readonly LinhaCarrinho[]): boolean {
   return itens.length >= MAXIMO_ITENS_POR_PEDIDO;
 }
 
-/** Põe a linha no fim. Com o carrinho cheio, devolve o mesmo carrinho. */
+/** As escolhas numa forma única: grupos e opções em ordem, sem grupo vazio. */
+function chaveDasEscolhas(escolhas: Escolhas): string {
+  const grupos = Object.entries(escolhas)
+    .filter(([, opcoes]) => opcoes.length > 0)
+    .map(([grupo, opcoes]) => [grupo, [...opcoes].sort()] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify(grupos);
+}
+
+/**
+ * A linha que o item novo pode somar: mesmo produto, mesmas escolhas e mesma observação (para
+ * nenhuma observação ser aplicada a uma unidade que não a pediu) e ainda abaixo do máximo.
+ */
+function linhaParaSomar(itens: readonly LinhaCarrinho[], nova: LinhaCarrinho): LinhaCarrinho | undefined {
+  return itens.find(
+    (linha) =>
+      linha.produtoId === nova.produtoId &&
+      linha.observacao === nova.observacao &&
+      linha.quantidade < QUANTIDADE_MAXIMA_POR_ITEM &&
+      chaveDasEscolhas(linha.escolhas) === chaveDasEscolhas(nova.escolhas),
+  );
+}
+
+/**
+ * Soma a quantidade na linha igual que já está no carrinho; sem ela, põe a linha no fim.
+ * Com o carrinho cheio e sem linha para somar, devolve o mesmo carrinho.
+ */
 export function adicionarLinha(carrinho: Carrinho, linha: LinhaCarrinho): Carrinho {
+  const igual = linhaParaSomar(carrinho.itens, linha);
+  if (igual !== undefined) {
+    const quantidade = Math.min(igual.quantidade + linha.quantidade, QUANTIDADE_MAXIMA_POR_ITEM);
+    return trocarLinha(carrinho, igual.idLinha, { quantidade });
+  }
   return carrinhoCheio(carrinho.itens) ? carrinho : { ...carrinho, itens: [...carrinho.itens, linha] };
 }
 

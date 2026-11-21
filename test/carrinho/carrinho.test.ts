@@ -58,8 +58,75 @@ describe('carrinho (RF03)', () => {
     expect(comLinhas().itens.map((item) => item.idLinha)).toEqual(['lanche', 'refri']);
   });
 
+  describe('o mesmo item de novo', () => {
+    const inverso = {
+      [grupoPao.id]: [grupoPao.opcoes[0].id],
+      [grupoAdicionais.id]: [grupoAdicionais.opcoes[0].id, grupoAdicionais.opcoes[1].id],
+    };
+
+    it('soma a quantidade na linha de mesmo produto e mesmas escolhas, em qualquer ordem', () => {
+      const carrinho = adicionarLinha(comLinhas(), linhaDoItem(produtoMonteSeuLanche, inverso, 'outra'));
+
+      expect(carrinho.itens.map((item) => item.idLinha)).toEqual(['lanche', 'refri']);
+      expect(linha(carrinho, 'lanche')?.quantidade).toBe(2);
+    });
+
+    it('com escolhas diferentes, é linha nova', () => {
+      const carrinho = adicionarLinha(comLinhas(), linhaDoItem(produtoMonteSeuLanche, {}, 'puro'));
+
+      expect(carrinho.itens.map((item) => item.idLinha)).toEqual(['lanche', 'refri', 'puro']);
+    });
+
+    it('grupo sem opção marcada vale como grupo ausente', () => {
+      const carrinho = adicionarLinha(
+        adicionarLinha(comLinhas(), linhaDoItem(produtoRefrigerante, { [grupoPao.id]: [] }, 'refri2')),
+        linhaDoItem(produtoRefrigerante, {}, 'refri3'),
+      );
+
+      expect(linha(carrinho, 'refri')?.quantidade).toBe(3);
+      expect(carrinho.itens).toHaveLength(2);
+    });
+
+    it('linha com observação não recebe a unidade nova (a observação não vira de quem não a pediu)', () => {
+      const comObservacao = alterarObservacao(comLinhas(), 'refri', 'sem gelo');
+      const carrinho = adicionarLinha(comObservacao, linhaDoItem(produtoRefrigerante, {}, 'refri2'));
+
+      expect(carrinho.itens.map((item) => item.idLinha)).toEqual(['lanche', 'refri', 'refri2']);
+      expect(linha(carrinho, 'refri')).toMatchObject({ quantidade: 1, observacao: 'sem gelo' });
+    });
+
+    it('soma na linha sem observação, mesmo havendo outra igual com observação antes', () => {
+      const base = adicionarLinha(
+        alterarObservacao(adicionarLinha(novoCarrinho(CHAVE), linhaDoItem(produtoRefrigerante, {}, 'a')), 'a', 'sem gelo'),
+        linhaDoItem(produtoRefrigerante, {}, 'b'),
+      );
+      const carrinho = adicionarLinha(base, linhaDoItem(produtoRefrigerante, {}, 'c'));
+
+      expect(carrinho.itens.map((item) => [item.idLinha, item.quantidade])).toEqual([['a', 1], ['b', 2]]);
+    });
+
+    it('linha no máximo por item não passa dele: a unidade vai para linha nova', () => {
+      const noMaximo = alterarQuantidade(comLinhas(), 'refri', QUANTIDADE_MAXIMA_POR_ITEM);
+      const carrinho = adicionarLinha(noMaximo, linhaDoItem(produtoRefrigerante, {}, 'refri2'));
+
+      expect(linha(carrinho, 'refri')?.quantidade).toBe(QUANTIDADE_MAXIMA_POR_ITEM);
+      expect(linha(carrinho, 'refri2')?.quantidade).toBe(1);
+    });
+
+    it('com o carrinho cheio, ainda soma na linha igual, e só ela', () => {
+      const variados = Array.from({ length: MAXIMO_ITENS_POR_PEDIDO }, (_, i) =>
+        linhaDoItem(produtoRefrigerante, { g: [`o${i}`] }, `v${i}`),
+      ).reduce(adicionarLinha, novoCarrinho(CHAVE));
+      expect(carrinhoCheio(variados.itens)).toBe(true);
+
+      const somado = adicionarLinha(variados, linhaDoItem(produtoRefrigerante, { g: ['o3'] }, 'x'));
+      expect(somado.itens).toHaveLength(MAXIMO_ITENS_POR_PEDIDO);
+      expect(linha(somado, 'v3')?.quantidade).toBe(2);
+    });
+  });
+
   it('não passa do máximo de itens do pedido', () => {
-    const cheio = Array.from({ length: MAXIMO_ITENS_POR_PEDIDO }, (_, i) => linhaDoItem(produtoRefrigerante, {}, `l${i}`)).reduce(
+    const cheio = Array.from({ length: MAXIMO_ITENS_POR_PEDIDO }, (_, i) => linhaDoItem(produtoRefrigerante, { g: [`o${i}`] }, `l${i}`)).reduce(
       adicionarLinha,
       novoCarrinho(CHAVE),
     );
@@ -67,8 +134,8 @@ describe('carrinho (RF03)', () => {
 
     expect(carrinhoCheio(cheio.itens)).toBe(true);
     expect(carrinhoCheio(quaseCheio.itens)).toBe(false);
-    expect(adicionarLinha(cheio, linhaDoItem(produtoRefrigerante, {}, 'mais'))).toBe(cheio);
-    expect(adicionarLinha(quaseCheio, linhaDoItem(produtoRefrigerante, {}, 'mais')).itens).toHaveLength(MAXIMO_ITENS_POR_PEDIDO);
+    expect(adicionarLinha(cheio, linhaDoItem(produtoRefrigerante, { g: ['novo'] }, 'mais'))).toBe(cheio);
+    expect(adicionarLinha(quaseCheio, linhaDoItem(produtoRefrigerante, { g: ['novo'] }, 'mais')).itens).toHaveLength(MAXIMO_ITENS_POR_PEDIDO);
   });
 
   it('alterar a quantidade muda o total da linha e o subtotal, só da linha pedida', () => {
