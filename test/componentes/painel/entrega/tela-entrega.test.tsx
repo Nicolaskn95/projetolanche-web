@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,7 +110,7 @@ describe('TelaEntrega: novo bairro', () => {
 
   it('envia a taxa digitada em reais como centavos e põe na lista a zona que a API devolveu', async () => {
     const devolvida = { ...zonaCentro, cidade: 'São Paulo', bairro: 'Centro', taxa: 450 };
-    const fetchSimulado = await abrirTela([], [201, devolvida]);
+    const fetchSimulado = await abrirTela([], [201, devolvida], [200, { zonas: [devolvida] }]);
 
     await preencher(formularioNovo(), { cidade: '  são paulo ', bairro: 'centro', taxa: 'R$ 4.5' });
     await userEvent.click(botao('Adicionar bairro'));
@@ -128,8 +128,23 @@ describe('TelaEntrega: novo bairro', () => {
     expect(campos.getByLabelText('Cidade')).toHaveFocus();
   });
 
+  it('depois de criar, busca a lista de novo e mostra na ordem da API', async () => {
+    const mooca = { ...zonaMooca, bairro: 'Mooca' };
+    const fetchSimulado = await abrirTela([zonaCentro], [201, mooca], [200, { zonas: [mooca, zonaCentro] }]);
+
+    await preencher(formularioNovo(), { cidade: 'São Paulo', bairro: 'Mooca', taxa: '0' });
+    await userEvent.click(botao('Adicionar bairro'));
+
+    await waitFor(() => expect(fetchSimulado).toHaveBeenCalledTimes(4));
+    expect(envio(fetchSimulado, 3)).toMatchObject({ caminho: '/api/painel/zonas-entrega', metodo: 'GET' });
+    const nomes = within(screen.getByRole('list', { name: 'Bairros atendidos' }))
+      .getAllByRole('listitem')
+      .map((item) => item.getAttribute('aria-label'));
+    expect(nomes).toEqual(['Mooca, São Paulo', 'Centro, São Paulo']);
+  });
+
   it.each(['0', '0,00'])('aceita a taxa "%s" como entrega grátis, enviando zero', async (taxa) => {
-    const fetchSimulado = await abrirTela([], [201, zonaMooca]);
+    const fetchSimulado = await abrirTela([], [201, zonaMooca], [200, { zonas: [zonaMooca] }]);
 
     await preencher(formularioNovo(), { cidade: 'São Paulo', bairro: 'Mooca', taxa });
     await userEvent.click(botao('Adicionar bairro'));
@@ -193,7 +208,11 @@ describe('TelaEntrega: editar', () => {
 
   it('abre a zona com o que ela tem, envia a troca e mostra o que a API devolveu', async () => {
     const devolvida = { ...zonaCentro, bairro: 'Centro Histórico', taxa: 700 };
-    const fetchSimulado = await abrirTela([zonaCentro, zonaMooca], [200, devolvida]);
+    const fetchSimulado = await abrirTela(
+      [zonaCentro, zonaMooca],
+      [200, devolvida],
+      [200, { zonas: [devolvida, zonaMooca] }],
+    );
 
     await userEvent.click(botao('Editar Centro, São Paulo'));
     const formulario = screen.getByRole('form', { name: 'Editar Centro, São Paulo' });

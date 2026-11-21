@@ -25,7 +25,7 @@ interface PropriedadesZonasDaLoja {
  * Excluir é uma ação de cada vez (`ocupado`); criar e editar passam pelo formulário. Tudo é
  * anunciado no mesmo lugar, sob o título da lista.
  */
-function ZonasDaLoja({ zonas, acoes: { atualizar } }: PropriedadesZonasDaLoja) {
+function ZonasDaLoja({ zonas, acoes: { atualizar, recarregar } }: PropriedadesZonasDaLoja) {
   const titulo = useRef<HTMLHeadingElement>(null);
   const idNovo = useId();
   // Cada criação troca o formulário por um novo, vazio e com o foco, pronto para o próximo bairro.
@@ -34,6 +34,8 @@ function ZonasDaLoja({ zonas, acoes: { atualizar } }: PropriedadesZonasDaLoja) {
 
   function guardar(zona: ZonaEntrega, anuncio: string) {
     atualizar((lista) => comZonaSalva(lista, zona));
+    // A lista volta na ordem da API (cidade e bairro), que o front não recalcula.
+    recarregar();
     anunciar(anuncio);
   }
 
