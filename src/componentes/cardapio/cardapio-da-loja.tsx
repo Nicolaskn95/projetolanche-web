@@ -43,7 +43,7 @@ export function CardapioDaLoja({ cardapio }: { readonly cardapio: CardapioPublic
           />
         )}
       </main>
-      <CarrinhoDaLoja />
+      <CarrinhoDaLoja slug={loja.slug} />
     </>
   );
 }

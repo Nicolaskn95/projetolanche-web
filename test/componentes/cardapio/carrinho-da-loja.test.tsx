@@ -157,9 +157,21 @@ describe('carrinho no cardápio (RF03)', () => {
     await usuario.click(within(carrinho).getByRole('button', { name: 'Remover Monte seu lanche' }));
     expect(within(carrinho).getByText(/Seu carrinho está vazio/u)).toBeVisible();
     expect(within(carrinho).queryByRole('status', { name: 'Subtotal' })).toBeNull();
+    expect(within(carrinho).queryByRole('link', { name: 'Fechar pedido' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Ver carrinho/u })).toBeNull();
     await usuario.click(within(carrinho).getByRole('button', { name: 'Voltar ao cardápio' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('com itens, a folha leva ao checkout da loja', async () => {
+    const usuario = userEvent.setup();
+    const naOutraLoja = { ...cardapio, loja: { ...cardapio.loja, slug: 'pastel-da-ana' } };
+    renderizarNaLoja(<CardapioDaLoja cardapio={naOutraLoja} />, 'pastel-da-ana');
+    await adicionar(usuario, 'Refrigerante lata');
+
+    const carrinho = await abrirCarrinho(usuario);
+
+    expect(within(carrinho).getByRole('link', { name: 'Fechar pedido' })).toHaveAttribute('href', '/pastel-da-ana/checkout');
   });
 
   it('a folha do carrinho fecha pelo botão de fechar e abre de novo pela barra', async () => {

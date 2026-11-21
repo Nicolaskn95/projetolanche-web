@@ -26,6 +26,7 @@ import {
 } from '@/utilitarios/personalizacao-item';
 
 import { AvisoLojaIndisponivel, type DisponibilidadeLoja } from './aviso-loja-indisponivel';
+import { ESTILO_ACAO_LOJA } from './estilos-loja';
 
 /** Largura da foto no topo da personalização; o back-end grava até 800 px. */
 const LADO_FOTO = 800;
@@ -101,7 +102,7 @@ export function PersonalizacaoItem({ produto, disponibilidade, aoFechar }: Propr
               carrinho.adicionar(produto, escolhas);
               fecharFolha(evento);
             }}
-            className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-principal px-6 text-base font-bold text-principal-contraste shadow-sm transition hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-texto active:brightness-90 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:hover:brightness-100"
+            className={`${ESTILO_ACAO_LOJA} flex-1`}
           >
             Adicionar
           </button>

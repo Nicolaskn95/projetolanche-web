@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useId, useState } from 'react';
 
 import { quantidadeDeUnidades, subtotal, totalDaLinha, type LinhaCarrinho } from '@/carrinho/carrinho';
@@ -8,7 +9,7 @@ import { BotaoFecharFolha, Folha, fecharFolha } from '@/componentes/base/folha';
 import { QUANTIDADE_MAXIMA_POR_ITEM, TAMANHO_MAXIMO_OBSERVACAO } from '@/contratos';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 
-const FOCO = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto';
+import { ESTILO_ACAO_LOJA, ESTILO_ACAO_SECUNDARIA_LOJA, FOCO_LOJA } from './estilos-loja';
 
 /** "1 item" ou "3 itens". */
 function textoUnidades(unidades: number): string {
@@ -17,9 +18,10 @@ function textoUnidades(unidades: number): string {
 
 /**
  * O carrinho no cardápio (RF03): com itens, uma barra presa ao pé da tela com a quantidade e
- * o subtotal; tocar nela abre a lista do carrinho. Sem itens, a barra some.
+ * o subtotal; tocar nela abre a lista do carrinho, de onde o cliente vai ao checkout da loja do
+ * `slug`. Sem itens, a barra some.
  */
-export function CarrinhoDaLoja() {
+export function CarrinhoDaLoja({ slug }: { readonly slug: string }) {
   const { itens } = useCarrinho();
   const [aberto, setAberto] = useState(false);
   return (
@@ -29,7 +31,7 @@ export function CarrinhoDaLoja() {
           <button
             type="button"
             onClick={() => setAberto(true)}
-            className={`mx-auto flex min-h-14 w-full max-w-xl items-center gap-4 rounded-full bg-principal px-6 py-2 text-left text-principal-contraste shadow-lg transition hover:brightness-95 active:brightness-90 ${FOCO} focus-visible:outline-offset-3`}
+            className={`mx-auto flex min-h-14 w-full max-w-xl items-center gap-4 rounded-full bg-principal px-6 py-2 text-left text-principal-contraste shadow-lg transition hover:brightness-95 active:brightness-90 ${FOCO_LOJA} focus-visible:outline-offset-3`}
           >
             <span className="flex flex-1 flex-col leading-tight">
               <span className="font-bold">Ver carrinho</span>{' '}
@@ -39,13 +41,13 @@ export function CarrinhoDaLoja() {
           </button>
         </div>
       )}
-      {aberto && <ListaDoCarrinho aoFechar={() => setAberto(false)} />}
+      {aberto && <ListaDoCarrinho slug={slug} aoFechar={() => setAberto(false)} />}
     </>
   );
 }
 
 /** A lista do carrinho numa folha: cada linha com quantidade, observação e remover, e o subtotal. */
-function ListaDoCarrinho({ aoFechar }: { readonly aoFechar: () => void }) {
+function ListaDoCarrinho({ slug, aoFechar }: { readonly slug: string; readonly aoFechar: () => void }) {
   const { itens } = useCarrinho();
   const idTitulo = useId();
   return (
@@ -69,7 +71,7 @@ function ListaDoCarrinho({ aoFechar }: { readonly aoFechar: () => void }) {
             <button
               type="button"
               onClick={fecharFolha}
-              className={`inline-flex min-h-12 items-center rounded-full border border-borda px-6 font-semibold hover:border-texto-suave hover:bg-fundo active:bg-borda ${FOCO}`}
+              className={ESTILO_ACAO_SECUNDARIA_LOJA}
             >
               Voltar ao cardápio
             </button>
@@ -87,6 +89,9 @@ function ListaDoCarrinho({ aoFechar }: { readonly aoFechar: () => void }) {
             </output>
           </p>
           <p className="text-sm text-texto-suave">Estimativa. O valor final é confirmado pela loja ao finalizar o pedido.</p>
+          <Link href={`/${slug}/checkout`} className={`${ESTILO_ACAO_LOJA} mt-3 w-full`}>
+            Fechar pedido
+          </Link>
         </footer>
       )}
     </Folha>
@@ -129,7 +134,7 @@ function LinhaDoCarrinho({ linha }: { readonly linha: LinhaCarrinho }) {
           type="button"
           aria-label={`Remover ${linha.nomeProduto}`}
           onClick={() => carrinho.remover(linha.idLinha)}
-          className={`min-h-11 rounded-full px-4 text-sm font-semibold text-erro hover:bg-erro-fundo active:opacity-75 ${FOCO}`}
+          className={`min-h-11 rounded-full px-4 text-sm font-semibold text-erro hover:bg-erro-fundo active:opacity-75 ${FOCO_LOJA}`}
         >
           Remover
         </button>
@@ -138,7 +143,7 @@ function LinhaDoCarrinho({ linha }: { readonly linha: LinhaCarrinho }) {
   );
 }
 
-const ESTILO_PASSO = `grid size-11 place-items-center rounded-full text-xl leading-none font-bold hover:bg-fundo active:bg-borda disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent ${FOCO}`;
+const ESTILO_PASSO = `grid size-11 place-items-center rounded-full text-xl leading-none font-bold hover:bg-fundo active:bg-borda disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent ${FOCO_LOJA}`;
 
 /** Menos, a quantidade e mais, entre 1 e o máximo do contrato. Remover é um botão à parte. */
 function SeletorQuantidade({ linha, aoMudar }: { readonly linha: LinhaCarrinho; readonly aoMudar: (quantidade: number) => void }) {

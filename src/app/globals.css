@@ -116,3 +116,13 @@ body {
     opacity: 0;
   }
 }
+
+/*
+ * Pe do resumo do checkout: a borda serrilhada de uma comanda destacada do bloco. A mascara
+ * recorta so o fundo do proprio elemento, sem cor fixa; a sombra fica num elemento de fora.
+ */
+.borda-comanda {
+  --dente-comanda: 1rem;
+  padding-bottom: calc(var(--dente-comanda) + 1.25rem);
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--dente-comanda) 100%;
+}

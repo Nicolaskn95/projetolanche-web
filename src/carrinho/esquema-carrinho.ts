@@ -12,6 +12,7 @@ import {
   centavosSchema,
   idSchema,
 } from '@/contratos';
+import { lerJson } from '@/utilitarios/ler-json';
 
 const linhaCarrinhoSchema = z.object({
   /** Identifica a linha no aparelho; o mesmo produto pode estar em várias linhas. */
@@ -46,12 +47,4 @@ export interface Carrinho {
 export function interpretarCarrinho(guardado: string): Carrinho | null {
   const resultado = carrinhoSchema.safeParse(lerJson(guardado));
   return resultado.success ? resultado.data : null;
-}
-
-function lerJson(texto: string): unknown {
-  try {
-    return JSON.parse(texto);
-  } catch {
-    return null;
-  }
 }

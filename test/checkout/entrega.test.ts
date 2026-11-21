@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  aplicarBusca,
+  CAMPOS_VAZIOS,
+  comEnderecoGuardado,
+  entregaEscolhida,
+  estadoInicial,
+  paraOutroEndereco,
+  podeContinuar,
+  taxaDaEntrega,
+  type EstadoEntrega,
+} from '@/checkout/entrega';
+import type { EnderecoEntrega } from '@/contratos';
+
+import { consultaCentroAtendido, zonaCentro, zonaMooca } from '../apoio/entregas';
+
+const guardado: EnderecoEntrega = {
+  cep: '01001000',
+  logradouro: 'Rua Antiga',
+  numero: '100',
+  complemento: 'apto 12',
+  pontoReferencia: 'Perto da padaria',
+  bairro: 'Mooca',
+  cidade: 'São Paulo',
+  uf: 'SP',
+};
+
+const delivery: EstadoEntrega = { ...estadoInicial(0), tipo: 'delivery', cep: '01001000' };
+
+const atendido = aplicarBusca(delivery, { situacao: 'atendido', endereco: consultaCentroAtendido.endereco, zona: zonaCentro }, null);
+
+function escolherBairro(estado: EstadoEntrega, guardadoDaBusca: EnderecoEntrega | null) {
+  return aplicarBusca(estado, { situacao: 'escolher_bairro', bairros: [zonaCentro, zonaMooca] }, guardadoDaBusca);
+}
+
+describe('estadoInicial', () => {
+  it('sem endereços lembrados, já vai direto ao CEP digitado', () => {
+    expect(estadoInicial(0)).toEqual({ tipo: null, origem: 'outro', cep: '', campos: CAMPOS_VAZIOS, busca: { etapa: 'sem_cep' } });
+  });
+
+  it('com endereços lembrados, espera o cliente escolher um ou outro', () => {
+    expect(estadoInicial(1).origem).toBeNull();
+  });
+});
+
+describe('aplicarBusca', () => {
+  it('atendido traz a rua do CEP e mantém o que o cliente completou', () => {
+    const comNumero = { ...delivery, campos: { ...CAMPOS_VAZIOS, numero: '7', logradouro: 'Digitada' } };
+
+    const estado = aplicarBusca(comNumero, consultaCentroAtendido, null);
+
+    expect(estado.campos).toEqual({ ...CAMPOS_VAZIOS, numero: '7', logradouro: 'Praça da Sé' });
+    expect(estado.busca).toEqual({ etapa: 'atendido', endereco: consultaCentroAtendido.endereco, zona: zonaCentro });
+  });
+
+  it('atendido num CEP sem rua (cidade de CEP único) mantém a rua que já estava', () => {
+    const endereco = { ...consultaCentroAtendido.endereco, logradouro: null };
+    const comRua = { ...delivery, campos: { ...CAMPOS_VAZIOS, logradouro: 'Rua Antiga' } };
+
+    const estado = aplicarBusca(comRua, { situacao: 'atendido', endereco, zona: zonaCentro }, null);
+
+    expect(estado.campos.logradouro).toBe('Rua Antiga');
+  });
+
+  it('não atendido bloqueia o Delivery', () => {
+    expect(aplicarBusca(delivery, { situacao: 'nao_atendido' }, null).busca).toEqual({ etapa: 'nao_atendido' });
+  });
+
+  it('escolher bairro mostra a lista, sem bairro marcado', () => {
+    expect(escolherBairro(delivery, null).busca).toEqual({
+      etapa: 'escolher_bairro',
+      bairros: [zonaCentro, zonaMooca],
+      bairroId: null,
+    });
+  });
+
+  it('escolher bairro com um endereço lembrado marca o bairro dele, se estiver na lista com o mesmo texto', () => {
+    expect(escolherBairro(delivery, guardado).busca).toMatchObject({ bairroId: zonaMooca.id });
+  });
+
+  it.each([
+    ['outro bairro', { ...guardado, bairro: 'Moóca' }],
+    ['outra cidade', { ...guardado, cidade: 'Santo André' }],
+  ])('escolher bairro com o endereço lembrado de %s não marca nenhum', (_caso, outro) => {
+    expect(escolherBairro(delivery, outro).busca).toMatchObject({ bairroId: null });
+  });
+});
+
+describe('comEnderecoGuardado', () => {
+  it('preenche o formulário com o endereço lembrado e começa a busca do CEP dele', () => {
+    const estado = comEnderecoGuardado(delivery, guardado, 0);
+
+    expect(estado).toEqual({
+      tipo: 'delivery',
+      origem: 0,
+      cep: '01001000',
+      campos: { logradouro: 'Rua Antiga', numero: '100', complemento: 'apto 12', pontoReferencia: 'Perto da padaria' },
+      busca: { etapa: 'buscando' },
+    });
+  });
+
+  it('complemento e ponto de referência sem valor viram campos vazios', () => {
+    const estado = comEnderecoGuardado(delivery, { ...guardado, complemento: null, pontoReferencia: null }, 1);
+
+    expect(estado.campos).toMatchObject({ complemento: '', pontoReferencia: '' });
+  });
+});
+
+describe('taxaDaEntrega', () => {
+  it('a Retirada não tem taxa (RF05)', () => {
+    expect(taxaDaEntrega({ ...atendido, tipo: 'retirada' })).toBe(0);
+  });
+
+  it('sem tipo escolhido não há taxa', () => {
+    expect(taxaDaEntrega({ ...atendido, tipo: null })).toBe(0);
+  });
+
+  it('no Delivery atendido é a taxa da zona devolvida pelo servidor (RF11)', () => {
+    expect(taxaDaEntrega(atendido)).toBe(500);
+  });
+
+  it('no Delivery com bairro escolhido na lista é a taxa do bairro', () => {
+    const estado = escolherBairro(delivery, guardado);
+
+    expect(taxaDaEntrega(estado)).toBe(0);
+    expect(taxaDaEntrega(escolherBairro(delivery, { ...guardado, bairro: 'Centro' }))).toBe(500);
+  });
+
+  it.each([
+    ['sem CEP', delivery],
+    ['sem bairro escolhido', escolherBairro(delivery, null)],
+    ['não atendido', aplicarBusca(delivery, { situacao: 'nao_atendido' }, null)],
+  ])('no Delivery %s a taxa ainda não é conhecida', (_caso, estado) => {
+    expect(taxaDaEntrega(estado)).toBeNull();
+  });
+});
+
+describe('entregaEscolhida', () => {
+  const completo = { ...atendido, campos: { ...atendido.campos, numero: ' 10 ' } };
+
+  it('na Retirada é só o tipo', () => {
+    expect(entregaEscolhida({ ...completo, tipo: 'retirada' })).toEqual({ sucesso: true, entrega: { tipo: 'retirada' } });
+  });
+
+  it('no Delivery atendido junta o que o cliente digitou ao bairro, à cidade e à UF do CEP', () => {
+    expect(entregaEscolhida(completo)).toEqual({
+      sucesso: true,
+      entrega: {
+        tipo: 'delivery',
+        endereco: {
+          cep: '01001000',
+          logradouro: 'Praça da Sé',
+          numero: '10',
+          complemento: null,
+          pontoReferencia: null,
+          bairro: 'Centro',
+          cidade: 'São Paulo',
+          uf: 'SP',
+        },
+      },
+    });
+  });
+
+  it('no Delivery com bairro da lista usa o bairro e a cidade dele, sem UF', () => {
+    const estado = { ...escolherBairro(delivery, guardado), campos: { ...CAMPOS_VAZIOS, logradouro: 'Rua A', numero: '1', complemento: 'casa' } };
+
+    expect(entregaEscolhida(estado)).toMatchObject({
+      sucesso: true,
+      entrega: { endereco: { bairro: 'Mooca', cidade: 'São Paulo', uf: null, complemento: 'casa', pontoReferencia: null } },
+    });
+  });
+
+  it('no Delivery sem número e sem bairro diz o que falta, por campo', () => {
+    const resultado = entregaEscolhida({ ...escolherBairro(delivery, null), campos: { ...CAMPOS_VAZIOS, logradouro: 'Rua A' } });
+
+    expect(resultado).toEqual({
+      sucesso: false,
+      erros: { campos: expect.objectContaining({ numero: 'Informe o número.', bairro: 'Informe o bairro.' }) },
+    });
+  });
+
+  it('sem tipo escolhido pede a escolha', () => {
+    expect(entregaEscolhida({ ...completo, tipo: null })).toEqual({
+      sucesso: false,
+      erros: { campos: { tipo: 'Escolha entre retirar na loja e receber em casa.' } },
+    });
+  });
+});
+
+describe('podeContinuar', () => {
+  it.each([
+    ['sem tipo', { ...delivery, tipo: null }, true],
+    ['na Retirada', { ...delivery, tipo: 'retirada' }, true],
+    ['no Delivery atendido', atendido, true],
+    ['no Delivery escolhendo o bairro', escolherBairro(delivery, null), true],
+    ['no Delivery sem CEP', delivery, false],
+    ['no Delivery não atendido', aplicarBusca(delivery, { situacao: 'nao_atendido' }, null), false],
+  ] as const)('%s: %s', (_caso, estado, esperado) => {
+    expect(podeContinuar(estado)).toBe(esperado);
+  });
+});
+
+describe('paraOutroEndereco', () => {
+  it('esquece o endereço lembrado e volta ao CEP vazio, mantendo o tipo', () => {
+    expect(paraOutroEndereco(comEnderecoGuardado(delivery, guardado, 0))).toEqual({ ...estadoInicial(0), tipo: 'delivery' });
+  });
+});
