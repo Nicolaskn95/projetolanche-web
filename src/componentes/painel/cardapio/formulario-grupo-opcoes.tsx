@@ -89,7 +89,7 @@ export function FormularioGrupoOpcoes<E>({
 
   function remover(chave: string) {
     mudar(semOpcao(rascunho, chave));
-    listaOpcoes.current?.focus();
+    listaOpcoes.current!.focus();
   }
 
   return (

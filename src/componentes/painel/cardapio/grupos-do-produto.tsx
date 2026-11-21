@@ -124,7 +124,7 @@ export function GruposDoProduto({ rascunho, gruposOpcoes, erro, aoMudar }: Propr
 
   function tirar(grupoId: string) {
     aoMudar(semGrupoNoProduto(rascunho, grupoId));
-    conjunto.current?.focus();
+    conjunto.current!.focus();
   }
 
   return (

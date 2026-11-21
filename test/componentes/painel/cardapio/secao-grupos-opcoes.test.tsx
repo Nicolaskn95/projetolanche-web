@@ -168,6 +168,19 @@ describe('TelaCardapio: criar grupo', () => {
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
   });
 
+  it('os campos de mínimo e máximo são numéricos inteiros, e a lista de opções recebe foco por código', async () => {
+    await abrirTela(cardapioVazio);
+    await userEvent.click(botao('Novo grupo de opções'));
+
+    const minimo = formulario().getByLabelText('Mínimo de escolhas');
+    const maximo = formulario().getByLabelText('Máximo de escolhas');
+    expect(minimo).toHaveAttribute('min', '0');
+    expect(minimo).toHaveAttribute('step', '1');
+    expect(maximo).toHaveAttribute('min', '1');
+    expect(maximo).toHaveAttribute('step', '1');
+    expect(secao().getByRole('form').querySelector('fieldset[name="opcoes"]')).toHaveAttribute('tabindex', '-1');
+  });
+
   it('não envia opção sem nome e mostra o erro nela', async () => {
     const fetchSimulado = await abrirTela(cardapioVazio);
 

@@ -35,7 +35,7 @@ export function SecaoCategorias({ categorias, acoes }: PropriedadesSecaoCategori
   async function aoExcluir(categoria: Categoria) {
     const excluida = await excluir(categoria);
     if (excluida) {
-      titulo.current?.focus();
+      titulo.current!.focus();
     }
     return excluida;
   }

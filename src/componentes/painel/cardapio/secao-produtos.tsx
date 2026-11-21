@@ -98,8 +98,8 @@ function ProdutosDaCategoria({
             rotuloBotao="Criar produto"
             aoConcluir={(novo) => {
               guardar(novo);
-              const destino = cardapio.categorias.find((item) => item.id === novo.categoriaId);
-              anunciar(`${novo.nome} entrou no fim de ${destino?.nome ?? categoria.nome}.`);
+              const destino = cardapio.categorias.find((item) => item.id === novo.categoriaId)!;
+              anunciar(`${novo.nome} entrou no fim de ${destino.nome}.`);
               fecharCriacao();
             }}
             aoCancelar={fecharCriacao}
@@ -137,7 +137,7 @@ export function SecaoProdutos({ cardapio, acoes }: PropriedadesSecaoProdutos) {
   async function aoExcluir(produto: Produto) {
     const excluido = await acoesDaSecao.excluir(produto);
     if (excluido) {
-      titulo.current?.focus();
+      titulo.current!.focus();
     }
     return excluido;
   }

@@ -42,7 +42,7 @@ export function SecaoGruposOpcoes({ gruposOpcoes, acoes }: PropriedadesSecaoGrup
   async function aoExcluir(grupo: GrupoOpcoes) {
     const excluido = await excluir(grupo);
     if (excluido) {
-      titulo.current?.focus();
+      titulo.current!.focus();
     }
     return excluido;
   }

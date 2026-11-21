@@ -227,12 +227,60 @@ describe('TelaCardapio: criar produto', () => {
     expect(formulario().getByText('Todos os grupos de opções da loja já estão no produto.')).toBeInTheDocument();
   });
 
+  it('sem escolher no seletor, adicionar põe o primeiro grupo disponível, e de novo o que sobrou', async () => {
+    await abrirTela(cardapio);
+
+    await userEvent.click(botao('Novo produto em Bebidas'));
+    await userEvent.click(formulario().getByRole('button', { name: 'Adicionar grupo' }));
+    expect(gruposEscolhidos()).toEqual(['Adicionais']);
+
+    await adicionarGrupo('Ponto da carne');
+    expect(gruposEscolhidos()).toEqual(['Adicionais', 'Ponto da carne']);
+  });
+
+  it('depois de escolher e adicionar, o seletor volta ao grupo que sobrou', async () => {
+    await abrirTela({ ...cardapio, gruposOpcoes: [grupoAdicionais, grupoPontoCarne] });
+
+    await userEvent.click(botao('Novo produto em Bebidas'));
+    await adicionarGrupo('Ponto da carne');
+    await userEvent.click(formulario().getByRole('button', { name: 'Adicionar grupo' }));
+
+    expect(gruposEscolhidos()).toEqual(['Ponto da carne', 'Adicionais']);
+  });
+
+  it('numera os grupos do produto e trava subir no primeiro e descer no último', async () => {
+    await abrirTela(cardapio);
+
+    await userEvent.click(botao('Novo produto em Bebidas'));
+    await adicionarGrupo('Ponto da carne');
+    await adicionarGrupo('Adicionais');
+
+    const lista = within(formulario().getByRole('list', { name: 'Grupos no produto' }));
+    const [primeiro, segundo] = lista.getAllByRole('listitem');
+    expect(primeiro).toHaveTextContent(/^1/u);
+    expect(segundo).toHaveTextContent(/^2/u);
+    expect(within(primeiro).getByRole('button', { name: 'Subir Ponto da carne' })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(primeiro).getByRole('button', { name: 'Descer Ponto da carne' })).not.toHaveAttribute('aria-disabled');
+    expect(within(segundo).getByRole('button', { name: 'Subir Adicionais' })).not.toHaveAttribute('aria-disabled');
+    expect(within(segundo).getByRole('button', { name: 'Descer Adicionais' })).toHaveAttribute('aria-disabled', 'true');
+    expect(formulario().getByRole('group', { name: 'Grupos de opções' })).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('sem motivo para travar, não sobra parágrafo vazio no conjunto de grupos', async () => {
+    await abrirTela(cardapio);
+
+    await userEvent.click(botao('Novo produto em Bebidas'));
+
+    const conjunto = formulario().getByRole('group', { name: 'Grupos de opções' });
+    expect([...conjunto.querySelectorAll('p')].map((paragrafo) => paragrafo.textContent)).not.toContain('');
+  });
+
   it('sem grupo de opções na loja, diz onde criar', async () => {
     await abrirTela({ ...cardapio, gruposOpcoes: [], produtos: [] });
 
     await userEvent.click(botao('Novo produto em Lanches'));
 
-    expect(formulario().getByText('Crie grupos na seção Grupos de opções para usá-los aqui.')).toBeInTheDocument();
+    expect(formulario().getByText('Crie grupos na seção Grupos de opções para usá-los aqui.').tagName).toBe('P');
   });
 
   it('não envia produto sem nome e mostra o erro no campo', async () => {

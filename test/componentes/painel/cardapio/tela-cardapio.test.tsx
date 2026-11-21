@@ -78,6 +78,8 @@ describe('TelaCardapio: abertura', () => {
     expect(nomesNaLista()).toEqual(['Lanches', 'Porções', 'Bebidas']);
     expect(within(linha('Porções')).getByText('Pausada')).toBeInTheDocument();
     expect(within(linha('Lanches')).queryByText('Pausada')).toBeNull();
+    expect(within(linha('Porções')).getByText('Porções').className).toContain('text-texto-suave');
+    expect(within(linha('Lanches')).getByText('Lanches').className).not.toContain('text-texto-suave');
     expect(within(linha('Bebidas')).getByText('3')).toBeInTheDocument();
     expect(botao('Pausar Lanches')).toBeInTheDocument();
     expect(botao('Retomar Porções')).toBeInTheDocument();
