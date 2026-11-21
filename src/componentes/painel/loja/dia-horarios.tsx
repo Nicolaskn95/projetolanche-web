@@ -26,7 +26,8 @@ export function DiaHorarios({ dia, faixas, erros, faixaNova, aoMudar, aoAdiciona
 
   function remover(indice: number) {
     aoMudar(faixas.filter((_faixa, outro) => outro !== indice));
-    grupo.current?.focus();
+    // O fieldset está montado enquanto o botão de remover existe.
+    grupo.current!.focus();
   }
 
   return (

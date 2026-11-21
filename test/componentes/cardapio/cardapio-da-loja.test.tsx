@@ -115,6 +115,17 @@ describe('CardapioDaLoja (RF01)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('A loja está fechada agora');
   });
 
+  it('com uma só categoria mostra a categoria e o atalho, sem o estado vazio', () => {
+    render(
+      <CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, categorias: [cardapioLancheDoZe.categorias[0]] }} />,
+    );
+
+    expect(screen.getByRole('region', { name: 'Lanches' })).toBeVisible();
+    const atalhos = within(screen.getByRole('navigation', { name: 'Categorias' })).getAllByRole('link');
+    expect(atalhos.map((atalho) => atalho.textContent)).toEqual(['Lanches']);
+    expect(screen.queryByText('O cardápio ainda está vazio')).not.toBeInTheDocument();
+  });
+
   it('cardápio sem categorias mostra o estado vazio, sem atalhos', () => {
     render(<CardapioDaLoja cardapio={cardapioSemCategorias} />);
 

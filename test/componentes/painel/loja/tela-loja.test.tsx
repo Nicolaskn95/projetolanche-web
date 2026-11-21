@@ -325,6 +325,8 @@ describe('TelaLoja: horário de funcionamento', () => {
 
     expect(dia('Terça')).toHaveTextContent('Fechado');
     expect(dia('Terça')).toHaveFocus();
+    // O dia recebe o foco por código, mas não entra na ordem do Tab.
+    expect(dia('Terça')).toHaveAttribute('tabindex', '-1');
     await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
     await within(formularioHorarios()).findByText('Horários salvos.');
     expect(corpoEnviado(fetchSimulado, 2)).toMatchObject({ horarios: { terca: [], sexta: lojaPreenchida.horarios.sexta } });
@@ -347,6 +349,7 @@ describe('TelaLoja: horário de funcionamento', () => {
     );
     expect(faixa('Sexta', 2)).toHaveAccessibleDescription('Sobrepõe a faixa de sábado.');
     expect(faixa('Sexta', 2)).toHaveFocus();
+    expect(faixa('Sexta', 2)).toHaveAttribute('tabindex', '-1');
     expect(faixa('Sexta', 1)).not.toHaveAccessibleDescription();
   });
 
