@@ -1,3 +1,4 @@
+import { withMd } from "@affordances/md/next";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -11,4 +12,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Páginas públicas também em markdown para agentes de IA (contratos/decisoes/affordances-md.md).
+export default withMd(nextConfig);
