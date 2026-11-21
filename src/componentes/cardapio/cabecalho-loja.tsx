@@ -6,7 +6,8 @@ const LADO_LOGO = 72;
 
 /**
  * Cabeçalho do cardápio: a fachada da loja na cor dela (RF12), com o logo, o nome e se está
- * aberta agora. `aberta` vem pronto da API (RF23); a tela não recalcula o horário. A borda
+ * aberta agora. Segue `recebendoPedidos`, pronto da API (RF20, RF23): loja pausada ou sem endereço
+ * não diz "Aberta agora"; a tela não recalcula o horário. A borda
  * de baixo imita um toldo de lanchonete (`.borda-toldo`, em `globals.css`).
  */
 export function CabecalhoLoja({ loja }: { readonly loja: LojaPublica }) {
@@ -29,7 +30,7 @@ export function CabecalhoLoja({ loja }: { readonly loja: LojaPublica }) {
           <h1 className="font-titulo text-3xl leading-tight font-extrabold tracking-tight text-balance">
             {loja.nome}
           </h1>
-          <SituacaoLoja aberta={loja.aberta} />
+          <SituacaoLoja aberta={loja.recebendoPedidos} />
         </div>
       </div>
     </header>

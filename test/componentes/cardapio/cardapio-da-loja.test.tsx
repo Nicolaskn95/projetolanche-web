@@ -157,7 +157,8 @@ describe('CardapioDaLoja (RF01)', () => {
       expect(screen.getByRole('status')).toHaveTextContent(
         'A loja não está recebendo pedidos agora. Você pode ver o cardápio enquanto isso.',
       );
-      expect(within(screen.getByRole('banner')).getByText('Aberta agora')).toBeVisible();
+      expect(within(screen.getByRole('banner')).queryByText('Aberta agora')).not.toBeInTheDocument();
+      expect(within(screen.getByRole('banner')).getByText('Fechada agora')).toBeVisible();
     });
 
     it('sem endereço (E2-9), diz que a loja ainda não recebe pedidos, sem horário de abertura', () => {
