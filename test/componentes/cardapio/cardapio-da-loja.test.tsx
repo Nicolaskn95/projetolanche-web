@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CardapioDaLoja } from '@/componentes/cardapio/cardapio-da-loja';
+import type { CardapioPublico, LojaPublica } from '@/contratos';
 
 import {
   cardapioFechadoSemLogo,
@@ -83,6 +84,8 @@ describe('CardapioDaLoja (RF01)', () => {
   it('o produto esgotado tem o preço riscado e a foto apagada; o disponível, não', () => {
     render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
+    expect(produto('X-Burguer')).toHaveClass('hover:border-texto-suave');
+    expect(produto('X-Bacon')).not.toHaveClass('hover:border-texto-suave');
     expect(within(produto('X-Bacon')).getByText('R$ 28,90')).toHaveClass('line-through');
     expect(within(produto('X-Bacon')).getByRole('img')).toHaveClass('grayscale');
     expect(within(produto('X-Burguer')).getByText('R$ 24,90')).not.toHaveClass('line-through');
@@ -101,18 +104,128 @@ describe('CardapioDaLoja (RF01)', () => {
     expect(screen.getAllByRole('img', { name: 'X-Burguer' })[1]).toHaveAttribute('loading', 'eager');
   });
 
-  it('loja aberta diz que está aberta e não mostra aviso de fechada', () => {
+  it('loja recebendo pedidos diz que está aberta e não mostra aviso', () => {
     render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
 
     expect(within(screen.getByRole('banner')).getByText('Aberta agora')).toBeVisible();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('com aberta: false indica que a loja está fechada (RF23)', () => {
+  it('com aberta: false indica no cabeçalho que a loja está fechada (RF23)', () => {
     render(<CardapioDaLoja cardapio={cardapioFechadoSemLogo} />);
 
     expect(within(screen.getByRole('banner')).getByText('Fechada agora')).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('A loja está fechada agora');
+  });
+
+  describe('loja que não recebe pedidos (RF20)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-20T15:00:00.000Z'));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function cardapioIndisponivel(loja: Partial<LojaPublica>): CardapioPublico {
+      return { ...cardapioFechadoSemLogo, loja: { ...cardapioFechadoSemLogo.loja, ...loja } };
+    }
+
+    it('fechada, mostra o motivo e quando abre, no fuso da loja', () => {
+      render(<CardapioDaLoja cardapio={cardapioFechadoSemLogo} />);
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'A loja está fechada agora. Abre hoje às 18:00. Você pode ver o cardápio, mas ela não está recebendo pedidos.',
+      );
+    });
+
+    it('fechada e sem nenhuma faixa de horário, diz que não há horário definido', () => {
+      render(<CardapioDaLoja cardapio={cardapioIndisponivel({ proximaAberturaEm: null })} />);
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'A loja está fechada agora. Ela está sem horário de funcionamento definido. Você pode ver o cardápio, mas ela não está recebendo pedidos.',
+      );
+    });
+
+    it('pausada, diz que a loja não está recebendo pedidos agora, sem horário', () => {
+      render(
+        <CardapioDaLoja
+          cardapio={cardapioIndisponivel({ aberta: true, motivoIndisponibilidade: 'pausada', proximaAberturaEm: null })}
+        />,
+      );
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'A loja não está recebendo pedidos agora. Você pode ver o cardápio enquanto isso.',
+      );
+      expect(within(screen.getByRole('banner')).getByText('Aberta agora')).toBeVisible();
+    });
+
+    it('sem endereço (E2-9), diz que a loja ainda não recebe pedidos, sem horário de abertura', () => {
+      render(
+        <CardapioDaLoja
+          cardapio={cardapioIndisponivel({
+            endereco: null,
+            motivoIndisponibilidade: 'sem_endereco',
+            proximaAberturaEm: '2026-11-20T21:00:00.000Z',
+          })}
+        />,
+      );
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'A loja ainda não está recebendo pedidos. Você pode ver o cardápio enquanto isso.',
+      );
+      expect(screen.getByRole('status')).not.toHaveTextContent('Abre');
+    });
+
+    it('sem motivo informado, usa o aviso da pausa', () => {
+      render(<CardapioDaLoja cardapio={cardapioIndisponivel({ motivoIndisponibilidade: null })} />);
+
+      expect(screen.getByRole('status')).toHaveTextContent('A loja não está recebendo pedidos agora.');
+    });
+
+    it('o aviso segue recebendoPedidos, não aberta', () => {
+      render(<CardapioDaLoja cardapio={cardapioIndisponivel({ aberta: true })} />);
+
+      expect(screen.getByRole('status')).toHaveTextContent('A loja está fechada agora.');
+    });
+  });
+
+  describe('pedido mínimo e tempos estimados (RF25)', () => {
+    function regras() {
+      return screen.queryByRole('list', { name: 'Como a loja atende' });
+    }
+
+    it('mostra o pedido mínimo como mínimo para entrega e os dois tempos', () => {
+      render(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);
+
+      const itens = within(regras()!).getAllByRole('listitem').map((item) => item.textContent?.replace(/\s+/gu, ' '));
+      expect(itens).toEqual(['Entrega em 45 min', 'Retirada em 20 min', 'Mínimo para entrega R$ 20,00']);
+    });
+
+    it('qualquer mínimo acima de zero aparece', () => {
+      render(<CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, loja: { ...cardapioLancheDoZe.loja, pedidoMinimo: 1 } }} />);
+
+      expect(within(regras()!).getByText('R$ 0,01')).toBeVisible();
+    });
+
+    it('pedido mínimo zero e tempo nulo não aparecem', () => {
+      const loja = { ...cardapioLancheDoZe.loja, pedidoMinimo: 0, tempoEstimadoRetiradaMinutos: null };
+      render(<CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, loja }} />);
+
+      const itens = within(regras()!).getAllByRole('listitem').map((item) => item.textContent?.replace(/\s+/gu, ' '));
+      expect(itens).toEqual(['Entrega em 45 min']);
+    });
+
+    it('sem nenhuma regra informada, não mostra a lista', () => {
+      const loja = {
+        ...cardapioLancheDoZe.loja,
+        pedidoMinimo: 0,
+        tempoEstimadoEntregaMinutos: null,
+        tempoEstimadoRetiradaMinutos: null,
+      };
+      render(<CardapioDaLoja cardapio={{ ...cardapioLancheDoZe, loja }} />);
+
+      expect(regras()).not.toBeInTheDocument();
+    });
   });
 
   it('com uma só categoria mostra a categoria e o atalho, sem o estado vazio', () => {

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CardapioDaLoja } from '@/componentes/cardapio/cardapio-da-loja';
-import type { CardapioPublico } from '@/contratos';
+import type { CardapioPublico, LojaPublica } from '@/contratos';
 
 import {
   cardapioLancheDoZe,
@@ -33,9 +33,9 @@ function produto(nome: string) {
   return screen.getByRole('article', { name: nome });
 }
 
-async function abrir(nome: string, aberta = true) {
+async function abrir(nome: string, loja: Partial<LojaPublica> = {}) {
   const usuario = userEvent.setup();
-  render(<CardapioDaLoja cardapio={{ ...cardapio, loja: { ...cardapio.loja, aberta } }} />);
+  render(<CardapioDaLoja cardapio={{ ...cardapio, loja: { ...cardapio.loja, ...loja } }} />);
   await usuario.click(within(produto(nome)).getByRole('button', { name: nome }));
   return { usuario, dialogo: screen.getByRole('dialog', { name: nome }) };
 }
@@ -66,6 +66,18 @@ describe('Personalização do item (RF02)', () => {
     expect(within(adicionais).getAllByRole('checkbox')).toHaveLength(4);
   });
 
+  it('mostra a foto e a descrição do produto quando ele tem; sem elas, não', async () => {
+    const { usuario, dialogo } = await abrir('Monte seu lanche');
+
+    expect(dialogo.querySelector('img')).toHaveAttribute('src', produtoMonteSeuLanche.fotoUrl);
+    expect(within(dialogo).getByText(produtoMonteSeuLanche.descricao).tagName).toBe('P');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Fechar' }));
+    await usuario.click(within(produto('Refrigerante lata')).getByRole('button', { name: 'Refrigerante lata' }));
+    const refrigerante = screen.getByRole('dialog', { name: 'Refrigerante lata' });
+    expect(refrigerante.querySelector('img')).toBeNull();
+    expect(refrigerante.querySelector('header p:empty')).toBeNull();
+  });
+
   it('o botão de adicionar fica desabilitado até o grupo obrigatório ter o mínimo', async () => {
     const { usuario, dialogo } = await abrir('Monte seu lanche');
 
@@ -74,7 +86,8 @@ describe('Personalização do item (RF02)', () => {
     await usuario.click(within(dialogo).getByRole('radio', { name: 'Brioche' }));
 
     expect(botaoAdicionar()).toBeEnabled();
-    expect(botaoAdicionar()).not.toHaveAccessibleDescription();
+    expect(botaoAdicionar()).not.toHaveAttribute('aria-describedby');
+    expect(within(dialogo).queryByText(/Falta escolher/u)).toBeNull();
     expect(within(dialogo).getByRole('group', { name: /^Pão/u })).toHaveAccessibleName('Pão Escolha 1 Pronto');
   });
 
@@ -143,6 +156,8 @@ describe('Personalização do item (RF02)', () => {
     const semGluten = within(dialogo).getByRole('radio', { name: /Sem glúten/u });
     expect(semGluten).toBeDisabled();
     expect(within(semGluten.closest('label')!).getByText('Esgotada')).toBeVisible();
+    expect(within(dialogo).getByText('Sem glúten')).toHaveClass('line-through');
+    expect(within(dialogo).getByText('Brioche')).not.toHaveClass('line-through');
     await usuario.click(semGluten);
     expect(semGluten).not.toBeChecked();
     expect(within(dialogo).getByRole('checkbox', { name: /Picles/u })).toBeDisabled();
@@ -199,20 +214,32 @@ describe('Personalização do item (RF02)', () => {
     expect(within(acai).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  describe('com a loja fechada (decisão 4 da etapa 1)', () => {
-    it('abre, avisa que a loja está fechada e deixa adicionar', async () => {
-      const { usuario, dialogo } = await abrir('Monte seu lanche', false);
+  describe('com a loja sem receber pedidos (decisão 4 da etapa 1, RF20)', () => {
+    it('abre, mostra o mesmo aviso do cardápio e deixa adicionar', async () => {
+      const { usuario, dialogo } = await abrir('Monte seu lanche', {
+        aberta: false,
+        recebendoPedidos: false,
+        motivoIndisponibilidade: 'fechada',
+        proximaAberturaEm: null,
+      });
 
+      const avisoDoCardapio = screen.getAllByRole('status').find((aviso) => !dialogo.contains(aviso));
       expect(within(dialogo).getByText('A loja está fechada agora.')).toBeVisible();
-      expect(dialogo).toHaveTextContent('Você pode ver o cardápio, mas ela não está recebendo pedidos.');
+      expect(dialogo).toHaveTextContent(avisoDoCardapio!.textContent!);
       await usuario.click(within(dialogo).getByRole('radio', { name: 'Brioche' }));
       expect(botaoAdicionar()).toBeEnabled();
     });
 
-    it('com a loja aberta, a personalização não mostra o aviso', async () => {
-      const { dialogo } = await abrir('Monte seu lanche');
+    it('pausada, avisa mesmo com a loja dentro do horário', async () => {
+      const { dialogo } = await abrir('Monte seu lanche', { recebendoPedidos: false, motivoIndisponibilidade: 'pausada' });
 
-      expect(within(dialogo).queryByText(/A loja está fechada agora/u)).toBeNull();
+      expect(within(dialogo).getByText('A loja não está recebendo pedidos agora.')).toBeVisible();
+    });
+
+    it('recebendo pedidos, a personalização não mostra o aviso', async () => {
+      const { dialogo } = await abrir('Monte seu lanche', { aberta: false });
+
+      expect(within(dialogo).queryByText(/recebendo pedidos/u)).toBeNull();
     });
   });
 });

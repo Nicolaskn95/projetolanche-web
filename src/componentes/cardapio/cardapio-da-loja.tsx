@@ -1,9 +1,10 @@
 import type { CardapioPublico, CategoriaPublica } from '@/contratos';
 import { CaixaMensagem } from '@/componentes/base/caixa-mensagem';
 
-import { AvisoLojaFechada } from './aviso-loja-fechada';
+import { AvisoLojaIndisponivel, type DisponibilidadeLoja } from './aviso-loja-indisponivel';
 import { CabecalhoLoja } from './cabecalho-loja';
 import { CartaoProduto } from './cartao-produto';
+import { RegrasDaLoja } from './regras-da-loja';
 
 /** Âncora da seção de cada categoria, alvo dos atalhos do topo. */
 function ancoraCategoria(categoria: CategoriaPublica): string {
@@ -21,14 +22,15 @@ export function CardapioDaLoja({ cardapio }: { readonly cardapio: CardapioPublic
       <CabecalhoLoja loja={loja} />
       {categorias.length > 0 && <AtalhosCategorias categorias={categorias} />}
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-4 pt-6 pb-16">
-        {!loja.aberta && <AvisoLojaFechada />}
+        <AvisoLojaIndisponivel disponibilidade={loja} />
+        <RegrasDaLoja loja={loja} />
         {categorias.length > 0 ? (
           categorias.map((categoria, indice) => (
             <SecaoCategoria
               key={categoria.id}
               categoria={categoria}
               naPrimeiraDobra={indice === 0}
-              lojaAberta={loja.aberta}
+              disponibilidade={loja}
             />
           ))
         ) : (
@@ -69,10 +71,10 @@ function AtalhosCategorias({ categorias }: { readonly categorias: readonly Categ
 interface PropriedadesSecaoCategoria {
   readonly categoria: CategoriaPublica;
   readonly naPrimeiraDobra: boolean;
-  readonly lojaAberta: boolean;
+  readonly disponibilidade: DisponibilidadeLoja;
 }
 
-function SecaoCategoria({ categoria, naPrimeiraDobra, lojaAberta }: PropriedadesSecaoCategoria) {
+function SecaoCategoria({ categoria, naPrimeiraDobra, disponibilidade }: PropriedadesSecaoCategoria) {
   const ancora = ancoraCategoria(categoria);
   return (
     <section id={ancora} aria-labelledby={`titulo-${ancora}`} className="flex scroll-mt-20 flex-col gap-3">
@@ -82,7 +84,7 @@ function SecaoCategoria({ categoria, naPrimeiraDobra, lojaAberta }: Propriedades
       <ul className="flex flex-col gap-3">
         {categoria.produtos.map((produto) => (
           <li key={produto.id}>
-            <CartaoProduto produto={produto} naPrimeiraDobra={naPrimeiraDobra} lojaAberta={lojaAberta} />
+            <CartaoProduto produto={produto} naPrimeiraDobra={naPrimeiraDobra} disponibilidade={disponibilidade} />
           </li>
         ))}
       </ul>

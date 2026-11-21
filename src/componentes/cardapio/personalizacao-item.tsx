@@ -17,15 +17,15 @@ import {
   type Escolhas,
 } from '@/utilitarios/personalizacao-item';
 
-import { AvisoLojaFechada } from './aviso-loja-fechada';
+import { AvisoLojaIndisponivel, type DisponibilidadeLoja } from './aviso-loja-indisponivel';
 
 /** Largura da foto no topo da personalização; o back-end grava até 800 px. */
 const LADO_FOTO = 800;
 
 interface PropriedadesPersonalizacaoItem {
   readonly produto: ProdutoPublico;
-  /** Fechada, mostra o aviso de loja fechada; "Adicionar" continua habilitado (decisão 4 da etapa 1). */
-  readonly lojaAberta: boolean;
+  /** Sem receber pedidos, mostra o aviso da loja; "Adicionar" continua habilitado (decisão 4 da etapa 1). */
+  readonly disponibilidade: DisponibilidadeLoja;
   /** A personalização foi fechada, por qualquer caminho (botões, fundo ou Esc). */
   readonly aoFechar: () => void;
 }
@@ -37,14 +37,15 @@ interface PropriedadesPersonalizacaoItem {
  *
  * Sem carrinho nesta etapa (dúvida 11 da seção 12.2): "Adicionar" só fecha, sem guardar nada.
  */
-export function PersonalizacaoItem({ produto, lojaAberta, aoFechar }: PropriedadesPersonalizacaoItem) {
+export function PersonalizacaoItem({ produto, disponibilidade, aoFechar }: PropriedadesPersonalizacaoItem) {
   const [escolhas, setEscolhas] = useState<Escolhas>(SEM_ESCOLHAS);
-  const refDialogo = useRef<HTMLDialogElement | null>(null);
+  const refFechar = useRef(() => {});
   const abrirComoModal = useCallback((dialogo: HTMLDialogElement | null) => {
-    refDialogo.current = dialogo;
-    dialogo?.showModal();
+    if (!dialogo) return;
+    refFechar.current = () => dialogo.close();
+    dialogo.showModal();
   }, []);
-  const fechar = () => refDialogo.current?.close();
+  const fechar = () => refFechar.current();
 
   const idTitulo = `personalizar-${produto.id}`;
   const idPendencia = `pendencia-${produto.id}`;
@@ -92,7 +93,7 @@ export function PersonalizacaoItem({ produto, lojaAberta, aoFechar }: Propriedad
           </div>
         </div>
         <footer className="flex flex-col gap-3 border-t border-borda bg-superficie px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {!lojaAberta && <AvisoLojaFechada />}
+          <AvisoLojaIndisponivel disponibilidade={disponibilidade} />
           {pendentes.length > 0 && (
             <p id={idPendencia} className="text-sm text-texto-suave">
               Falta escolher: {pendentes.map((grupo) => grupo.nome).join(', ')}.

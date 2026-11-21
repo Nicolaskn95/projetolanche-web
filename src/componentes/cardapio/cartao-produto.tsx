@@ -8,6 +8,7 @@ import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 import { marcaDeIndisponivel } from '@/utilitarios/personalizacao-item';
 
+import type { DisponibilidadeLoja } from './aviso-loja-indisponivel';
 import { PersonalizacaoItem } from './personalizacao-item';
 
 /** Lado da foto, em pixels, reservado antes de a imagem chegar (sem salto de layout). */
@@ -17,8 +18,8 @@ interface PropriedadesCartaoProduto {
   readonly produto: ProdutoPublico;
   /** A foto está na primeira dobra da tela e carrega já. */
   readonly naPrimeiraDobra: boolean;
-  /** Fechada, a personalização abre do mesmo jeito, com o aviso de loja fechada. */
-  readonly lojaAberta: boolean;
+  /** Sem receber pedidos, a personalização abre do mesmo jeito, com o aviso da loja (RF20). */
+  readonly disponibilidade: DisponibilidadeLoja;
 }
 
 /**
@@ -26,7 +27,7 @@ interface PropriedadesCartaoProduto {
  * abre a personalização do item (RF02). Esgotado, ou sem opções para montar o item (dúvida 2),
  * aparece marcado e sem ação.
  */
-export function CartaoProduto({ produto, naPrimeiraDobra, lojaAberta }: PropriedadesCartaoProduto) {
+export function CartaoProduto({ produto, naPrimeiraDobra, disponibilidade }: PropriedadesCartaoProduto) {
   const [personalizando, setPersonalizando] = useState(false);
   const marca = marcaDeIndisponivel(produto);
   const idNome = `produto-${produto.id}`;
@@ -61,7 +62,7 @@ export function CartaoProduto({ produto, naPrimeiraDobra, lojaAberta }: Propried
         </div>
         <FotoProduto produto={produto} naPrimeiraDobra={naPrimeiraDobra} apagada={marca !== null} />
       </article>
-      {personalizando && <PersonalizacaoItem produto={produto} lojaAberta={lojaAberta} aoFechar={() => setPersonalizando(false)} />}
+      {personalizando && <PersonalizacaoItem produto={produto} disponibilidade={disponibilidade} aoFechar={() => setPersonalizando(false)} />}
     </>
   );
 }
