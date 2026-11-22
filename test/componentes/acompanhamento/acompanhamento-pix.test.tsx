@@ -16,7 +16,7 @@ import { ultimoSocket } from '../../apoio/tempo-real';
 
 const loja = cardapioLancheDoZe.loja;
 const COPIA_E_COLA = '00020126580014br.gov.bcb.pix0136codigo-de-teste-123456789520400005303986540510.005802BR6304ABCD';
-const EXPIRA_EM = '2026-11-21T20:15:00.000Z';
+const EXPIRA_EM = '2026-11-21T20:30:00.000Z';
 const INSTANTE_BASE = Date.parse('2026-11-21T20:00:00.000Z');
 
 const pedidoAguardando: PedidoPublico = {
@@ -30,7 +30,7 @@ const pedidoExpirado: PedidoPublico = {
   status: 'cancelado',
   pix: null,
   podeCancelar: false,
-  motivoCancelamento: 'O pagamento PIX não foi confirmado em 15 minutos.',
+  motivoCancelamento: 'O pagamento PIX não foi confirmado em 30 minutos.',
 };
 
 let instante = INSTANTE_BASE;
@@ -86,11 +86,11 @@ describe('TelaAcompanhamento com PIX', () => {
   it('conta o tempo até expiraEm com o relógio injetado e, ao zerar, avisa sem mudar o status (seção 5.4)', async () => {
     vi.useFakeTimers();
     mostrar();
-    expect(screen.getByText('15:00')).toBeVisible();
+    expect(screen.getByText('30:00')).toBeVisible();
 
     instante += 5 * 60_000;
     await act(() => vi.advanceTimersByTimeAsync(1_000));
-    expect(screen.getByText('10:00')).toBeVisible();
+    expect(screen.getByText('25:00')).toBeVisible();
 
     instante = Date.parse(EXPIRA_EM) + 1_000;
     await act(() => vi.advanceTimersByTimeAsync(1_000));
@@ -122,7 +122,7 @@ describe('TelaAcompanhamento com PIX', () => {
 
     ultimoSocket().simularEvento('pedido:atualizado', { pedido: pedidoExpirado });
 
-    expect(await screen.findByText(/não foi confirmado em 15 minutos/)).toBeVisible();
+    expect(await screen.findByText(/não foi confirmado em 30 minutos/)).toBeVisible();
     expect(screen.getByRole('heading', { level: 2, name: 'Cancelado' })).toBeVisible();
     expect(screen.queryByRole('img', { name: /QR Code/ })).toBeNull();
     expect(screen.queryByText('Pagamento confirmado')).toBeNull();

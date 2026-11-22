@@ -4,7 +4,7 @@ import { formatarTempoRestante } from '@/acompanhamento/tempo-restante';
 
 describe('formatarTempoRestante', () => {
   it.each([
-    [15 * 60_000, '15:00'],
+    [30 * 60_000, '30:00'],
     [9 * 60_000 + 5_000, '09:05'],
     [59_001, '01:00'],
     [1_000, '00:01'],
