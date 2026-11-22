@@ -32,6 +32,9 @@ interface PropriedadesCartaoPedido {
   readonly aoEncerrar: (tipo: Encerramento, entrada: MotivoPedidoEntrada) => void;
 }
 
+/** Colunas estreitas (1280 px): cantos menos arredondados e rótulo que quebra em até 2 linhas sem virar uma pílula torta. */
+const ESTILO_BOTAO_CARTAO = 'rounded-xl! px-1.5 py-2 text-center text-sm leading-snug xl:px-1';
+
 function focarAoAparecer(elemento: HTMLElement | null) {
   elemento?.focus();
 }
@@ -113,17 +116,17 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
       {/* Sem ação nenhuma (ex: concluído), a caixa vazia não ocupa espaço. */}
       <div className="flex flex-col gap-2 empty:hidden">
           {avanco !== null && (
-            <Botao disabled={ocupado} onClick={() => aoAvancar(avanco)} className="px-4">
+            <Botao disabled={ocupado} onClick={() => aoAvancar(avanco)} className={ESTILO_BOTAO_CARTAO}>
               Marcar como {ROTULOS_STATUS_PEDIDO[avanco.status]}
             </Botao>
           )}
           {pedido.acoes.podeRecusar && (
-            <BotaoLinha travado={ocupado} onClick={() => setEncerrando('recusa')}>
+            <BotaoLinha travado={ocupado} className={ESTILO_BOTAO_CARTAO} onClick={() => setEncerrando('recusa')}>
               Recusar
             </BotaoLinha>
           )}
           {pedido.acoes.podeCancelar && (
-            <BotaoLinha travado={ocupado} onClick={() => setEncerrando('cancelamento')}>
+            <BotaoLinha travado={ocupado} className={ESTILO_BOTAO_CARTAO} onClick={() => setEncerrando('cancelamento')}>
               Cancelar
             </BotaoLinha>
           )}
