@@ -103,12 +103,8 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
         <Entrega endereco={pedido.endereco} />
       </Parte>
       <Parte>
-        <p className="flex items-baseline justify-between gap-3">
-          <span className="font-semibold">{pagamento.forma}</span>
-          <span className="font-titulo text-lg font-extrabold tabular-nums">
-            Total {formatarCentavos(pedido.total)}
-          </span>
-        </p>
+        <p className="font-semibold">{pagamento.forma}</p>
+        <p className="font-titulo text-lg font-extrabold tabular-nums">Total {formatarCentavos(pedido.total)}</p>
         {pagamento.trocoPara !== null && <p>{pagamento.trocoPara}</p>}
         {pagamento.troco !== null && <p>{pagamento.troco}</p>}
       </Parte>

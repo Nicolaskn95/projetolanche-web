@@ -45,16 +45,16 @@ function Coluna({ coluna, foco, acoesDoKanban }: PropriedadesColuna) {
       data-coluna={coluna.id}
       className="group flex w-5/6 max-w-80 shrink-0 snap-start flex-col gap-3 rounded-2xl border border-borda bg-borda/25 p-3 data-[coluna=novo]:border-alerta/40 data-[coluna=novo]:bg-alerta-fundo md:w-72 xl:w-auto xl:max-w-none xl:shrink"
     >
-      <div className="flex items-baseline justify-between gap-2 px-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 px-1">
         <h2
           ref={focarTitulo ? focarAoAparecer : undefined}
           id={idTitulo}
           tabIndex={-1}
-          className="font-titulo text-lg font-extrabold tracking-tight group-data-[coluna=novo]:text-alerta focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
+          className="font-titulo text-lg font-extrabold tracking-tight whitespace-nowrap group-data-[coluna=novo]:text-alerta focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
         >
           {coluna.titulo}
         </h2>
-        <p className="text-sm font-semibold text-texto-suave tabular-nums">{contagem(coluna.pedidos.length)}</p>
+        <p className="text-sm font-semibold whitespace-nowrap text-texto-suave tabular-nums">{contagem(coluna.pedidos.length)}</p>
       </div>
       {coluna.pedidos.length === 0 ? (
         <p className="rounded-xl border border-dashed border-borda px-4 py-6 text-center text-sm text-texto-suave">
@@ -98,7 +98,7 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
       <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
         {aviso.anuncio}
       </p>
-      <div className="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8 xl:mx-0 xl:grid xl:grid-cols-5 xl:overflow-visible xl:px-0">
+      <div className="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8 xl:mx-[calc(50%-50vw+2rem)] xl:grid xl:grid-cols-5 xl:overflow-visible xl:px-0">
         {colunasDoKanban(lista.pedidos).map((coluna) => (
           <Coluna key={coluna.id} coluna={coluna} foco={foco} acoesDoKanban={acoesDoKanban} />
         ))}
