@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
 import {
   concluirConexaoProvedorPix,
+  desconectarProvedorPix,
   iniciarConexaoProvedorPix,
   obterProvedorPix,
 } from '@/servicos/pagamentos.servico';
@@ -83,5 +84,32 @@ describe('serviços do provedor PIX', () => {
 
     expect(erro).toBeInstanceOf(ErroApi);
     expect(erro).toMatchObject({ codigo: 'PROVEDOR_PIX_INDISPONIVEL', mensagem: 'Mensagem da API.' });
+  });
+});
+
+describe('desconectarProvedorPix', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('chama DELETE na conexão com o token da sessão, sem corpo nem identificador de loja, e resolve com 204', async () => {
+    const fetchSimulado = simularRespostasApi([204]);
+
+    await expect(desconectarProvedorPix('token-acesso')).resolves.toBeUndefined();
+
+    const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
+    expect(url).toBe(`${URL_API_TESTE}/api/painel/provedor-pix/conexao`);
+    expect(opcoes.method).toBe('DELETE');
+    expect(opcoes.body).toBeUndefined();
+    expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso');
+  });
+
+  it('converte PEDIDOS_PIX_AGUARDANDO_PAGAMENTO em ErroApi com o codigo e a mensagem', async () => {
+    simularRespostasApi([409, respostaErro('PEDIDOS_PIX_AGUARDANDO_PAGAMENTO', 'Há pedido aguardando.')]);
+
+    const erro = await desconectarProvedorPix('token-acesso').catch((e: unknown) => e);
+
+    expect(erro).toBeInstanceOf(ErroApi);
+    expect(erro).toMatchObject({ codigo: 'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO', mensagem: 'Há pedido aguardando.' });
   });
 });

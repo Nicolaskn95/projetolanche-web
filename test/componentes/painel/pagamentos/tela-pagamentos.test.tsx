@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -128,6 +128,81 @@ describe('Conectar', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Conectar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Não foi possível concluir agora/u);
+  });
+});
+
+describe('Desconectar', () => {
+  const TEXTO_CONFIRMACAO =
+    'O PIX sai do checkout na hora. Pedidos PIX já pagos que forem recusados ou cancelados depois não serão estornados automaticamente: devolva o valor pela sua conta no Mercado Pago.';
+
+  it('desconectado não tem o botão', async () => {
+    abrirTela([200, conexaoDesconectada]);
+    await screen.findByRole('heading', { name: 'PIX não conectado' });
+    expect(screen.queryByRole('button', { name: 'Desconectar' })).toBeNull();
+  });
+
+  it.each([
+    ['conectado', conexaoConectada],
+    ['reconectar', conexaoReconectar],
+  ])('%s: o botão abre a confirmação com o aviso, sem chamar a API', async (_nome, conexao) => {
+    const fetchSimulado = abrirTela([200, conexao]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Desconectar' }));
+
+    const dialogo = screen.getByRole('dialog', { name: 'Desconectar o Mercado Pago' });
+    expect(within(dialogo).getByText(TEXTO_CONFIRMACAO)).toBeInTheDocument();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancelar a confirmação não chama a API e fecha o diálogo', async () => {
+    const fetchSimulado = abrirTela([200, conexaoConectada]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Desconectar' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('heading', { name: 'PIX conectado' })).toBeInTheDocument();
+  });
+
+  it('confirmar chama DELETE, relê a conexão e mostra desconectado', async () => {
+    const fetchSimulado = abrirTela([200, conexaoConectada], [204], [200, conexaoDesconectada]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Desconectar' }));
+
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desconectar' }));
+
+    expect(await screen.findByRole('heading', { name: 'PIX não conectado' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Desconectar' })).toBeNull();
+    expect(chamadaFeita(fetchSimulado, 2).opcoes.method).toBe('DELETE');
+    expect(new URL(chamadaFeita(fetchSimulado, 3).url).pathname).toBe('/api/painel/provedor-pix');
+  });
+
+  it('pedido aguardando pagamento: mostra a mensagem da API e a situação continua conectado', async () => {
+    abrirTela(
+      [200, conexaoConectada],
+      [409, respostaErro('PEDIDOS_PIX_AGUARDANDO_PAGAMENTO', 'Há 2 pedidos PIX aguardando pagamento.')],
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Desconectar' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desconectar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Há 2 pedidos PIX aguardando pagamento.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'PIX conectado' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desconectar' })).toBeEnabled();
+  });
+
+  it('durante o envio o botão fica travado e um toque duplo faz uma chamada só', async () => {
+    const fetchSimulado = abrirTela([200, conexaoConectada]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Desconectar' }));
+    fetchSimulado.mockReturnValueOnce(new Promise<Response>(() => undefined));
+    const confirmar = within(screen.getByRole('dialog')).getByRole('button', { name: 'Desconectar' });
+
+    await userEvent.dblClick(confirmar);
+
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desconectando…' })).toBeDisabled();
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 });
 

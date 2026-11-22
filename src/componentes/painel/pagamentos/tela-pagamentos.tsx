@@ -6,18 +6,21 @@ import { type ConexaoProvedorPix, ROTULOS_PROVEDOR_PIX } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
 import { apagarAvisoConexao, lerAvisoConexao } from '@/pagamentos/aviso-conexao';
-import { iniciarConexaoProvedorPix, obterProvedorPix } from '@/servicos/pagamentos.servico';
+import { desconectarProvedorPix, iniciarConexaoProvedorPix, obterProvedorPix } from '@/servicos/pagamentos.servico';
 import { useAcaoPorVez } from '@/ganchos/use-acao-por-vez';
 import { dataEHoraNaLoja } from '@/utilitarios/data-hora-loja';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
 import { TelaDoPainel } from '../tela-do-painel';
+import { DialogoDesconexao } from './dialogo-desconexao';
 
 interface TextosSituacao {
   readonly titulo: string;
   readonly texto: (conexao: ConexaoProvedorPix) => string;
-  /** Sem ação, não há botão (a loja já está conectada). */
+  /** Sem ação, não há botão de conectar (a loja já está conectada). */
   readonly acao?: string;
+  /** Há conexão para desfazer (E3-6 (b)): mostra "Desconectar". */
+  readonly podeDesconectar?: boolean;
   /** Classes do cartão, do título e da bolinha de situação. */
   readonly estilo: { readonly cartao: string; readonly titulo: string; readonly bolinha: string };
 }
@@ -38,12 +41,14 @@ const TEXTOS: Record<ConexaoProvedorPix['situacao'], TextosSituacao> = {
     texto: ({ provedor, conectadoEm }) =>
       // `provedor` e `conectadoEm` só são nulos em `desconectado` (contrato).
       `${ROTULOS_PROVEDOR_PIX[provedor!]}, conectado em ${dataEHoraNaLoja(conectadoEm!)}. O PIX aparece no checkout da sua loja.`,
+    podeDesconectar: true,
     estilo: { ...ESTILO_NORMAL, bolinha: 'bg-texto' },
   },
   reconectar: {
     titulo: 'PIX precisa ser reconectado',
     texto: () => 'O Mercado Pago recusou a conexão. Conecte de novo para voltar a receber PIX.',
     acao: 'Conectar de novo',
+    podeDesconectar: true,
     estilo: { ...ESTILO_ALERTA, bolinha: 'bg-alerta' },
   },
 };
@@ -57,7 +62,15 @@ function useAvisoDeConexao(): boolean {
 }
 
 /** Cartão da situação da conexão (RF29). "Conectar" leva o lojista à página de autorização do provedor. */
-function CartaoConexao({ conexao }: { readonly conexao: ConexaoProvedorPix }) {
+function CartaoConexao({
+  conexao,
+  aoDesconectar,
+}: {
+  readonly conexao: ConexaoProvedorPix;
+  /** Relê a situação depois de desconectar. */
+  readonly aoDesconectar: () => void;
+}) {
+  const [confirmando, setConfirmando] = useState(false);
   const idTitulo = useId();
   const { ocupado, aviso, executar } = useAcaoPorVez();
   const textos = TEXTOS[conexao.situacao];
@@ -70,6 +83,14 @@ function CartaoConexao({ conexao }: { readonly conexao: ConexaoProvedorPix }) {
         return 'Abrindo o Mercado Pago…';
       },
     );
+  }
+
+  function desconectar() {
+    // Com sucesso ou erro o diálogo fecha: o erro aparece no cartão, que continua como estava.
+    void executar(desconectarProvedorPix, () => {
+      aoDesconectar();
+      return 'PIX desconectado.';
+    }).then(() => setConfirmando(false));
   }
 
   return (
@@ -97,16 +118,27 @@ function CartaoConexao({ conexao }: { readonly conexao: ConexaoProvedorPix }) {
           </h2>
           <p className="max-w-prose text-base leading-relaxed text-texto-suave">{textos.texto(conexao)}</p>
         </div>
-        {textos.acao && (
-          <Botao
-            onClick={conectar}
-            textoCarregando={ocupado ? 'Conectando…' : undefined}
-            className="shrink-0 sm:min-w-52"
-          >
-            {textos.acao}
-          </Botao>
-        )}
+        <div className="flex shrink-0 flex-col gap-3 sm:min-w-52">
+          {textos.acao && (
+            <Botao onClick={conectar} textoCarregando={ocupado && !confirmando ? 'Conectando…' : undefined}>
+              {textos.acao}
+            </Botao>
+          )}
+          {textos.podeDesconectar && (
+            <Botao variante="secundario" onClick={() => setConfirmando(true)} disabled={ocupado}>
+              Desconectar
+            </Botao>
+          )}
+        </div>
       </div>
+      {confirmando && (
+        <DialogoDesconexao
+          provedor={conexao.provedor!}
+          ocupado={ocupado}
+          aoConfirmar={desconectar}
+          aoFechar={() => setConfirmando(false)}
+        />
+      )}
       <AvisoErro mensagem={aviso.erro} />
     </section>
   );
@@ -123,14 +155,14 @@ export function TelaPagamentos() {
       textoCarregando="Carregando os pagamentos…"
       tituloFalha="Não foi possível abrir os pagamentos"
     >
-      {(conexao) => (
+      {(conexao, { recarregar }) => (
         <>
           {conectou && (
             <p role="status" className="rounded-xl border border-borda bg-superficie px-4 py-3 text-sm font-semibold">
               Mercado Pago conectado.
             </p>
           )}
-          <CartaoConexao conexao={conexao} />
+          <CartaoConexao conexao={conexao} aoDesconectar={recarregar} />
         </>
       )}
     </TelaDoPainel>
