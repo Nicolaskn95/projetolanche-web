@@ -70,6 +70,8 @@ describe('TelaCardapio: grupos de opções na tela', () => {
     expect(within(cartao('Bacon')).getByText(/R\$\s4,00/u)).toBeInTheDocument();
     expect(within(cartao('Bacon')).queryByText('Esgotada')).toBeNull();
     expect(within(cartao('Cheddar')).getByText('Esgotada')).toBeInTheDocument();
+    expect(within(cartao('Bacon')).getByText('Bacon')).not.toHaveClass('line-through');
+    expect(within(cartao('Cheddar')).getByText('Cheddar')).toHaveClass('line-through');
     const ponto = within(cartao('Ponto da carne'));
     expect(ponto.getByText('Obrigatório, escolher 1')).toBeInTheDocument();
     expect(ponto.getByText('Ainda não está em nenhum produto')).toBeInTheDocument();
