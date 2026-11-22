@@ -5,6 +5,7 @@ import { useId } from 'react';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import type { ListaPedidosPainel } from '@/contratos';
 import { type Foco, useAcoesPedidos } from '@/ganchos/use-acoes-pedidos';
+import { useEstornosPix } from '@/ganchos/use-estornos-pix';
 import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
 import { listarPedidosPainel } from '@/servicos/pedidos-painel.servico';
 import { useAlertaSonoro } from '@/tempo-real/use-alerta-sonoro';
@@ -14,6 +15,7 @@ import { type ColunaComPedidos, colunasDoKanban } from '@/utilitarios/pedidos-ka
 import { TelaDoPainel } from '../tela-do-painel';
 import { AtivarSom } from './ativar-som';
 import { CartaoPedido } from './cartao-pedido';
+import { AvisosDeEstorno, EstornosDeHoje } from './estornos-de-hoje';
 
 function focarAoAparecer(elemento: HTMLElement | null) {
   elemento?.focus();
@@ -83,13 +85,15 @@ function Coluna({ coluna, foco, acoesDoKanban }: PropriedadesColuna) {
  * tempo real pelo canal `/painel`, com o alerta sonoro a cada pedido novo.
  */
 function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel; readonly acoes: AcoesRecurso<ListaPedidosPainel> }) {
-  const acoesDoKanban = useAcoesPedidos(acoes);
+  const estornos = useEstornosPix();
+  const acoesDoKanban = useAcoesPedidos(acoes, estornos.registrar);
   const alerta = useAlertaSonoro();
-  useTempoRealPainel(acoes, alerta.tocar);
+  useTempoRealPainel(acoes, alerta.tocar, estornos);
   const { aviso, foco } = acoesDoKanban;
   return (
     <div className="flex flex-col gap-4">
       {!alerta.ativo && <AtivarSom aoAtivar={alerta.ativar} />}
+      <AvisosDeEstorno avisos={estornos.avisos} aoFechar={estornos.fecharAviso} />
       <AvisoErro mensagem={aviso.erro} />
       <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
         {aviso.anuncio}
@@ -99,6 +103,7 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
           <Coluna key={coluna.id} coluna={coluna} foco={foco} acoesDoKanban={acoesDoKanban} />
         ))}
       </div>
+      <EstornosDeHoje estado={estornos.estado} aoTentarDeNovo={estornos.tentarDeNovo} />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { socketsCriados, ultimoSocket } from '../../../apoio/tempo-real';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
+/* A releitura pede primeiro os estornos e depois os pedidos (os efeitos dos filhos rodam antes). */
 /* Tempo real no Kanban (RF09, E2-6, seção 11.12), com o emissor falso, sem rede. */
 
 const pedidoQueChegou: PedidoPainel = {
@@ -25,7 +26,7 @@ const pedidoQueChegou: PedidoPainel = {
 };
 
 async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], ...depois);
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], [200, { pedidos: [] }], ...depois);
   const tela = render(
     <ProvedorSessao>
       <CascaPainel>
@@ -34,6 +35,7 @@ async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSi
     </ProvedorSessao>,
   );
   await screen.findByRole('region', { name: 'Novo' });
+  await screen.findByText('Nenhum estorno hoje.');
   // O canal abre num efeito, que pode rodar logo depois de o Kanban aparecer.
   await vi.waitFor(() => ultimoSocket());
   return { fetchSimulado, tela };
@@ -68,18 +70,21 @@ describe('TelaPedidos: tempo real', () => {
   it('a cada connect relê a lista pela rota e substitui o que está na tela', async () => {
     const { fetchSimulado } = await abrirTela(
       [pedidoPainelNovo],
+      [200, { pedidos: [] }],
       [200, { pedidos: [pedidoPainelEmPreparo] }],
+      [200, { pedidos: [] }],
       [200, { pedidos: [pedidoPainelNovo, pedidoPainelEmPreparo] }],
     );
 
     ultimoSocket().simularConexao();
     await screen.findByRole('listitem', { name: 'Pedido #13' });
     expect(numerosNaColuna('Novo')).toEqual([]);
-    expect(caminho(fetchSimulado, 2)).toBe('/api/painel/pedidos');
+    expect(caminho(fetchSimulado, 3)).toBe('/api/painel/pedidos/estornos-pix');
+    expect(caminho(fetchSimulado, 4)).toBe('/api/painel/pedidos');
 
     ultimoSocket().simularConexao();
     await screen.findByRole('listitem', { name: 'Pedido #12' });
-    expect(fetchSimulado).toHaveBeenCalledTimes(4);
+    expect(fetchSimulado).toHaveBeenCalledTimes(7);
   });
 
   it('pedido:recebido põe o cartão na coluna Novo e toca o alerta uma vez (RF09, E2-6)', async () => {
@@ -127,14 +132,15 @@ describe('TelaPedidos: tempo real', () => {
   });
 
   it('carga fora do contrato é descartada e provoca a releitura pela rota', async () => {
-    const { fetchSimulado } = await abrirTela([pedidoPainelNovo], [200, { pedidos: [pedidoPainelEmPreparo] }]);
+    const { fetchSimulado } = await abrirTela([pedidoPainelNovo], [200, { pedidos: [] }], [200, { pedidos: [pedidoPainelEmPreparo] }]);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Ativar som' }));
 
     ultimoSocket().simularEvento('pedido:recebido', { pedido: { ...pedidoQueChegou, total: -1 } });
 
     await screen.findByRole('listitem', { name: 'Pedido #13' });
     expect(screen.queryByRole('listitem', { name: 'Pedido #20' })).toBeNull();
-    expect(caminho(fetchSimulado, 2)).toBe('/api/painel/pedidos');
+    expect(caminho(fetchSimulado, 3)).toBe('/api/painel/pedidos/estornos-pix');
+    expect(caminho(fetchSimulado, 4)).toBe('/api/painel/pedidos');
     expect(alertasTocados()).toBe(0);
   });
 
@@ -146,7 +152,7 @@ describe('TelaPedidos: tempo real', () => {
     primeiro.simularDesconexao('io server disconnect');
 
     await vi.waitFor(() => expect(socketsCriados).toHaveLength(2));
-    expect(caminho(fetchSimulado, 2)).toBe('/api/autenticacao/renovar');
+    expect(caminho(fetchSimulado, 3)).toBe('/api/autenticacao/renovar');
     expect(primeiro.fechado).toBe(true);
     expect(ultimoSocket().pedidosDeConexao).toBe(1);
     expect(ultimoSocket().lerAuth()).toEqual({ tokenAcesso: 'token-novo' });
@@ -157,7 +163,7 @@ describe('TelaPedidos: tempo real', () => {
 
     ultimoSocket().simularDesconexao('transport close');
 
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
     expect(socketsCriados).toHaveLength(1);
   });
 

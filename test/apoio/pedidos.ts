@@ -121,3 +121,16 @@ export const pedidoPainelPixPago: PedidoPainel = {
   cliente: { nome: 'Eva Prado', whatsapp: '11955554444' },
   pagamento: { forma: 'pix', trocoPara: null, troco: null, pix: { provedor: 'mercado_pago', situacao: 'aprovado' } },
 };
+
+/** Pedido PIX `recusado` ou `cancelado` com o estorno na situação dada (RF26, E3-5 (b)). */
+export function pedidoPainelComEstorno(
+  situacao: 'estorno_pendente' | 'estornado' | 'estorno_falhou',
+  status: 'recusado' | 'cancelado' = 'recusado',
+): PedidoPainel {
+  return {
+    ...pedidoPainelPixPago,
+    status,
+    pagamento: { ...pedidoPainelPixPago.pagamento, pix: { provedor: 'mercado_pago', situacao } },
+    acoes: { proximoStatus: null, podeRecusar: false, podeCancelar: false },
+  };
+}

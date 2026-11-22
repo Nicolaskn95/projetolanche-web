@@ -29,10 +29,13 @@ export type Foco = { readonly pedidoId: string } | { readonly colunaId: string }
 
 /**
  * Ações do Kanban (RF09, RF26), uma de cada vez (`ocupado`). A lista passa a ter o pedido que a
- * API devolveu; recusado ou cancelado, ele sai das colunas sozinho. `TRANSICAO_STATUS_INVALIDA`
+ * API devolveu; recusado ou cancelado, ele sai das colunas sozinho e vai a `aoEncerrar` (a lista de estornos, RF26). `TRANSICAO_STATUS_INVALIDA`
  * quer dizer que o pedido mudou em outro lugar: a lista é relida e a mensagem aparece.
  */
-export function useAcoesPedidos({ atualizar, recarregar }: AcoesRecurso<ListaPedidosPainel>) {
+export function useAcoesPedidos(
+  { atualizar, recarregar }: AcoesRecurso<ListaPedidosPainel>,
+  aoEncerrar: (pedido: PedidoPainel) => void,
+) {
   const { executar, ...resto } = useAcaoPorVez(recarregarNoCodigo('TRANSICAO_STATUS_INVALIDA', recarregar));
   const [foco, setFoco] = useState<Foco | null>(null);
 
@@ -52,6 +55,7 @@ export function useAcoesPedidos({ atualizar, recarregar }: AcoesRecurso<ListaPed
       (token) => ROTA_DO_ENCERRAMENTO[tipo](token, pedido.id, entrada),
       (salvo) => {
         atualizar((lista) => comPedidoAtual(lista, salvo));
+        aoEncerrar(salvo);
         setFoco({ colunaId });
         return anuncioDoEncerramento(salvo, PALAVRA_DO_ENCERRAMENTO[tipo]);
       },

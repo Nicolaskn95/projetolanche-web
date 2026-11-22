@@ -16,10 +16,17 @@ import { comPedidoAtual } from '@/utilitarios/pedidos-kanban';
 
 import { abrirCanal, acompanharCanal, ouvinte } from './conexao-tempo-real';
 
+/** O que o canal faz com a lista "Estornos de hoje" (RF26, E3-5 (b)): relê a cada connect e põe o pedido que chegou. */
+interface EstornosDoPainel {
+  readonly recarregar: () => void;
+  readonly registrar: (pedido: PedidoPainel) => void;
+}
+
 /**
  * O canal `/painel` do Kanban (RF09, seção 11.12): a cada connect relê a lista; `pedido:recebido`
  * põe o pedido na lista e chama `aoChegarPedido` (o alerta, uma vez por pedido, E2-6);
- * `pedido:atualizado` troca o pedido (recusado ou cancelado sai das colunas sozinho).
+ * `pedido:atualizado` troca o pedido (recusado ou cancelado sai das colunas sozinho) e o entrega à
+ * lista de estornos, que também é relida a cada connect.
  *
  * A conexão leva o token de acesso de agora e é refeita quando a sessão troca de token. Desconectada
  * pelo servidor (o token venceu, RNF08), pede a renovação; o token novo reabre a conexão. Se a
@@ -28,13 +35,21 @@ import { abrirCanal, acompanharCanal, ouvinte } from './conexao-tempo-real';
 export function useTempoRealPainel(
   { atualizar, recarregar }: AcoesRecurso<ListaPedidosPainel>,
   aoChegarPedido: () => void,
+  estornos: EstornosDoPainel,
 ) {
   const { renovar } = useSessao();
   // A casca do painel só mostra a tela com a sessão ativa, e troca a sessão a cada renovação.
   const { tokenAcesso } = useSessaoLojista();
 
-  const reler = useEffectEvent(recarregar);
+  const reler = useEffectEvent(() => {
+    recarregar();
+    estornos.recarregar();
+  });
   const trocar = useEffectEvent((pedido: PedidoPainel) => atualizar((lista) => comPedidoAtual(lista, pedido)));
+  const atualizou = useEffectEvent((pedido: PedidoPainel) => {
+    trocar(pedido);
+    estornos.registrar(pedido);
+  });
   const chegou = useEffectEvent((pedido: PedidoPainel) => {
     trocar(pedido);
     aoChegarPedido();
@@ -47,7 +62,7 @@ export function useTempoRealPainel(
     conexao.aoSerDesconectadaPeloServidor(() => renovarSessao());
     acompanharCanal(conexao, () => reler(), [
       ouvinte(eventoPedidoRecebido, ({ pedido }) => chegou(pedido)),
-      ouvinte(eventoPedidoAtualizadoPainel, ({ pedido }) => trocar(pedido)),
+      ouvinte(eventoPedidoAtualizadoPainel, ({ pedido }) => atualizou(pedido)),
     ]);
     return conexao.desconectar;
   }, [tokenAcesso]);

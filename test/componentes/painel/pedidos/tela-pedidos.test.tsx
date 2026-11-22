@@ -22,7 +22,7 @@ vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')
 /* Kanban de pedidos em /painel/pedidos (RF09, RF26, seção 5.1). */
 
 async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], ...depois);
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], [200, { pedidos: [] }], ...depois);
   render(
     <ProvedorSessao>
       <CascaPainel>
@@ -31,6 +31,7 @@ async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSi
     </ProvedorSessao>,
   );
   await screen.findByRole('region', { name: 'Novo' });
+  await screen.findByText('Nenhum estorno hoje.');
   return fetchSimulado;
 }
 
@@ -68,6 +69,7 @@ describe('TelaPedidos: colunas e cartões', () => {
       'Em Preparo',
       'Saiu / Pronto',
       'Concluído',
+      'Estornos de hoje',
     ]);
     expect(numerosNaColuna('Novo')).toEqual(['Pedido #12']);
     expect(numerosNaColuna('Em Preparo')).toEqual(['Pedido #13']);
@@ -179,7 +181,7 @@ describe('TelaPedidos: avançar', () => {
     await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
 
     expect(await screen.findByText('Pedido #12 foi para Confirmado.')).toBeInTheDocument();
-    expect(envio(fetchSimulado, 2)).toEqual({
+    expect(envio(fetchSimulado, 3)).toEqual({
       caminho: `/api/painel/pedidos/${pedidoPainelNovo.id}/status`,
       metodo: 'POST',
       corpo: { status: 'confirmado' },
@@ -203,7 +205,7 @@ describe('TelaPedidos: avançar', () => {
     await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('O pedido já está Confirmado.');
-    expect(envio(fetchSimulado, 3)).toMatchObject({ caminho: '/api/painel/pedidos', metodo: 'GET' });
+    expect(envio(fetchSimulado, 4)).toMatchObject({ caminho: '/api/painel/pedidos', metodo: 'GET' });
     await vi.waitFor(() => expect(numerosNaColuna('Confirmado')).toEqual(['Pedido #12']));
   });
 
@@ -213,7 +215,7 @@ describe('TelaPedidos: avançar', () => {
     await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível concluir agora.');
-    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
     expect(numerosNaColuna('Novo')).toEqual(['Pedido #12']);
   });
 
@@ -255,7 +257,7 @@ describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
 
     expect(dialogo.getByText('Informe o motivo para o cliente.')).toBeInTheDocument();
     expect(dialogo.getByLabelText('Motivo')).toHaveFocus();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
     expect(dialogo.getByLabelText('Motivo')).toHaveAttribute('maxlength', '200');
   });
 
@@ -272,7 +274,7 @@ describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Recusar pedido' }));
 
     expect(await screen.findByText('Pedido #12 foi recusado.')).toBeInTheDocument();
-    expect(envio(fetchSimulado, 2)).toEqual({
+    expect(envio(fetchSimulado, 3)).toEqual({
       caminho: `/api/painel/pedidos/${pedidoPainelNovo.id}/recusa`,
       metodo: 'POST',
       corpo: { motivo: 'Acabou o pão.' },
@@ -295,7 +297,7 @@ describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Cancelar pedido' }));
 
     expect(await screen.findByText('Pedido #13 foi cancelado.')).toBeInTheDocument();
-    expect(envio(fetchSimulado, 2)).toEqual({
+    expect(envio(fetchSimulado, 3)).toEqual({
       caminho: `/api/painel/pedidos/${pedidoPainelEmPreparo.id}/cancelamento`,
       metodo: 'POST',
       corpo: { motivo: 'Motoboy não apareceu.' },
@@ -341,7 +343,7 @@ describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Voltar' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -419,7 +421,7 @@ describe('TelaPedidos: PIX e estorno (RF10, RF26)', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Recusar pedido' }));
 
     expect(await screen.findByText('Pedido #12 foi recusado.')).toBeInTheDocument();
-    expect(screen.queryByText(/estorn/iu)).toBeNull();
+    expect(screen.queryByText(/Estorno solicitado/u)).toBeNull();
   });
 });
 
