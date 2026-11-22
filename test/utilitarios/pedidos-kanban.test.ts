@@ -9,7 +9,7 @@ import {
   ruaDoEndereco,
 } from '@/utilitarios/pedidos-kanban';
 
-import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo } from '../apoio/pedidos';
+import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo, pedidoPainelPixPago } from '../apoio/pedidos';
 
 function noStatus(status: PedidoPainel['status'], numero: number): PedidoPainel {
   return { ...pedidoPainelNovo, id: `65f1a2b3c4d5e6f70819${String(numero).padStart(4, '0')}`, numero, status };
@@ -91,6 +91,16 @@ describe('pagamentoParaLer', () => {
     expect(trocoPara?.replace(/\s/gu, ' ')).toBe('Troco para R$ 100,00');
     // O Intl separa "R$" do valor com espaço não separável.
     expect(troco?.replace(/\s/gu, ' ')).toBe('Levar R$ 70,00 de troco');
+  });
+});
+
+describe('pagamentoParaLer com PIX (RF10)', () => {
+  it('PIX aprovado diz que foi pago e por qual provedor, sem troco', () => {
+    expect(pagamentoParaLer(pedidoPainelPixPago.pagamento)).toEqual({
+      forma: 'PIX pago · Mercado Pago',
+      trocoPara: null,
+      troco: null,
+    });
   });
 });
 

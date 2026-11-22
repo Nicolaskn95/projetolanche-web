@@ -112,3 +112,12 @@ export const pedidoPainelConcluido: PedidoPainel = {
   pagamento: { forma: 'dinheiro', trocoPara: null, troco: null, pix: null },
   acoes: { proximoStatus: null, podeRecusar: false, podeCancelar: false },
 };
+
+/** Pedido `novo` pago por PIX Online (confirmado pelo Mercado Pago): chega pelo `pedido:recebido` (seção 5.4). */
+export const pedidoPainelPixPago: PedidoPainel = {
+  ...pedidoPainelNovo,
+  id: '65f1a2b3c4d5e6f708193c04',
+  numero: 21,
+  cliente: { nome: 'Eva Prado', whatsapp: '11955554444' },
+  pagamento: { forma: 'pix', trocoPara: null, troco: null, pix: { provedor: 'mercado_pago', situacao: 'aprovado' } },
+};

@@ -15,7 +15,7 @@ import {
   simularRespostasApi,
 } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
-import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo } from '../../../apoio/pedidos';
+import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo, pedidoPainelPixPago } from '../../../apoio/pedidos';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
@@ -342,6 +342,84 @@ describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('TelaPedidos: PIX e estorno (RF10, RF26)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  const semAcoes = { proximoStatus: null, podeRecusar: false, podeCancelar: false } as const;
+
+  it('o cartão do PIX pago mostra o selo com o provedor; o de Cartão na entrega continua igual', async () => {
+    await abrirTela([pedidoPainelPixPago, { ...pedidoPainelNovo, numero: 22, id: '65f1a2b3c4d5e6f708193c05' }]);
+
+    expect(within(cartao(21)).getByText('PIX pago · Mercado Pago')).toBeInTheDocument();
+    expect(within(cartao(22)).getByText('Cartão na entrega')).toBeInTheDocument();
+    expect(within(cartao(22)).queryByText(/PIX/u)).toBeNull();
+  });
+
+  it('recusar pedido com PIX pago avisa do estorno e, na resposta, diz que o estorno foi solicitado', async () => {
+    await abrirTela(
+      [pedidoPainelPixPago],
+      [
+        200,
+        {
+          ...pedidoPainelPixPago,
+          status: 'recusado',
+          acoes: semAcoes,
+          pagamento: { ...pedidoPainelPixPago.pagamento, pix: { provedor: 'mercado_pago', situacao: 'estorno_pendente' } },
+        },
+      ],
+    );
+
+    await userEvent.click(within(cartao(21)).getByRole('button', { name: 'Recusar' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Recusar o pedido #21' }));
+    expect(dialogo.getByText('O valor será estornado ao cliente automaticamente.')).toBeInTheDocument();
+    await userEvent.type(dialogo.getByLabelText('Motivo'), 'Acabou o pão.');
+    await userEvent.click(dialogo.getByRole('button', { name: 'Recusar pedido' }));
+
+    expect(await screen.findByText('Pedido recusado. Estorno solicitado.')).toBeInTheDocument();
+    expect(screen.queryByRole('listitem', { name: 'Pedido #21' })).toBeNull();
+  });
+
+  it('cancelar pedido com PIX pago avisa do estorno e diz "cancelado"', async () => {
+    const emPreparo = {
+      ...pedidoPainelPixPago,
+      status: 'em_preparo',
+      acoes: { proximoStatus: 'saiu_para_entrega', podeRecusar: false, podeCancelar: true },
+    } as const;
+    await abrirTela([emPreparo], [
+      200,
+      {
+        ...emPreparo,
+        status: 'cancelado',
+        acoes: semAcoes,
+        pagamento: { ...emPreparo.pagamento, pix: { provedor: 'mercado_pago', situacao: 'estorno_pendente' } },
+      },
+    ]);
+
+    await userEvent.click(within(cartao(21)).getByRole('button', { name: 'Cancelar' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Cancelar o pedido #21' }));
+    expect(dialogo.getByText('O valor será estornado ao cliente automaticamente.')).toBeInTheDocument();
+    await userEvent.type(dialogo.getByLabelText('Motivo'), 'Motoboy não apareceu.');
+    await userEvent.click(dialogo.getByRole('button', { name: 'Cancelar pedido' }));
+
+    expect(await screen.findByText('Pedido cancelado. Estorno solicitado.')).toBeInTheDocument();
+  });
+
+  it('pedido sem PIX não fala de estorno, no diálogo nem na resposta', async () => {
+    await abrirTela([pedidoPainelNovo], [200, { ...pedidoPainelNovo, status: 'recusado', acoes: semAcoes }]);
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Recusar' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Recusar o pedido #12' }));
+    expect(dialogo.queryByText(/estorn/iu)).toBeNull();
+    await userEvent.type(dialogo.getByLabelText('Motivo'), 'Acabou o pão.');
+    await userEvent.click(dialogo.getByRole('button', { name: 'Recusar pedido' }));
+
+    expect(await screen.findByText('Pedido #12 foi recusado.')).toBeInTheDocument();
+    expect(screen.queryByText(/estorn/iu)).toBeNull();
   });
 });
 

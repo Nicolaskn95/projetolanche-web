@@ -15,7 +15,7 @@ import type { Encerramento } from '@/ganchos/use-acoes-pedidos';
 import { horaNaLoja } from '@/utilitarios/data-hora-loja';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { formatarTelefone } from '@/utilitarios/formatar-contato';
-import { entradaDoAvanco, pagamentoParaLer, ruaDoEndereco } from '@/utilitarios/pedidos-kanban';
+import { entradaDoAvanco, pagamentoParaLer, ruaDoEndereco, temPixPago } from '@/utilitarios/pedidos-kanban';
 
 import { BotaoLinha } from '../cardapio/botao-linha';
 import { DialogoMotivo } from './dialogo-motivo';
@@ -133,6 +133,7 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
         <DialogoMotivo
           numero={pedido.numero}
           tipo={encerrando}
+          comEstorno={temPixPago(pedido)}
           ocupado={ocupado}
           erro={erro}
           aoEnviar={(entrada) => aoEncerrar(encerrando, entrada)}

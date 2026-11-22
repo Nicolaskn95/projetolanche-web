@@ -18,6 +18,8 @@ const TEXTOS = {
 interface PropriedadesDialogoMotivo {
   readonly numero: number;
   readonly tipo: Encerramento;
+  /** O pedido tem PIX pago: o valor volta ao cliente por estorno (RF26). */
+  readonly comEstorno: boolean;
   /**
    * O envio deste motivo está em andamento. (Com outra ação do Kanban em andamento os botões que
    * abrem o diálogo estão travados, então aqui `ocupado` é sempre o próprio envio.)
@@ -35,7 +37,7 @@ interface PropriedadesDialogoMotivo {
  * esquema do contrato antes do envio. Com falha, continua aberto com o que foi digitado; com
  * sucesso, o pedido sai do Kanban e o diálogo com ele.
  */
-export function DialogoMotivo({ numero, tipo, ocupado, erro, aoEnviar, aoFechar }: PropriedadesDialogoMotivo) {
+export function DialogoMotivo({ numero, tipo, comEstorno, ocupado, erro, aoEnviar, aoFechar }: PropriedadesDialogoMotivo) {
   const idTitulo = useId();
   const textos = TEXTOS[tipo];
   const [erroMotivo, setErroMotivo] = useState<string>();
@@ -63,6 +65,7 @@ export function DialogoMotivo({ numero, tipo, ocupado, erro, aoEnviar, aoFechar 
             {textos.titulo} #{numero}
           </h2>
           <p className="text-texto-suave">O motivo é enviado ao cliente.</p>
+          {comEstorno && <p className="font-semibold">O valor será estornado ao cliente automaticamente.</p>}
         </div>
         <AvisoErro mensagem={enviado && !ocupado ? erro : undefined} />
         <CampoTextoLongo

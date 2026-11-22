@@ -10,7 +10,7 @@ import { ProvedorSessao } from '@/sessao/provedor-sessao';
 import { ContextoAudioFalso, ultimoContextoAudio } from '../../../apoio/audio';
 import { chamadaFeita, configurarBaseApi, type RespostaSimulada, simularRespostasApi, URL_API_TESTE } from '../../../apoio/api';
 import { sessaoLojista } from '../../../apoio/autenticacao';
-import { pedidoPainelEmPreparo, pedidoPainelNovo } from '../../../apoio/pedidos';
+import { pedidoPainelEmPreparo, pedidoPainelNovo, pedidoPainelPixPago } from '../../../apoio/pedidos';
 import { socketsCriados, ultimoSocket } from '../../../apoio/tempo-real';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
@@ -90,6 +90,17 @@ describe('TelaPedidos: tempo real', () => {
 
     expect(numerosNaColuna('Novo')).toEqual(['Pedido #12', 'Pedido #20']);
     expect(within(coluna('Novo')).getByText('Diego Ramos')).toBeInTheDocument();
+    expect(alertasTocados()).toBe(1);
+  });
+
+  it('pedido:recebido de pedido PIX pago entra em Novo com o selo e toca o alerta (seção 5.4)', async () => {
+    await abrirTela([pedidoPainelNovo]);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ativar som' }));
+
+    ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoPainelPixPago });
+
+    expect(numerosNaColuna('Novo')).toEqual(['Pedido #12', 'Pedido #21']);
+    expect(within(coluna('Novo')).getByText('PIX pago · Mercado Pago')).toBeInTheDocument();
     expect(alertasTocados()).toBe(1);
   });
 

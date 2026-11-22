@@ -10,7 +10,7 @@ import {
   ROTULOS_STATUS_PEDIDO,
 } from '@/contratos';
 import { avancarStatusPedido, cancelarPedidoLoja, recusarPedido } from '@/servicos/pedidos-painel.servico';
-import { comPedidoAtual } from '@/utilitarios/pedidos-kanban';
+import { anuncioDoEncerramento, comPedidoAtual } from '@/utilitarios/pedidos-kanban';
 
 import { recarregarNoCodigo, useAcaoPorVez } from './use-acao-por-vez';
 import type { AcoesRecurso } from './use-recurso-da-sessao';
@@ -53,7 +53,7 @@ export function useAcoesPedidos({ atualizar, recarregar }: AcoesRecurso<ListaPed
       (salvo) => {
         atualizar((lista) => comPedidoAtual(lista, salvo));
         setFoco({ colunaId });
-        return `Pedido #${salvo.numero} foi ${PALAVRA_DO_ENCERRAMENTO[tipo]}.`;
+        return anuncioDoEncerramento(salvo, PALAVRA_DO_ENCERRAMENTO[tipo]);
       },
     );
   }

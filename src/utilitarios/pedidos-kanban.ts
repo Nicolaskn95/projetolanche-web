@@ -12,6 +12,7 @@ import {
   type ListaPedidosPainel,
   type PagamentoPedido,
   type PedidoPainel,
+  ROTULOS_PROVEDOR_PIX,
 } from '@/contratos';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 
@@ -73,8 +74,8 @@ const NOME_FORMA: Record<FormaPagamento, string> = {
  * A forma de pagamento e, no Dinheiro, o "troco para" e o troco a levar, que o servidor calcula (`trocoPara - total`,
  * seção 5.3): `troco` é `null` quando a forma não tem troco.
  */
-export function pagamentoParaLer({ forma, trocoPara, troco }: PagamentoPedido) {
-  const nome = NOME_FORMA[forma];
+export function pagamentoParaLer({ forma, trocoPara, troco, pix }: PagamentoPedido) {
+  const nome = pix?.situacao === 'aprovado' ? `PIX pago · ${ROTULOS_PROVEDOR_PIX[pix.provedor]}` : NOME_FORMA[forma];
   if (forma !== 'dinheiro') {
     return { forma: nome, trocoPara: null, troco: null };
   }
@@ -83,4 +84,22 @@ export function pagamentoParaLer({ forma, trocoPara, troco }: PagamentoPedido) {
     trocoPara: trocoPara === null ? null : `Troco para ${formatarCentavos(trocoPara)}`,
     troco: troco === null ? 'Sem troco' : `Levar ${formatarCentavos(troco)} de troco`,
   };
+}
+
+/** Pedido com PIX já pago: recusar ou cancelar gera estorno integral (RF26, seção 5.4). */
+export function temPixPago({ pagamento }: Pick<PedidoPainel, 'pagamento'>): boolean {
+  return pagamento.pix?.situacao === 'aprovado';
+}
+
+/**
+ * O que a tela anuncia depois de recusar ou cancelar: com o estorno solicitado (`estorno_pendente`,
+ * RF26) diz isso; sem PIX, só o desfecho.
+ */
+export function anuncioDoEncerramento(
+  { numero, pagamento }: Pick<PedidoPainel, 'numero' | 'pagamento'>,
+  palavra: 'recusado' | 'cancelado',
+): string {
+  return pagamento.pix?.situacao === 'estorno_pendente'
+    ? `Pedido ${palavra}. Estorno solicitado.`
+    : `Pedido #${numero} foi ${palavra}.`;
 }
