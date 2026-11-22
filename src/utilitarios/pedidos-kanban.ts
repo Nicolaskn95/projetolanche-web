@@ -66,6 +66,7 @@ export function ruaDoEndereco({ logradouro, numero, complemento }: EnderecoEntre
 const NOME_FORMA: Record<FormaPagamento, string> = {
   dinheiro: 'Dinheiro',
   cartao_entrega: 'Cartão na entrega',
+  pix: 'PIX Online',
 };
 
 /**

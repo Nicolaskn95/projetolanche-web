@@ -26,6 +26,7 @@ export const pedidoCriado: PedidoPublico = {
   motivoCancelamento: null,
   previsaoEm: null,
   podeCancelar: true,
+  pix: null,
 };
 
 /** Entrada de `rotaCriarPedido` válida pelo contrato. */
@@ -72,7 +73,7 @@ export const pedidoPainelNovo: PedidoPainel = {
   ],
   endereco: null,
   total: 5800,
-  pagamento: { forma: 'cartao_entrega', trocoPara: null, troco: null },
+  pagamento: { forma: 'cartao_entrega', trocoPara: null, troco: null, pix: null },
   acoes: ACOES_NOVO,
 };
 
@@ -96,7 +97,7 @@ export const pedidoPainelEmPreparo: PedidoPainel = {
     uf: 'SP',
   },
   total: 3000,
-  pagamento: { forma: 'dinheiro', trocoPara: 10000, troco: 7000 },
+  pagamento: { forma: 'dinheiro', trocoPara: 10000, troco: 7000, pix: null },
   acoes: { proximoStatus: 'saiu_para_entrega', podeRecusar: false, podeCancelar: true },
 };
 
@@ -108,6 +109,6 @@ export const pedidoPainelConcluido: PedidoPainel = {
   status: 'concluido',
   cliente: { nome: 'Carla Dias', whatsapp: '11912345678' },
   itens: [{ ...pedidoPainelNovo.itens[0], observacao: null }],
-  pagamento: { forma: 'dinheiro', trocoPara: null, troco: null },
+  pagamento: { forma: 'dinheiro', trocoPara: null, troco: null, pix: null },
   acoes: { proximoStatus: null, podeRecusar: false, podeCancelar: false },
 };

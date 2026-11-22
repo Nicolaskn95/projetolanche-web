@@ -129,7 +129,7 @@ describe('TelaPedidos: colunas e cartões', () => {
     const semExtras: PedidoPainel = {
       ...pedidoPainelEmPreparo,
       endereco: { ...pedidoPainelEmPreparo.endereco!, complemento: null, pontoReferencia: null },
-      pagamento: { forma: 'dinheiro', trocoPara: null, troco: null },
+      pagamento: { forma: 'dinheiro', trocoPara: null, troco: null, pix: null },
     };
     await abrirTela([semExtras]);
 
