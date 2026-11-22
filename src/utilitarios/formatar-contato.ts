@@ -20,3 +20,8 @@ export function formatarTelefone(digitos: string): string {
 export function formatarCep(digitos: string): string {
   return formatarPorPadrao(digitos, /^(\d{5})(\d{3})$/, '$1-$2');
 }
+
+/** Número conectado no WhatsApp (`5511987654321`, com o código do país) como `(11) 98765-4321` (RF30). */
+export function formatarNumeroWhatsapp(numero: string): string {
+  return formatarTelefone(numero.replace(/^55(?=\d{10,11}$)/, ''));
+}

@@ -75,6 +75,7 @@ export const pedidoPainelNovo: PedidoPainel = {
   total: 5800,
   pagamento: { forma: 'cartao_entrega', trocoPara: null, troco: null, pix: null },
   acoes: ACOES_NOVO,
+  entregador: null,
 };
 
 /** Pedido `em_preparo` no Delivery, em Dinheiro com troco para R$ 100,00. */

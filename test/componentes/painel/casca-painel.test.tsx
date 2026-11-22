@@ -68,6 +68,7 @@ describe('CascaPainel', () => {
     expect(screen.getByRole('link', { name: 'Loja' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('link', { name: 'Entrega' })).toHaveAttribute('href', '/painel/entrega');
     expect(screen.getByRole('link', { name: 'Pagamentos' })).toHaveAttribute('href', '/painel/pagamentos');
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', '/painel/whatsapp');
     expect(screen.getByRole('link', { name: 'Aparência' })).toHaveAttribute('href', '/painel/aparencia');
     const cardapio = screen.getByRole('link', { name: 'Ver meu cardápio (abre em nova aba)' });
     expect(cardapio).toHaveAttribute('href', '/lanche-do-ze');
