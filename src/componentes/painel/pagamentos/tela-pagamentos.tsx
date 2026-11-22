@@ -1,0 +1,136 @@
+'use client';
+
+import { useEffect, useId, useState } from 'react';
+
+import { type ConexaoProvedorPix, ROTULOS_PROVEDOR_PIX } from '@/contratos';
+import { AvisoErro } from '@/componentes/base/aviso-erro';
+import { Botao } from '@/componentes/base/botao';
+import { apagarAvisoConexao, lerAvisoConexao } from '@/pagamentos/aviso-conexao';
+import { iniciarConexaoProvedorPix, obterProvedorPix } from '@/servicos/pagamentos.servico';
+import { useAcaoPorVez } from '@/ganchos/use-acao-por-vez';
+import { dataEHoraNaLoja } from '@/utilitarios/data-hora-loja';
+import { juntarClasses } from '@/utilitarios/juntar-classes';
+
+import { TelaDoPainel } from '../tela-do-painel';
+
+interface TextosSituacao {
+  readonly titulo: string;
+  readonly texto: (conexao: ConexaoProvedorPix) => string;
+  /** Sem ação, não há botão (a loja já está conectada). */
+  readonly acao?: string;
+}
+
+const TEXTOS: Record<ConexaoProvedorPix['situacao'], TextosSituacao> = {
+  desconectado: {
+    titulo: 'PIX não conectado',
+    texto: () =>
+      'Conecte sua conta do Mercado Pago para receber PIX; sem conexão, a loja aceita só Dinheiro e Cartão na Entrega.',
+    acao: 'Conectar',
+  },
+  conectado: {
+    titulo: 'PIX conectado',
+    texto: ({ provedor, conectadoEm }) =>
+      // `provedor` e `conectadoEm` só são nulos em `desconectado` (contrato).
+      `${ROTULOS_PROVEDOR_PIX[provedor!]}, conectado em ${dataEHoraNaLoja(conectadoEm!)}. O PIX aparece no checkout da sua loja.`,
+  },
+  reconectar: {
+    titulo: 'PIX precisa ser reconectado',
+    texto: () => 'O Mercado Pago recusou a conexão. Conecte de novo para voltar a receber PIX.',
+    acao: 'Conectar de novo',
+  },
+};
+
+/** Aviso de conexão concluída, deixado pela página de retorno: aparece só nesta abertura da tela. */
+function useAvisoDeConexao(): boolean {
+  // A leitura não muda nada (vale também no Strict Mode); quem apaga é o efeito.
+  const [mostrar] = useState(lerAvisoConexao);
+  useEffect(apagarAvisoConexao, []);
+  return mostrar;
+}
+
+/** Cartão da situação da conexão (RF29). "Conectar" leva o lojista à página de autorização do provedor. */
+function CartaoConexao({ conexao }: { readonly conexao: ConexaoProvedorPix }) {
+  const idTitulo = useId();
+  const { ocupado, aviso, executar } = useAcaoPorVez();
+  const textos = TEXTOS[conexao.situacao];
+  const conectada = conexao.situacao === 'conectado';
+
+  function conectar() {
+    void executar(
+      (token) => iniciarConexaoProvedorPix(token),
+      ({ urlAutorizacao }) => {
+        window.location.assign(urlAutorizacao);
+        return 'Abrindo o Mercado Pago…';
+      },
+    );
+  }
+
+  return (
+    <section
+      aria-labelledby={idTitulo}
+      className={juntarClasses(
+        'flex flex-col gap-4 rounded-2xl border p-5 shadow-xs md:p-8',
+        conexao.situacao === 'reconectar' ? 'border-alerta/50 bg-alerta-fundo' : 'border-borda bg-superficie',
+      )}
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+        <div className="flex flex-col gap-1.5">
+          <h2
+            id={idTitulo}
+            className={juntarClasses(
+              'flex items-center gap-3 font-titulo text-2xl font-bold tracking-tight md:text-3xl',
+              conexao.situacao === 'reconectar' && 'text-alerta',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={juntarClasses(
+                'size-3.5 shrink-0 rounded-full',
+                conectada && 'bg-texto',
+                conexao.situacao === 'reconectar' && 'bg-alerta',
+                conexao.situacao === 'desconectado' && 'border-2 border-texto-suave',
+              )}
+            />
+            {textos.titulo}
+          </h2>
+          <p className="max-w-prose text-base leading-relaxed text-texto-suave">{textos.texto(conexao)}</p>
+        </div>
+        {textos.acao && (
+          <Botao
+            onClick={conectar}
+            textoCarregando={ocupado ? 'Conectando…' : undefined}
+            className="shrink-0 sm:min-w-52"
+          >
+            {textos.acao}
+          </Botao>
+        )}
+      </div>
+      <AvisoErro mensagem={aviso.erro} />
+    </section>
+  );
+}
+
+/** `/painel/pagamentos`: a conexão da loja com o provedor PIX (RF29). */
+export function TelaPagamentos() {
+  const conectou = useAvisoDeConexao();
+  return (
+    <TelaDoPainel
+      titulo="Pagamentos"
+      descricao="Receba PIX direto na sua conta do Mercado Pago. Dinheiro e Cartão na Entrega continuam sempre aceitos."
+      buscar={obterProvedorPix}
+      textoCarregando="Carregando os pagamentos…"
+      tituloFalha="Não foi possível abrir os pagamentos"
+    >
+      {(conexao) => (
+        <>
+          {conectou && (
+            <p role="status" className="rounded-xl border border-borda bg-superficie px-4 py-3 text-sm font-semibold">
+              Mercado Pago conectado.
+            </p>
+          )}
+          <CartaoConexao conexao={conexao} />
+        </>
+      )}
+    </TelaDoPainel>
+  );
+}

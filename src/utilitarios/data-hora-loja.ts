@@ -53,3 +53,10 @@ export function quandoAbre(proximaAberturaEm: string, agora: Date): string {
   const abertura = noFuso(new Date(proximaAberturaEm));
   return `Abre ${diaPorExtenso(abertura.dia, noFuso(agora).dia)} às ${abertura.hora}`;
 }
+
+/** A data e a hora no fuso da loja, como "20/11/2026 às 14:30". */
+export function dataEHoraNaLoja(instanteIso: string): string {
+  const { dia, hora } = noFuso(new Date(instanteIso));
+  const [ano, mes, dd] = new Date(dia).toISOString().slice(0, 10).split('-');
+  return `${dd}/${mes}/${ano} às ${hora}`;
+}

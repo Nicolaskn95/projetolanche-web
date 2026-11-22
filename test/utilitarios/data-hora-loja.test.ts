@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { horaNaLoja, quandoAbre } from '@/utilitarios/data-hora-loja';
+import { dataEHoraNaLoja, horaNaLoja, quandoAbre } from '@/utilitarios/data-hora-loja';
 
 /*
  * Instante fixo: sexta-feira, 20/11/2026, 12:00 em São Paulo (15:00 UTC). O fuso é sempre o
@@ -41,5 +41,15 @@ describe('quandoAbre (RF20)', () => {
 
     expect(quandoAbre('2026-11-21T02:30:00.000Z', sextaNoite)).toBe('Abre hoje às 23:30');
     expect(quandoAbre('2026-11-21T03:00:00.000Z', sextaNoite)).toBe('Abre amanhã às 00:00');
+  });
+});
+
+describe('dataEHoraNaLoja', () => {
+  it('mostra o dia e a hora no fuso da loja, não no da máquina', () => {
+    expect(dataEHoraNaLoja('2026-11-20T17:30:00.000Z')).toBe('20/11/2026 às 14:30');
+  });
+
+  it('depois das 21h em São Paulo, o dia do calendário da loja ainda é o anterior ao UTC', () => {
+    expect(dataEHoraNaLoja('2026-11-21T01:05:00.000Z')).toBe('20/11/2026 às 22:05');
   });
 });
