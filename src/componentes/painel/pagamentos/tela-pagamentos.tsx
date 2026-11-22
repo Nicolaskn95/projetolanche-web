@@ -18,7 +18,12 @@ interface TextosSituacao {
   readonly texto: (conexao: ConexaoProvedorPix) => string;
   /** Sem ação, não há botão (a loja já está conectada). */
   readonly acao?: string;
+  /** Classes do cartão, do título e da bolinha de situação. */
+  readonly estilo: { readonly cartao: string; readonly titulo: string; readonly bolinha: string };
 }
+
+const ESTILO_NORMAL = { cartao: 'border-borda bg-superficie', titulo: '' };
+const ESTILO_ALERTA = { cartao: 'border-alerta/50 bg-alerta-fundo', titulo: 'text-alerta' };
 
 const TEXTOS: Record<ConexaoProvedorPix['situacao'], TextosSituacao> = {
   desconectado: {
@@ -26,17 +31,20 @@ const TEXTOS: Record<ConexaoProvedorPix['situacao'], TextosSituacao> = {
     texto: () =>
       'Conecte sua conta do Mercado Pago para receber PIX; sem conexão, a loja aceita só Dinheiro e Cartão na Entrega.',
     acao: 'Conectar',
+    estilo: { ...ESTILO_NORMAL, bolinha: 'border-2 border-texto-suave' },
   },
   conectado: {
     titulo: 'PIX conectado',
     texto: ({ provedor, conectadoEm }) =>
       // `provedor` e `conectadoEm` só são nulos em `desconectado` (contrato).
       `${ROTULOS_PROVEDOR_PIX[provedor!]}, conectado em ${dataEHoraNaLoja(conectadoEm!)}. O PIX aparece no checkout da sua loja.`,
+    estilo: { ...ESTILO_NORMAL, bolinha: 'bg-texto' },
   },
   reconectar: {
     titulo: 'PIX precisa ser reconectado',
     texto: () => 'O Mercado Pago recusou a conexão. Conecte de novo para voltar a receber PIX.',
     acao: 'Conectar de novo',
+    estilo: { ...ESTILO_ALERTA, bolinha: 'bg-alerta' },
   },
 };
 
@@ -53,7 +61,6 @@ function CartaoConexao({ conexao }: { readonly conexao: ConexaoProvedorPix }) {
   const idTitulo = useId();
   const { ocupado, aviso, executar } = useAcaoPorVez();
   const textos = TEXTOS[conexao.situacao];
-  const conectada = conexao.situacao === 'conectado';
 
   function conectar() {
     void executar(
@@ -70,7 +77,7 @@ function CartaoConexao({ conexao }: { readonly conexao: ConexaoProvedorPix }) {
       aria-labelledby={idTitulo}
       className={juntarClasses(
         'flex flex-col gap-4 rounded-2xl border p-5 shadow-xs md:p-8',
-        conexao.situacao === 'reconectar' ? 'border-alerta/50 bg-alerta-fundo' : 'border-borda bg-superficie',
+        textos.estilo.cartao,
       )}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
@@ -79,17 +86,12 @@ function CartaoConexao({ conexao }: { readonly conexao: ConexaoProvedorPix }) {
             id={idTitulo}
             className={juntarClasses(
               'flex items-center gap-3 font-titulo text-2xl font-bold tracking-tight md:text-3xl',
-              conexao.situacao === 'reconectar' && 'text-alerta',
+              textos.estilo.titulo,
             )}
           >
             <span
               aria-hidden="true"
-              className={juntarClasses(
-                'size-3.5 shrink-0 rounded-full',
-                conectada && 'bg-texto',
-                conexao.situacao === 'reconectar' && 'bg-alerta',
-                conexao.situacao === 'desconectado' && 'border-2 border-texto-suave',
-              )}
+              className={juntarClasses('size-3.5 shrink-0 rounded-full', textos.estilo.bolinha)}
             />
             {textos.titulo}
           </h2>
