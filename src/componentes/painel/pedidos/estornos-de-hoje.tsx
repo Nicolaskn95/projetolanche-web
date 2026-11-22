@@ -1,10 +1,10 @@
 import { Botao } from '@/componentes/base/botao';
 import { Girador } from '@/componentes/base/girador';
-import { type PedidoPainel, ROTULOS_SITUACAO_PAGAMENTO_PIX, ROTULOS_STATUS_PEDIDO } from '@/contratos';
+import { type PedidoPainel, ROTULOS_STATUS_PEDIDO } from '@/contratos';
 import type { AvisoEstorno } from '@/ganchos/use-estornos-pix';
 import type { EstadoRecurso } from '@/ganchos/use-recurso-da-sessao';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
-import { orientacaoDoEstorno } from '@/utilitarios/estornos-pix';
+import { orientacaoDoEstorno, rotuloDoEstorno } from '@/utilitarios/estornos-pix';
 import type { ListaEstornosPix } from '@/contratos';
 
 /** O aviso do resultado do estorno: some só quando o lojista fecha (E3-5 (b)). */
@@ -36,7 +36,6 @@ export function AvisosDeEstorno({
 /** Uma linha: o pedido, o status dele, a situação do estorno e, se falhou, o que fazer. */
 function LinhaDeEstorno({ pedido }: { readonly pedido: PedidoPainel }) {
   const orientacao = orientacaoDoEstorno(pedido);
-  const situacao = pedido.pagamento.pix?.situacao;
   return (
     <li className="flex flex-col gap-1 border-t border-borda px-4 py-3 first:border-t-0">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -47,10 +46,10 @@ function LinhaDeEstorno({ pedido }: { readonly pedido: PedidoPainel }) {
       <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
         <span className="text-texto-suave">{ROTULOS_STATUS_PEDIDO[pedido.status]}</span>
         <span
-          data-falhou={situacao === 'estorno_falhou'}
+          data-falhou={orientacao !== null}
           className="font-semibold data-[falhou=true]:text-erro"
         >
-          {situacao === undefined ? '' : ROTULOS_SITUACAO_PAGAMENTO_PIX[situacao]}
+          {rotuloDoEstorno(pedido)}
         </span>
       </p>
       {orientacao !== null && <p className="text-sm font-semibold text-erro">{orientacao}</p>}

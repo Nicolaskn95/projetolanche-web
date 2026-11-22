@@ -153,7 +153,17 @@ describe('TelaPedidos: estorno em tempo real', () => {
     expect(
       screen.getByText('Estorno do pedido #31 não realizado: devolva o valor pela sua conta no Mercado Pago.'),
     ).toBeInTheDocument();
-    expect(within(lista()).getByText('Estorno não realizado')).toBeInTheDocument();
+    expect(within(lista()).getByText('Estorno não realizado')).toHaveAttribute('data-falhou', 'true');
+    expect(screen.getByText(/^Estorno do pedido #31/u).parentElement).toHaveAttribute('data-falhou', 'true');
+  });
+
+  it('o aviso de estorno concluído e a linha não ficam marcados como falha', async () => {
+    await abrirTela([]);
+
+    ultimoSocket().simularEvento('pedido:atualizado', { pedido: estornado });
+
+    expect(within(lista()).getByText('Estornado')).toHaveAttribute('data-falhou', 'false');
+    expect(screen.getByText('Estorno do pedido #21 concluído.').parentElement).toHaveAttribute('data-falhou', 'false');
   });
 
   it('o mesmo resultado repetido não duplica o aviso', async () => {

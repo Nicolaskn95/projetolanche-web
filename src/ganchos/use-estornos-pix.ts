@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import type { PedidoPainel } from '@/contratos';
 import { listarEstornosPix } from '@/servicos/pedidos-painel.servico';
-import { avisoDoEstorno, comEstornoAtual } from '@/utilitarios/estornos-pix';
+import { avisoDoEstorno, comEstornoAtual, orientacaoDoEstorno } from '@/utilitarios/estornos-pix';
 
 import { useRecursoDaSessao } from './use-recurso-da-sessao';
 
@@ -28,7 +28,7 @@ export function useEstornosPix() {
     acoes.atualizar((lista) => comEstornoAtual(lista, pedido));
     const texto = avisoDoEstorno(pedido);
     if (texto !== null) {
-      const aviso = { numero: pedido.numero, texto, falhou: pedido.pagamento.pix?.situacao === 'estorno_falhou' };
+      const aviso = { numero: pedido.numero, texto, falhou: orientacaoDoEstorno(pedido) !== null };
       setAvisos((atuais) => (atuais.some((atual) => atual.texto === texto) ? atuais : [...atuais, aviso]));
     }
   }

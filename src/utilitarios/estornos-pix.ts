@@ -6,6 +6,7 @@ import {
   type ListaEstornosPix,
   type PedidoPainel,
   ROTULOS_PROVEDOR_PIX,
+  ROTULOS_SITUACAO_PAGAMENTO_PIX,
   type SituacaoPagamentoPix,
 } from '@/contratos';
 
@@ -34,6 +35,12 @@ export function comEstornoAtual(lista: ListaEstornosPix, pedido: PedidoPainel): 
     return { pedidos: [pedido, ...lista.pedidos] };
   }
   return { pedidos: lista.pedidos.map((atual) => (atual.id === pedido.id ? pedido : atual)) };
+}
+
+/** O rótulo da situação do estorno ("Estornado"), ou texto vazio para pedido sem estorno. */
+export function rotuloDoEstorno(pedido: PedidoPainel): string {
+  const situacao = situacaoDoEstorno(pedido);
+  return situacao === null ? '' : ROTULOS_SITUACAO_PAGAMENTO_PIX[situacao];
 }
 
 /** O nome do provedor que pagou o pedido; só se pede de pedido com estorno, que sempre tem PIX. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { avisoDoEstorno, comEstornoAtual, orientacaoDoEstorno } from '@/utilitarios/estornos-pix';
+import { avisoDoEstorno, comEstornoAtual, orientacaoDoEstorno, rotuloDoEstorno } from '@/utilitarios/estornos-pix';
 
 import { pedidoPainelComEstorno, pedidoPainelNovo, pedidoPainelPixPago } from '../apoio/pedidos';
 
@@ -58,5 +58,14 @@ describe('orientacaoDoEstorno', () => {
     );
     expect(orientacaoDoEstorno(pedidoPainelComEstorno('estornado'))).toBeNull();
     expect(orientacaoDoEstorno(pedidoPainelComEstorno('estorno_pendente'))).toBeNull();
+  });
+});
+
+describe('rotuloDoEstorno', () => {
+  it('diz a situação do estorno e fica vazio para pedido sem estorno', () => {
+    expect(rotuloDoEstorno(pedidoPainelComEstorno('estorno_pendente'))).toBe('Estorno solicitado');
+    expect(rotuloDoEstorno(pedidoPainelComEstorno('estornado'))).toBe('Estornado');
+    expect(rotuloDoEstorno(pedidoPainelComEstorno('estorno_falhou'))).toBe('Estorno não realizado');
+    expect(rotuloDoEstorno(pedidoPainelNovo)).toBe('');
   });
 });
