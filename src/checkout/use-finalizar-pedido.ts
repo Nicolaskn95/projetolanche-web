@@ -14,9 +14,14 @@ import { gravarRegistroCliente } from './registro-cliente';
  * requisição. A chave é a do carrinho, a mesma em toda
  * tentativa; criado o pedido, o aparelho lembra o cliente (RF04, RF16), o carrinho fica vazio,
  * com chave nova, e a tela vai para o acompanhamento (RF17). `aoBairroNaoAtendido` reabre a
- * entrega com a mensagem do servidor.
+ * entrega com a mensagem do servidor; `aoPixIndisponivel` avisa que o PIX saiu (RF06, RF29).
  */
-export function useFinalizarPedido(slug: string, aoBairroNaoAtendido: (mensagem: string) => void) {
+interface AvisosDoEnvio {
+  readonly aoBairroNaoAtendido: (mensagem: string) => void;
+  readonly aoPixIndisponivel: () => void;
+}
+
+export function useFinalizarPedido(slug: string, { aoBairroNaoAtendido, aoPixIndisponivel }: AvisosDoEnvio) {
   const router = useRouter();
   const { itens, chaveIdempotencia, esvaziar } = useCarrinho();
   const [enviando, setEnviando] = useState(false);
@@ -46,6 +51,9 @@ export function useFinalizarPedido(slug: string, aoBairroNaoAtendido: (mensagem:
     }
     if (novos.bairro !== undefined) {
       aoBairroNaoAtendido(novos.bairro);
+    }
+    if (novos.pagamento !== undefined) {
+      aoPixIndisponivel();
     }
   }
 

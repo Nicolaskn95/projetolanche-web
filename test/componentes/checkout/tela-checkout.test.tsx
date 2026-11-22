@@ -553,6 +553,79 @@ describe('checkout: pagamento e envio (RF06, RF20, RF25, RNF10, seção 5.6)', (
     expect(screen.queryByRole('radio', { name: /PIX/u })).toBeNull();
   });
 
+  it('com a loja conectada ao PIX, PIX Online é a terceira forma e não pede troco (RF06)', async () => {
+    const usuario = abrirCheckout('lanche-do-ze', { pixDisponivel: true });
+    await ateOPagamento(usuario, null);
+
+    const formas = screen.getAllByRole('radio').map((rotulo) => rotulo.closest('label')?.textContent ?? '');
+    expect(formas).toHaveLength(3);
+    expect(formas[2]).toMatch(/PIX Online/u);
+
+    await usuario.click(screen.getByRole('radio', { name: /PIX Online/u }));
+    expect(screen.queryByLabelText('Troco para (opcional)')).toBeNull();
+  });
+
+  it('com PIX escolhido, envia só a forma pix', async () => {
+    const fetchSimulado = simularRespostasApi([201, { ...pedidoCriado, status: 'aguardando_pagamento' }]);
+    const usuario = abrirCheckout('lanche-do-ze', { pixDisponivel: true });
+    await ateOPagamento(usuario, /PIX Online/u);
+
+    await usuario.click(botaoFinalizar());
+
+    expect(corpoEnviado(fetchSimulado, 0).pagamento).toEqual({ forma: 'pix' });
+    expect(roteadorSimulado.replace).toHaveBeenCalledWith(`/lanche-do-ze/pedidos/${TOKEN_ACOMPANHAMENTO}`);
+    expect(carrinhoGuardado().itens).toEqual([]);
+  });
+
+  it('PIX_INDISPONIVEL recarrega, tira a opção PIX, mostra a mensagem e o próximo envio usa a mesma chave', async () => {
+    const fetchSimulado = simularRespostasApi(
+      [422, respostaErro('PIX_INDISPONIVEL', 'Esta loja não está aceitando PIX agora. Escolha outra forma de pagamento.')],
+      [201, pedidoCriado],
+    );
+    const usuario = abrirCheckout('lanche-do-ze', { pixDisponivel: true });
+    await ateOPagamento(usuario, /PIX Online/u);
+
+    await usuario.click(botaoFinalizar());
+
+    expect(roteadorSimulado.refresh).toHaveBeenCalled();
+    expect(screen.queryByRole('radio', { name: /PIX Online/u })).toBeNull();
+    expect(screen.getByRole('radio', { name: /Dinheiro/u })).toBeVisible();
+    expect(screen.getByText('Esta loja não está aceitando PIX agora. Escolha outra forma de pagamento.')).toBeVisible();
+
+    expect(screen.getByRole('radio', { name: /Dinheiro/u })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Cartão na entrega/u })).not.toBeChecked();
+    await usuario.click(botaoFinalizar());
+    expect(screen.getByText('Escolha a forma de pagamento.')).toBeVisible();
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+
+    await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
+    await usuario.click(botaoFinalizar());
+
+    expect(corpoEnviado(fetchSimulado, 1).chaveIdempotencia).toBe(CHAVE);
+    expect(corpoEnviado(fetchSimulado, 1).pagamento).toEqual({ forma: 'cartao_entrega' });
+  });
+
+  it('PROVEDOR_PIX_INDISPONIVEL mantém tudo e "Tentar de novo" reenvia com a mesma chave; trocar a forma segue possível', async () => {
+    const fetchSimulado = simularRespostasApi(
+      [503, respostaErro('PROVEDOR_PIX_INDISPONIVEL', 'Não foi possível gerar o PIX agora. Tente de novo ou escolha outra forma de pagamento.')],
+      [201, pedidoCriado],
+    );
+    const usuario = abrirCheckout('lanche-do-ze', { pixDisponivel: true });
+    await ateOPagamento(usuario, /PIX Online/u);
+
+    await usuario.click(botaoFinalizar());
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/Não foi possível gerar o PIX agora/u);
+    expect(screen.getByRole('radio', { name: /PIX Online/u })).toBeChecked();
+    expect(roteadorSimulado.refresh).not.toHaveBeenCalled();
+
+    await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(corpoEnviado(fetchSimulado, 1).chaveIdempotencia).toBe(CHAVE);
+    expect(corpoEnviado(fetchSimulado, 1).pagamento).toEqual({ forma: 'pix' });
+    expect(roteadorSimulado.replace).toHaveBeenCalled();
+  });
+
   it('Dinheiro pede o troco como opcional; Cartão na entrega não pede nada', async () => {
     const usuario = abrirCheckout();
     await ateOPagamento(usuario, /Dinheiro/u);

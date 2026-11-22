@@ -75,6 +75,8 @@ export interface ErrosPedido {
   readonly linhas: Readonly<Record<string, string>>;
   readonly bairro?: string;
   readonly troco?: string;
+  /** O PIX foi recusado (PIX_INDISPONIVEL): a mensagem fica junto das formas de pagamento. */
+  readonly pagamento?: string;
   /** Os dados da loja e do cardápio mudaram: relê do servidor. */
   readonly recarregar: boolean;
   /** Nada foi decidido sobre o pedido: enviar de novo, com a mesma chave, é seguro (RNF10). */
@@ -84,12 +86,13 @@ export interface ErrosPedido {
 export const SEM_ERROS_PEDIDO: ErrosPedido = { linhas: {}, recarregar: false, tentarDeNovo: false };
 
 /** Códigos cuja mensagem fica num campo do checkout, e não junto do botão. */
-const CAMPO_DO_CODIGO: Partial<Record<CodigoErro, 'bairro' | 'troco'>> = {
+const CAMPO_DO_CODIGO: Partial<Record<CodigoErro, 'bairro' | 'troco' | 'pagamento'>> = {
   BAIRRO_NAO_ATENDIDO: 'bairro',
+  PIX_INDISPONIVEL: 'pagamento',
   TROCO_INSUFICIENTE: 'troco',
 };
 
-const CODIGOS_RECARREGAR: ReadonlySet<CodigoErro> = new Set(['CARRINHO_DESATUALIZADO', 'LOJA_INDISPONIVEL']);
+const CODIGOS_RECARREGAR: ReadonlySet<CodigoErro> = new Set(['CARRINHO_DESATUALIZADO', 'LOJA_INDISPONIVEL', 'PIX_INDISPONIVEL']);
 
 const CAMPO_DE_LINHA = /^itens\.(\d+)$/u;
 

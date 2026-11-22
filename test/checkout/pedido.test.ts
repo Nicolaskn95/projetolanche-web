@@ -129,6 +129,24 @@ describe('errosDoPedido (seção 5.6)', () => {
     });
   });
 
+  it('PIX_INDISPONIVEL vai para o pagamento e pede para recarregar (RF06, RF29)', () => {
+    expect(errosDoPedido(erroApi('PIX_INDISPONIVEL', [], 422), enviados)).toEqual({
+      linhas: {},
+      pagamento: 'Mensagem de PIX_INDISPONIVEL.',
+      recarregar: true,
+      tentarDeNovo: false,
+    });
+  });
+
+  it('PROVEDOR_PIX_INDISPONIVEL mostra a mensagem e oferece tentar de novo com a mesma chave (RNF10)', () => {
+    expect(errosDoPedido(erroApi('PROVEDOR_PIX_INDISPONIVEL', [], 503), enviados)).toEqual({
+      geral: 'Mensagem de PROVEDOR_PIX_INDISPONIVEL.',
+      linhas: {},
+      recarregar: false,
+      tentarDeNovo: true,
+    });
+  });
+
   it('PEDIDO_MINIMO_NAO_ATINGIDO mostra a mensagem, sem tentar de novo', () => {
     expect(errosDoPedido(erroApi('PEDIDO_MINIMO_NAO_ATINGIDO', [], 422), enviados)).toEqual({
       geral: 'Mensagem de PEDIDO_MINIMO_NAO_ATINGIDO.',

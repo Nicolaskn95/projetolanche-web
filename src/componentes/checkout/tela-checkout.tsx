@@ -1,15 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 
 import { subtotal } from '@/carrinho/carrinho';
 import { useCarrinho } from '@/carrinho/provedor-carrinho';
-import { PAGAMENTO_INICIAL, pagamentoEscolhido } from '@/checkout/pagamento';
+import { pagamentoEscolhido } from '@/checkout/pagamento';
 import { situacaoDoEnvio, type DadosConcluidos } from '@/checkout/pedido';
 import { lerRegistroCliente } from '@/checkout/registro-cliente';
 import { useEntrega, type Entrega } from '@/checkout/use-entrega';
 import { useFinalizarPedido } from '@/checkout/use-finalizar-pedido';
+import { usePagamento } from '@/checkout/use-pagamento';
 import { Girador } from '@/componentes/base/girador';
 import { CabecalhoComVolta } from '@/componentes/cardapio/cabecalho-com-volta';
 import { ESTILO_ACAO_SECUNDARIA_LOJA } from '@/componentes/cardapio/estilos-loja';
@@ -57,12 +58,15 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
   const [cliente, setCliente] = useState<ClientePedidoEntrada | null>(null);
   const [entregaConcluida, setEntregaConcluida] = useState<EntregaPedidoEntrada | null>(null);
   const [avisoBairro, setAvisoBairro] = useState<string | null>(null);
-  const [pagamento, setPagamento] = useState(PAGAMENTO_INICIAL);
+  const { pagamento, setPagamento, pixRecusado, recusarPix } = usePagamento();
   const [errosPagamento, setErrosPagamento] = useState(SEM_ERROS);
   const entrega = useEntrega(slug, registro.enderecos);
-  const envio = useFinalizarPedido(slug, (mensagem) => {
-    setAvisoBairro(mensagem);
-    setEntregaConcluida(null);
+  const envio = useFinalizarPedido(slug, {
+    aoBairroNaoAtendido: (mensagem) => {
+      setAvisoBairro(mensagem);
+      setEntregaConcluida(null);
+    },
+    aoPixIndisponivel: recusarPix,
   });
 
   if (envio.criado) {
@@ -105,21 +109,29 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
         />
       </EtapaCheckout>
       <EtapaCheckout numero={3} titulo="Pagamento">
-        {entregaConcluida === null ? (
-          <p className="text-texto-suave">Conclua a entrega para escolher o pagamento.</p>
-        ) : (
-          <PagamentoPedido
-            estado={pagamento}
-            aoMudar={setPagamento}
-            erroForma={errosPagamento.campos.forma}
-            erroTroco={errosPagamento.campos.trocoPara === undefined ? envio.erros.troco : errosPagamento.campos.trocoPara}
-          />
-        )}
+        <PassoPagamento
+          liberado={entregaConcluida !== null}
+          estado={pagamento}
+          aoMudar={setPagamento}
+          pixDisponivel={loja.pixDisponivel && !pixRecusado}
+          erroForma={errosPagamento.campos.forma}
+          avisoPix={envio.erros.pagamento}
+          erroTroco={errosPagamento.campos.trocoPara === undefined ? envio.erros.troco : errosPagamento.campos.trocoPara}
+        />
       </EtapaCheckout>
       <ResumoDoPedido itens={itens} entrega={entrega.estado} avisos={envio.erros.linhas} aoRemover={remover} />
       <FinalizarPedido situacao={situacao} loja={loja} enviando={envio.enviando} erros={envio.erros} aoFinalizar={aoFinalizar} />
     </>
   );
+}
+
+type PropriedadesPassoPagamento = ComponentProps<typeof PagamentoPedido> & { readonly liberado: boolean };
+
+function PassoPagamento({ liberado, ...propriedades }: PropriedadesPassoPagamento) {
+  if (!liberado) {
+    return <p className="text-texto-suave">Conclua a entrega para escolher o pagamento.</p>;
+  }
+  return <PagamentoPedido {...propriedades} />;
 }
 
 function CarrinhoVazio({ slug }: { readonly slug: string }) {
