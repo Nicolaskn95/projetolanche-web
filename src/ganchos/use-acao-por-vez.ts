@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { CodigoErro } from '@/contratos';
 import { temCodigo } from '@/servicos/api/erro-api';
@@ -22,22 +22,37 @@ export function useAcaoPorVez(aoFalhar?: (erro: unknown) => void) {
   const { chamarAutenticado } = useSessao();
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<AvisoAcao>({});
+  const emAndamento = useRef(false);
 
-  /** Chama a API; no sucesso, `aoConcluir` aplica a resposta e diz o anúncio. */
+  /**
+   * Chama a API; no sucesso, `aoConcluir` aplica a resposta e diz o anúncio.
+   * `aoFalharLocal` pode assumir o erro (ex: dentro de um diálogo) retornando `true`, sem
+   * duplicar o alerta fora dele nem acionar `aoFalhar`.
+   */
   async function executar<R>(
     chamada: (tokenAcesso: string) => Promise<R>,
     aoConcluir: (resposta: R) => string,
+    aoFalharLocal?: (erro: unknown) => boolean,
   ): Promise<boolean> {
+    if (emAndamento.current) {
+      return false;
+    }
+    emAndamento.current = true;
     setOcupado(true);
     setAviso({ anuncio: 'Salvando…' });
     try {
       setAviso({ anuncio: aoConcluir(await chamarAutenticado(chamada)) });
       return true;
     } catch (erro) {
-      setAviso({ erro: mensagemDoErro(erro) });
-      aoFalhar?.(erro);
+      if (aoFalharLocal?.(erro)) {
+        setAviso({});
+      } else {
+        setAviso({ erro: mensagemDoErro(erro) });
+        aoFalhar?.(erro);
+      }
       return false;
     } finally {
+      emAndamento.current = false;
       setOcupado(false);
     }
   }

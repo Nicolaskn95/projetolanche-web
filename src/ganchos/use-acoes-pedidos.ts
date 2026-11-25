@@ -39,7 +39,11 @@ export function useAcoesPedidos(
   const { executar, ...resto } = useAcaoPorVez(recarregarNoCodigo('TRANSICAO_STATUS_INVALIDA', recarregar));
   const [foco, setFoco] = useState<Foco | null>(null);
 
-  function avancar(pedido: PedidoPainel, entrada: AvancarStatusPedidoEntrada) {
+  function avancar(
+    pedido: PedidoPainel,
+    entrada: AvancarStatusPedidoEntrada,
+    aoFalharLocal?: (erro: unknown) => boolean,
+  ) {
     return executar(
       (token) => avancarStatusPedido(token, pedido.id, entrada),
       (salvo) => {
@@ -47,6 +51,7 @@ export function useAcoesPedidos(
         setFoco({ pedidoId: salvo.id });
         return `Pedido #${salvo.numero} foi para ${ROTULOS_STATUS_PEDIDO[salvo.status]}.`;
       },
+      aoFalharLocal,
     );
   }
 

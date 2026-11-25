@@ -59,6 +59,14 @@ export function entradaDoAvanco({ proximoStatus }: AcoesPedidoPainel): AvancarSt
   return resultado.success ? resultado.data : null;
 }
 
+/**
+ * No Delivery com próximo status `saiu_para_entrega`, avançar abre a escolha do entregador (RF28).
+ * Todos os outros avanços (inclusive `pronto_para_retirada` na Retirada) seguem direto sem escolha.
+ */
+export function exigeEscolhaDeEntregador(pedido: Pick<PedidoPainel, 'tipo' | 'acoes'>): boolean {
+  return pedido.tipo === 'delivery' && pedido.acoes.proximoStatus === 'saiu_para_entrega';
+}
+
 /** Rua, número e, se houver, complemento: "Avenida Paulista, 1000, Apto 12". */
 export function ruaDoEndereco({ logradouro, numero, complemento }: EnderecoEntrega): string {
   return [logradouro, numero, complemento].filter((parte) => parte !== null).join(', ');

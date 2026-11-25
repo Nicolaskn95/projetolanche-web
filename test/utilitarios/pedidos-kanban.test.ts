@@ -5,6 +5,7 @@ import {
   colunasDoKanban,
   comPedidoAtual,
   entradaDoAvanco,
+  exigeEscolhaDeEntregador,
   pagamentoParaLer,
   ruaDoEndereco,
 } from '@/utilitarios/pedidos-kanban';
@@ -112,5 +113,30 @@ describe('entradaDoAvanco', () => {
   it('sem próximo status, ou com um destino que não é de avanço, não há avanço', () => {
     expect(entradaDoAvanco(pedidoPainelConcluido.acoes)).toBeNull();
     expect(entradaDoAvanco({ ...pedidoPainelNovo.acoes, proximoStatus: 'recusado' })).toBeNull();
+  });
+});
+
+describe('exigeEscolhaDeEntregador', () => {
+  it('exige escolha só no Delivery com próximo status saiu_para_entrega', () => {
+    expect(exigeEscolhaDeEntregador(pedidoPainelEmPreparo)).toBe(true);
+    expect(
+      exigeEscolhaDeEntregador({
+        tipo: 'delivery',
+        acoes: { ...pedidoPainelNovo.acoes, proximoStatus: 'confirmado' },
+      }),
+    ).toBe(false);
+    expect(
+      exigeEscolhaDeEntregador({
+        tipo: 'retirada',
+        acoes: { ...pedidoPainelEmPreparo.acoes, proximoStatus: 'pronto_para_retirada' },
+      }),
+    ).toBe(false);
+    expect(
+      exigeEscolhaDeEntregador({
+        tipo: 'retirada',
+        acoes: { ...pedidoPainelEmPreparo.acoes, proximoStatus: 'saiu_para_entrega' },
+      }),
+    ).toBe(false);
+    expect(exigeEscolhaDeEntregador(pedidoPainelConcluido)).toBe(false);
   });
 });

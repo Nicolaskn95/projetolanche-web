@@ -11,6 +11,7 @@ import {
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
+import { entregadorJoao } from '../apoio/entregas';
 import { pedidoPainelEmPreparo, pedidoPainelNovo } from '../apoio/pedidos';
 
 const id = pedidoPainelNovo.id;
@@ -43,6 +44,36 @@ const servicos = [
     metodo: 'POST',
     caminho: `/api/painel/pedidos/${id}/status`,
     corpoEnviado: { status: 'confirmado' },
+  },
+  {
+    nome: 'avancarStatusPedido com entregadorId',
+    chamar: () =>
+      avancarStatusPedido('token-acesso', pedidoPainelEmPreparo.id, {
+        status: 'saiu_para_entrega',
+        entregadorId: entregadorJoao.id,
+      }),
+    resposta: {
+      ...pedidoPainelEmPreparo,
+      status: 'saiu_para_entrega',
+      entregador: { id: entregadorJoao.id, nome: entregadorJoao.nome },
+    },
+    foraDoContrato: { ...pedidoPainelEmPreparo, entregador: undefined },
+    metodo: 'POST',
+    caminho: `/api/painel/pedidos/${pedidoPainelEmPreparo.id}/status`,
+    corpoEnviado: { status: 'saiu_para_entrega', entregadorId: entregadorJoao.id },
+  },
+  {
+    nome: 'avancarStatusPedido sem entregador (entregadorId null)',
+    chamar: () =>
+      avancarStatusPedido('token-acesso', pedidoPainelEmPreparo.id, {
+        status: 'saiu_para_entrega',
+        entregadorId: null,
+      }),
+    resposta: { ...pedidoPainelEmPreparo, status: 'saiu_para_entrega', entregador: null },
+    foraDoContrato: { ...pedidoPainelEmPreparo, entregador: { id: 'invalido', nome: 'X' } },
+    metodo: 'POST',
+    caminho: `/api/painel/pedidos/${pedidoPainelEmPreparo.id}/status`,
+    corpoEnviado: { status: 'saiu_para_entrega', entregadorId: null },
   },
   {
     nome: 'recusarPedido',
