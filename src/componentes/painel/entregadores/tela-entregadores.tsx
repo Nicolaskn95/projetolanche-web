@@ -1,0 +1,106 @@
+'use client';
+
+import { useId, useRef, useState } from 'react';
+
+import type { Entregador, ListaEntregadores } from '@/contratos';
+import { recarregarNoCodigo, useAcaoPorVez } from '@/ganchos/use-acao-por-vez';
+import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
+import { alterarAtivoEntregador, listarEntregadores } from '@/servicos/entregadores.servico';
+import { comItemSalvo } from '@/utilitarios/lista';
+
+import { ListaVazia, SecaoCardapio } from '../cardapio/secao-cardapio';
+import { TelaDoPainel } from '../tela-do-painel';
+import { FormularioEntregador } from './formulario-entregador';
+import { LinhaEntregador } from './linha-entregador';
+
+const TITULO_LISTA = 'Entregadores da loja';
+
+interface PropriedadesEntregadoresDaLoja {
+  readonly entregadores: readonly Entregador[];
+  readonly acoes: AcoesRecurso<ListaEntregadores>;
+}
+
+/** O cadastro de um entregador novo e a lista, na ordem de cadastro em que a API a devolveu. */
+function EntregadoresDaLoja({ entregadores, acoes: { atualizar, recarregar } }: PropriedadesEntregadoresDaLoja) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const idNovo = useId();
+  // Cada cadastro troca o formulário por um novo, vazio e com o foco, pronto para o próximo.
+  const [cadastrados, setCadastrados] = useState(0);
+  const { ocupado, aviso, executar, anunciar } = useAcaoPorVez(
+    recarregarNoCodigo('ENTREGADOR_NAO_ENCONTRADO', recarregar),
+  );
+
+  function guardar(entregador: Entregador) {
+    atualizar((lista) => ({ entregadores: comItemSalvo(lista.entregadores, entregador) }));
+  }
+
+  function alterarAtivo({ id, nome, ativo }: Entregador) {
+    void executar(
+      (token) => alterarAtivoEntregador(token, id, { ativo: !ativo }),
+      (salvo) => {
+        guardar(salvo);
+        return `${nome} agora está ${salvo.ativo ? 'ativo' : 'inativo'}.`;
+      },
+    );
+  }
+
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
+      <section
+        aria-labelledby={idNovo}
+        className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8 lg:sticky lg:top-6 lg:order-last"
+      >
+        <div className="flex flex-col gap-1.5">
+          <h2 id={idNovo} className="font-titulo text-xl font-bold tracking-tight md:text-2xl">
+            Novo entregador
+          </h2>
+          <p className="max-w-prose text-base leading-relaxed text-texto-suave">
+            Cadastre o motoboy com o WhatsApp dele. Ele nasce ativo e já pode ser escolhido ao despachar um pedido.
+          </p>
+        </div>
+        <FormularioEntregador
+          key={cadastrados}
+          focarAoAbrir={cadastrados > 0}
+          aoConcluir={(novo) => {
+            guardar(novo);
+            anunciar(`${novo.nome} foi cadastrado.`);
+            setCadastrados((quantidade) => quantidade + 1);
+          }}
+        />
+      </section>
+
+      <SecaoCardapio
+        titulo={TITULO_LISTA}
+        descricao="Só entregador ativo aparece para ser escolhido ao despachar. Desativar não muda pedido algum."
+        aviso={aviso}
+        refTitulo={titulo}
+      >
+        {entregadores.length === 0 ? (
+          <ListaVazia titulo="Nenhum entregador cadastrado." texto="Cadastre o primeiro para despachar pedidos com ele." />
+        ) : (
+          <ul aria-label={TITULO_LISTA} className="flex flex-col gap-2">
+            {entregadores.map((entregador) => (
+              <LinhaEntregador key={entregador.id} entregador={entregador} ocupado={ocupado} aoAlterarAtivo={alterarAtivo} />
+            ))}
+          </ul>
+        )}
+      </SecaoCardapio>
+    </div>
+  );
+}
+
+const TEXTOS_TELA = {
+  titulo: 'Entregadores',
+  descricao: 'Os motoboys da loja e quem pode receber os pedidos para entrega.',
+  textoCarregando: 'Carregando os entregadores…',
+  tituloFalha: 'Não foi possível abrir os entregadores',
+} as const;
+
+/** Entregadores da loja (RF28): cadastro, ativar e desativar. */
+export function TelaEntregadores() {
+  return (
+    <TelaDoPainel {...TEXTOS_TELA} buscar={listarEntregadores}>
+      {(lista, acoes) => <EntregadoresDaLoja entregadores={lista.entregadores} acoes={acoes} />}
+    </TelaDoPainel>
+  );
+}
