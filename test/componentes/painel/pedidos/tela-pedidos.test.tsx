@@ -15,6 +15,7 @@ import {
   simularRespostasApi,
 } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
+import { entregadorJoao, entregadorPedro } from '../../../apoio/entregas';
 import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo, pedidoPainelPixPago } from '../../../apoio/pedidos';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
@@ -463,5 +464,304 @@ describe('TelaPedidos: carregando e falha', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
 
     expect(await screen.findByRole('listitem', { name: 'Pedido #12' })).toBeInTheDocument();
+  });
+});
+
+describe('TelaPedidos: despacho com entregador (RF28)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  const entregadorMaria = {
+    id: 'e1b2c3d4e5f6a7b8c9d0e1f2',
+    nome: 'Maria Entrega',
+    whatsapp: '11912345678',
+    ativo: true,
+  };
+
+  const acoesSaiu = { proximoStatus: 'concluido', podeRecusar: false, podeCancelar: true } as const;
+
+  it('Delivery com próximo status saiu_para_entrega lista ativos e "Sem entregador", exige escolha e mostra o nome no cartão', async () => {
+    const despachado: PedidoPainel = {
+      ...pedidoPainelEmPreparo,
+      status: 'saiu_para_entrega',
+      acoes: acoesSaiu,
+      entregador: { id: entregadorJoao.id, nome: entregadorJoao.nome },
+    };
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelEmPreparo],
+      [200, { entregadores: [entregadorJoao, entregadorPedro, entregadorMaria] }],
+      [200, despachado],
+    );
+
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    const radioJoao = await dialogo.findByRole('radio', { name: /João Motoboy/u });
+    expect(dialogo.getAllByRole('radio')).toHaveLength(3);
+    expect(dialogo.getByRole('radio', { name: /Maria Entrega/u })).toBeInTheDocument();
+    expect(dialogo.getByRole('radio', { name: /Sem entregador/u })).toBeInTheDocument();
+    expect(dialogo.queryByText('Pedro Veloz')).toBeNull();
+    expect(radioJoao).toHaveFocus();
+    expect(radioJoao).not.toBeChecked();
+
+    // Tentar confirmar sem escolher mostra erro local, foca o primeiro rádio e não chama a API.
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolha um entregador ou selecione "Sem entregador".');
+    expect(radioJoao).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
+
+    await userEvent.click(radioJoao);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+
+    expect(await screen.findByText('Pedido #13 foi para Saiu para Entrega.')).toBeInTheDocument();
+    expect(envio(fetchSimulado, 3)).toEqual({ caminho: '/api/painel/entregadores', metodo: 'GET', corpo: undefined });
+    expect(envio(fetchSimulado, 4)).toEqual({
+      caminho: `/api/painel/pedidos/${pedidoPainelEmPreparo.id}/status`,
+      metodo: 'POST',
+      corpo: { status: 'saiu_para_entrega', entregadorId: entregadorJoao.id },
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(numerosNaColuna('Em Preparo')).toEqual([]);
+    expect(numerosNaColuna('Saiu / Pronto')).toEqual(['Pedido #13']);
+    expect(within(cartao(13)).getByText('Entregador: João Motoboy')).toBeInTheDocument();
+    expect(cartao(13)).toHaveFocus();
+  });
+
+  it('escolher "Sem entregador" quando há ativos envia entregadorId null e não exibe entregador no cartão', async () => {
+    const despachado: PedidoPainel = {
+      ...pedidoPainelEmPreparo,
+      status: 'saiu_para_entrega',
+      acoes: acoesSaiu,
+      entregador: null,
+    };
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelEmPreparo],
+      [200, { entregadores: [entregadorJoao] }],
+      [200, despachado],
+    );
+
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    await userEvent.click(await dialogo.findByRole('radio', { name: /Sem entregador/u }));
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+
+    expect(await screen.findByText('Pedido #13 foi para Saiu para Entrega.')).toBeInTheDocument();
+    expect(envio(fetchSimulado, 4).corpo).toEqual({ status: 'saiu_para_entrega', entregadorId: null });
+    expect(numerosNaColuna('Saiu / Pronto')).toEqual(['Pedido #13']);
+    expect(within(cartao(13)).queryByText(/^Entregador:/u)).toBeNull();
+  });
+
+  it('sem entregador ativo, mostra só "Sem entregador" e o link para /painel/entregadores', async () => {
+    const despachado: PedidoPainel = {
+      ...pedidoPainelEmPreparo,
+      status: 'saiu_para_entrega',
+      acoes: acoesSaiu,
+      entregador: null,
+    };
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelEmPreparo],
+      [200, { entregadores: [entregadorPedro] }],
+      [200, despachado],
+    );
+
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    const semEntregador = await dialogo.findByRole('radio', { name: /Sem entregador/u });
+    expect(dialogo.getAllByRole('radio')).toHaveLength(1);
+    expect(semEntregador).toBeChecked();
+    expect(dialogo.getByRole('link', { name: 'Gerenciar entregadores' })).toHaveAttribute('href', '/painel/entregadores');
+
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+
+    expect(await screen.findByText('Pedido #13 foi para Saiu para Entrega.')).toBeInTheDocument();
+    expect(envio(fetchSimulado, 4).corpo).toEqual({ status: 'saiu_para_entrega', entregadorId: null });
+  });
+
+  it('Retirada com próximo status pronto_para_retirada envia só { status }, sem abrir a escolha', async () => {
+    const retiradaEmPreparo: PedidoPainel = {
+      ...pedidoPainelNovo,
+      status: 'em_preparo',
+      acoes: { proximoStatus: 'pronto_para_retirada', podeRecusar: false, podeCancelar: true },
+    };
+    const prontoRetirada: PedidoPainel = {
+      ...retiradaEmPreparo,
+      status: 'pronto_para_retirada',
+      acoes: acoesSaiu,
+    };
+    const fetchSimulado = await abrirTela([retiradaEmPreparo], [200, prontoRetirada]);
+
+    await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Pronto para Retirada' }));
+
+    expect(await screen.findByText('Pedido #12 foi para Pronto para Retirada.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(envio(fetchSimulado, 3)).toEqual({
+      caminho: `/api/painel/pedidos/${pedidoPainelNovo.id}/status`,
+      metodo: 'POST',
+      corpo: { status: 'pronto_para_retirada' },
+    });
+    expect(numerosNaColuna('Saiu / Pronto')).toEqual(['Pedido #12']);
+  });
+
+  it('ENTREGADOR_INATIVO mostra a mensagem, relê entregadores, desmarca o inativo e mantém a escolha aberta', async () => {
+    const despachadoMaria: PedidoPainel = {
+      ...pedidoPainelEmPreparo,
+      status: 'saiu_para_entrega',
+      acoes: acoesSaiu,
+      entregador: { id: entregadorMaria.id, nome: entregadorMaria.nome },
+    };
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelEmPreparo],
+      [200, { entregadores: [entregadorJoao, entregadorMaria] }],
+      [422, respostaErro('ENTREGADOR_INATIVO', 'Este entregador está desativado. Escolha outro.')],
+      [200, { entregadores: [{ ...entregadorJoao, ativo: false }, entregadorMaria] }],
+      [200, despachadoMaria],
+    );
+
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    await userEvent.click(await dialogo.findByRole('radio', { name: /João Motoboy/u }));
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este entregador está desativado. Escolha outro.');
+    await vi.waitFor(() => expect(dialogo.queryByText('João Motoboy')).toBeNull());
+    expect(envio(fetchSimulado, 5)).toEqual({ caminho: '/api/painel/entregadores', metodo: 'GET', corpo: undefined });
+    const radioMaria = dialogo.getByRole('radio', { name: /Maria Entrega/u });
+    expect(radioMaria).not.toBeChecked();
+
+    // A escolha perdida do entregador inativo obriga selecionar outro antes de reenviar.
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolha um entregador ou selecione "Sem entregador".');
+    expect(fetchSimulado).toHaveBeenCalledTimes(6);
+
+    await userEvent.click(radioMaria);
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+
+    expect(await screen.findByText('Pedido #13 foi para Saiu para Entrega.')).toBeInTheDocument();
+    expect(within(cartao(13)).getByText('Entregador: Maria Entrega')).toBeInTheDocument();
+  });
+
+  it('ENTREGADOR_NAO_ENCONTRADO mostra a mensagem, relê entregadores e mantém aberta; Voltar fecha sem deixar alerta no Kanban', async () => {
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelEmPreparo],
+      [200, { entregadores: [entregadorJoao] }],
+      [404, respostaErro('ENTREGADOR_NAO_ENCONTRADO', 'Entregador não encontrado.')],
+      [200, { entregadores: [] }],
+    );
+
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    await userEvent.click(await dialogo.findByRole('radio', { name: /João Motoboy/u }));
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Entregador não encontrado.');
+    await vi.waitFor(() => expect(dialogo.queryByText('João Motoboy')).toBeNull());
+    expect(envio(fetchSimulado, 5).caminho).toBe('/api/painel/entregadores');
+    expect(dialogo.getByRole('link', { name: 'Gerenciar entregadores' })).toHaveAttribute('href', '/painel/entregadores');
+    // Depois de perder o entregador escolhido, "Sem entregador" não fica marcado sozinho por engano.
+    expect(dialogo.getByRole('radio', { name: /Sem entregador/u })).not.toBeChecked();
+
+    await userEvent.click(dialogo.getByRole('button', { name: 'Voltar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('TRANSICAO_STATUS_INVALIDA no despacho fecha o diálogo, relê os pedidos e mostra o erro no Kanban', async () => {
+    const jaSaiu: PedidoPainel = {
+      ...pedidoPainelEmPreparo,
+      status: 'saiu_para_entrega',
+      acoes: acoesSaiu,
+      entregador: { id: entregadorJoao.id, nome: entregadorJoao.nome },
+    };
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelEmPreparo],
+      [200, { entregadores: [entregadorJoao] }],
+      [422, respostaErro('TRANSICAO_STATUS_INVALIDA', 'O pedido já está Saiu para Entrega.')],
+      [200, { pedidos: [jaSaiu] }],
+    );
+
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    await userEvent.click(await dialogo.findByRole('radio', { name: /João Motoboy/u }));
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('O pedido já está Saiu para Entrega.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(envio(fetchSimulado, 5)).toMatchObject({ caminho: '/api/painel/pedidos', metodo: 'GET' });
+    await vi.waitFor(() => expect(numerosNaColuna('Saiu / Pronto')).toEqual(['Pedido #13']));
+    expect(within(cartao(13)).getByText('Entregador: João Motoboy')).toBeInTheDocument();
+  });
+
+  it('mostra erro e deixa tentar de novo ao falhar a leitura dos entregadores; falha de rede no envio mantém o diálogo aberto sem reler entregadores', async () => {
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelEmPreparo],
+      FALHA_DE_REDE,
+      [200, { entregadores: [entregadorJoao] }],
+      FALHA_DE_REDE,
+    );
+
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível concluir agora.');
+
+    await userEvent.click(dialogo.getByRole('button', { name: 'Tentar de novo' }));
+    await userEvent.click(await dialogo.findByRole('radio', { name: /João Motoboy/u }));
+    await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível concluir agora.');
+    expect(screen.getByRole('dialog', { name: 'Despachar o pedido #13' })).toBeInTheDocument();
+    expect(fetchSimulado).toHaveBeenCalledTimes(6);
+  });
+
+  it('mostra carregamento enquanto busca entregadores, fecha ao clicar em Voltar e pode abrir de novo', async () => {
+    const fetchSimulado = await abrirTela(
+      [pedidoPainelEmPreparo],
+      [200, { entregadores: [entregadorJoao] }],
+      [200, { entregadores: [entregadorJoao] }],
+    );
+    let resolver!: (resposta: Response) => void;
+    const fetchPendente = vi.fn(() => new Promise<Response>((resolve) => (resolver = resolve)));
+    vi.stubGlobal('fetch', fetchPendente);
+
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    expect(dialogo.getByText('Carregando os entregadores…')).toBeInTheDocument();
+
+    await userEvent.click(dialogo.getByRole('button', { name: 'Voltar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    resolver(new Response(JSON.stringify({ entregadores: [entregadorJoao] }), { status: 200 }));
+
+    // Ao abrir de novo, remonta o diálogo e busca os entregadores novamente.
+    vi.stubGlobal('fetch', fetchSimulado);
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+    const reaberto = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    expect(await reaberto.findByRole('radio', { name: /João Motoboy/u })).toBeInTheDocument();
+  });
+
+  it('RNF10: toque duplo em confirmar envia apenas um avanço e trava o botão enquanto despacha', async () => {
+    const despachado: PedidoPainel = {
+      ...pedidoPainelEmPreparo,
+      status: 'saiu_para_entrega',
+      acoes: acoesSaiu,
+      entregador: { id: entregadorJoao.id, nome: entregadorJoao.nome },
+    };
+    await abrirTela([pedidoPainelEmPreparo], [200, { entregadores: [entregadorJoao] }]);
+    await userEvent.click(within(cartao(13)).getByRole('button', { name: 'Marcar como Saiu para Entrega' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Despachar o pedido #13' }));
+    await userEvent.click(await dialogo.findByRole('radio', { name: /João Motoboy/u }));
+
+    let resolver!: (resposta: Response) => void;
+    const fetchEnvio = vi.fn(() => new Promise<Response>((resolve) => (resolver = resolve)));
+    vi.stubGlobal('fetch', fetchEnvio);
+
+    await userEvent.dblClick(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
+
+    expect(fetchEnvio).toHaveBeenCalledTimes(1);
+    expect(dialogo.getByRole('button', { name: 'Despachando…' })).toBeDisabled();
+
+    resolver(new Response(JSON.stringify(despachado), { status: 200 }));
+    expect(await screen.findByText('Pedido #13 foi para Saiu para Entrega.')).toBeInTheDocument();
+    expect(within(cartao(13)).getByText('Entregador: João Motoboy')).toBeInTheDocument();
   });
 });

@@ -15,9 +15,10 @@ import type { Encerramento } from '@/ganchos/use-acoes-pedidos';
 import { horaNaLoja } from '@/utilitarios/data-hora-loja';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { formatarTelefone } from '@/utilitarios/formatar-contato';
-import { entradaDoAvanco, pagamentoParaLer, ruaDoEndereco, temPixPago } from '@/utilitarios/pedidos-kanban';
+import { entradaDoAvanco, exigeEscolhaDeEntregador, pagamentoParaLer, ruaDoEndereco, temPixPago } from '@/utilitarios/pedidos-kanban';
 
 import { BotaoLinha } from '../cardapio/botao-linha';
+import { DialogoDespacho } from './dialogo-despacho';
 import { DialogoMotivo } from './dialogo-motivo';
 
 interface PropriedadesCartaoPedido {
@@ -28,7 +29,10 @@ interface PropriedadesCartaoPedido {
   readonly erro: string | undefined;
   /** O cartão recebe o foco ao aparecer (ele acabou de mudar de coluna). */
   readonly focar: boolean;
-  readonly aoAvancar: (entrada: AvancarStatusPedidoEntrada) => void;
+  readonly aoAvancar: (
+    entrada: AvancarStatusPedidoEntrada,
+    aoFalharLocal?: (erro: unknown) => boolean,
+  ) => Promise<boolean>;
   readonly aoEncerrar: (tipo: Encerramento, entrada: MotivoPedidoEntrada) => void;
 }
 
@@ -44,18 +48,93 @@ function Parte({ children }: { readonly children: ReactNode }) {
   return <div className="flex flex-col gap-0.5 border-t border-dashed border-borda pt-3 text-sm">{children}</div>;
 }
 
-function Entrega({ endereco }: { readonly endereco: EnderecoEntrega | null }) {
-  if (endereco === null) {
-    return <p className="font-semibold">Retirada na loja</p>;
-  }
+function Entrega({
+  endereco,
+  entregador,
+}: {
+  readonly endereco: EnderecoEntrega | null;
+  readonly entregador: PedidoPainel['entregador'];
+}) {
   return (
     <>
-      <p className="font-semibold break-words">{ruaDoEndereco(endereco)}</p>
-      <p className="break-words">
-        {endereco.bairro}, {endereco.cidade}
-      </p>
-      {endereco.pontoReferencia !== null && (
-        <p className="break-words text-texto-suave">Ref.: {endereco.pontoReferencia}</p>
+      {endereco === null ? (
+        <p className="font-semibold">Retirada na loja</p>
+      ) : (
+        <>
+          <p className="font-semibold break-words">{ruaDoEndereco(endereco)}</p>
+          <p className="break-words">
+            {endereco.bairro}, {endereco.cidade}
+          </p>
+          {endereco.pontoReferencia !== null && (
+            <p className="break-words text-texto-suave">Ref.: {endereco.pontoReferencia}</p>
+          )}
+        </>
+      )}
+      {entregador !== null && <p className="mt-1 font-semibold break-words">Entregador: {entregador.nome}</p>}
+    </>
+  );
+}
+
+interface PropriedadesAcoesCartao {
+  readonly pedido: PedidoPainel;
+  readonly ocupado: boolean;
+  readonly erro: string | undefined;
+  readonly aoAvancar: PropriedadesCartaoPedido['aoAvancar'];
+  readonly aoEncerrar: PropriedadesCartaoPedido['aoEncerrar'];
+}
+
+/** Os botões de ação do cartão (avançar, recusar e cancelar) e os diálogos que eles abrem. */
+function AcoesCartao({ pedido, ocupado, erro, aoAvancar, aoEncerrar }: PropriedadesAcoesCartao) {
+  const [encerrando, setEncerrando] = useState<Encerramento | null>(null);
+  const [despachando, setDespachando] = useState(false);
+  const avanco = entradaDoAvanco(pedido.acoes);
+
+  return (
+    <>
+      {/* Sem ação nenhuma (ex: concluído), a caixa vazia não ocupa espaço. */}
+      <div className="flex flex-col gap-2 empty:hidden">
+        {avanco !== null && (
+          <Botao
+            disabled={ocupado}
+            onClick={() => (exigeEscolhaDeEntregador(pedido) ? setDespachando(true) : void aoAvancar(avanco))}
+            className={ESTILO_BOTAO_CARTAO}
+          >
+            Marcar como {ROTULOS_STATUS_PEDIDO[avanco.status]}
+          </Botao>
+        )}
+        {pedido.acoes.podeRecusar && (
+          <BotaoLinha travado={ocupado} className={ESTILO_BOTAO_CARTAO} onClick={() => setEncerrando('recusa')}>
+            Recusar
+          </BotaoLinha>
+        )}
+        {pedido.acoes.podeCancelar && (
+          <BotaoLinha travado={ocupado} className={ESTILO_BOTAO_CARTAO} onClick={() => setEncerrando('cancelamento')}>
+            Cancelar
+          </BotaoLinha>
+        )}
+      </div>
+
+      {despachando && (
+        <DialogoDespacho
+          numero={pedido.numero}
+          ocupado={ocupado}
+          aoConfirmar={(entregadorId, aoFalharLocal) =>
+            aoAvancar({ status: 'saiu_para_entrega', entregadorId }, aoFalharLocal)
+          }
+          aoFechar={() => setDespachando(false)}
+        />
+      )}
+
+      {encerrando !== null && (
+        <DialogoMotivo
+          numero={pedido.numero}
+          tipo={encerrando}
+          comEstorno={temPixPago(pedido)}
+          ocupado={ocupado}
+          erro={erro}
+          aoEnviar={(entrada) => aoEncerrar(encerrando, entrada)}
+          aoFechar={() => setEncerrando(null)}
+        />
       )}
     </>
   );
@@ -63,12 +142,11 @@ function Entrega({ endereco }: { readonly endereco: EnderecoEntrega | null }) {
 
 /**
  * Um pedido no Kanban, com o que o RF09 pede para preparar e entregar sem abrir nada: número,
- * cliente, itens com observações, endereço ou Retirada, pagamento e troco ("troco para" e a levar), hora do pedido, e o total. Os botões
- * saem de `acoes`, calculadas no servidor (seção 5.1); recusar e cancelar pedem o motivo (RF26).
+ * cliente, itens com observações, endereço ou Retirada, entregador atribuído (RF28), pagamento e
+ * troco ("troco para" e a levar), hora do pedido e o total. Os botões saem de `acoes`, calculadas
+ * no servidor (seção 5.1); recusar e cancelar pedem o motivo (RF26).
  */
 export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerrar }: PropriedadesCartaoPedido) {
-  const [encerrando, setEncerrando] = useState<Encerramento | null>(null);
-  const avanco = entradaDoAvanco(pedido.acoes);
   const pagamento = pagamentoParaLer(pedido.pagamento);
   const nome = `Pedido #${pedido.numero}`;
 
@@ -100,7 +178,7 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
         </ul>
       </Parte>
       <Parte>
-        <Entrega endereco={pedido.endereco} />
+        <Entrega endereco={pedido.endereco} entregador={pedido.entregador} />
       </Parte>
       <Parte>
         <p className="font-semibold">{pagamento.forma}</p>
@@ -109,36 +187,13 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
         {pagamento.troco !== null && <p>{pagamento.troco}</p>}
       </Parte>
 
-      {/* Sem ação nenhuma (ex: concluído), a caixa vazia não ocupa espaço. */}
-      <div className="flex flex-col gap-2 empty:hidden">
-          {avanco !== null && (
-            <Botao disabled={ocupado} onClick={() => aoAvancar(avanco)} className={ESTILO_BOTAO_CARTAO}>
-              Marcar como {ROTULOS_STATUS_PEDIDO[avanco.status]}
-            </Botao>
-          )}
-          {pedido.acoes.podeRecusar && (
-            <BotaoLinha travado={ocupado} className={ESTILO_BOTAO_CARTAO} onClick={() => setEncerrando('recusa')}>
-              Recusar
-            </BotaoLinha>
-          )}
-          {pedido.acoes.podeCancelar && (
-            <BotaoLinha travado={ocupado} className={ESTILO_BOTAO_CARTAO} onClick={() => setEncerrando('cancelamento')}>
-              Cancelar
-            </BotaoLinha>
-          )}
-      </div>
-
-      {encerrando !== null && (
-        <DialogoMotivo
-          numero={pedido.numero}
-          tipo={encerrando}
-          comEstorno={temPixPago(pedido)}
-          ocupado={ocupado}
-          erro={erro}
-          aoEnviar={(entrada) => aoEncerrar(encerrando, entrada)}
-          aoFechar={() => setEncerrando(null)}
-        />
-      )}
+      <AcoesCartao
+        pedido={pedido}
+        ocupado={ocupado}
+        erro={erro}
+        aoAvancar={aoAvancar}
+        aoEncerrar={aoEncerrar}
+      />
     </li>
   );
 }

@@ -10,6 +10,7 @@ import { ProvedorSessao } from '@/sessao/provedor-sessao';
 import { ContextoAudioFalso, ultimoContextoAudio } from '../../../apoio/audio';
 import { chamadaFeita, configurarBaseApi, type RespostaSimulada, simularRespostasApi, URL_API_TESTE } from '../../../apoio/api';
 import { sessaoLojista } from '../../../apoio/autenticacao';
+import { entregadorJoao } from '../../../apoio/entregas';
 import { pedidoPainelEmPreparo, pedidoPainelNovo, pedidoPainelPixPago } from '../../../apoio/pedidos';
 import { socketsCriados, ultimoSocket } from '../../../apoio/tempo-real';
 
@@ -120,6 +121,37 @@ describe('TelaPedidos: tempo real', () => {
     expect(numerosNaColuna('Novo')).toEqual([]);
     expect(numerosNaColuna('Confirmado')).toEqual(['Pedido #12']);
     expect(alertasTocados()).toBe(0);
+  });
+
+  it('pedido:atualizado com entregador preenchido mostra o nome no cartão em Saiu / Pronto', async () => {
+    await abrirTela([pedidoPainelEmPreparo]);
+
+    ultimoSocket().simularEvento('pedido:atualizado', {
+      pedido: {
+        ...pedidoPainelEmPreparo,
+        status: 'saiu_para_entrega',
+        acoes: { proximoStatus: 'concluido', podeRecusar: false, podeCancelar: true },
+        entregador: { id: entregadorJoao.id, nome: entregadorJoao.nome },
+      },
+    });
+
+    expect(numerosNaColuna('Em Preparo')).toEqual([]);
+    expect(numerosNaColuna('Saiu / Pronto')).toEqual(['Pedido #13']);
+    expect(within(screen.getByRole('listitem', { name: 'Pedido #13' })).getByText('Entregador: João Motoboy')).toBeInTheDocument();
+  });
+
+  it('pedido:recebido com entregador preenchido mostra o nome no cartão', async () => {
+    await abrirTela([]);
+
+    ultimoSocket().simularEvento('pedido:recebido', {
+      pedido: {
+        ...pedidoQueChegou,
+        entregador: { id: entregadorJoao.id, nome: entregadorJoao.nome },
+      },
+    });
+
+    expect(numerosNaColuna('Novo')).toEqual(['Pedido #20']);
+    expect(within(screen.getByRole('listitem', { name: 'Pedido #20' })).getByText('Entregador: João Motoboy')).toBeInTheDocument();
   });
 
   it.each(['recusado', 'cancelado'] as const)('pedido:atualizado %s tira o cartão do Kanban', async (status) => {

@@ -69,7 +69,7 @@ function Coluna({ coluna, foco, acoesDoKanban }: PropriedadesColuna) {
               ocupado={ocupado}
               erro={aviso.erro}
               focar={foco !== null && 'pedidoId' in foco && foco.pedidoId === pedido.id}
-              aoAvancar={(entrada) => void avancar(pedido, entrada)}
+              aoAvancar={(entrada, aoFalharLocal) => avancar(pedido, entrada, aoFalharLocal)}
               aoEncerrar={(tipo, entrada) => void encerrar(pedido, coluna.id, tipo, entrada)}
             />
           ))}
