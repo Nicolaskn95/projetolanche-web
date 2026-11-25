@@ -1,4 +1,4 @@
-import type { ConsultaCep, ZonaEntrega } from '@/contratos';
+import type { ConsultaCep, Entregador, ZonaEntrega } from '@/contratos';
 
 /** Zonas no formato de `zonaEntregaSchema`, na ordem em que a API devolve a lista. */
 export const zonaCentro: ZonaEntrega = {
@@ -30,3 +30,18 @@ export const consultaNaoAtendido: ConsultaCep = { situacao: 'nao_atendido' };
 
 /** O ViaCEP fora do ar, ou o CEP sem bairro: o cliente escolhe na lista (RF16). */
 export const consultaEscolherBairro: ConsultaCep = { situacao: 'escolher_bairro' };
+
+/** Entregadores no formato de `entregadorSchema`, na ordem de cadastro. */
+export const entregadorJoao: Entregador = {
+  id: 'c1b2c3d4e5f6a7b8c9d0e1f2',
+  nome: 'João Motoboy',
+  whatsapp: '11987654321',
+  ativo: true,
+};
+
+export const entregadorPedro: Entregador = {
+  id: 'd1b2c3d4e5f6a7b8c9d0e1f2',
+  nome: 'Pedro Veloz',
+  whatsapp: '1134567890',
+  ativo: false,
+};
