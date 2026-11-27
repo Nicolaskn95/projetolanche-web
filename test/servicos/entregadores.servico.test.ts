@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { alterarAtivoEntregador, criarEntregador, listarEntregadores } from '@/servicos/entregadores.servico';
+import {
+  alterarAtivoEntregador,
+  criarEntregador,
+  editarEntregador,
+  listarEntregadores,
+} from '@/servicos/entregadores.servico';
 import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
@@ -34,6 +39,15 @@ const servicos = [
     metodo: 'PATCH',
     caminho: `/api/painel/entregadores/${entregadorJoao.id}/ativo`,
     corpo: { ativo: false },
+  },
+  {
+    nome: 'editarEntregador',
+    chamar: () => editarEntregador('token-acesso', entregadorJoao.id, { nome: 'João Silva', whatsapp: '11912345678' }),
+    resposta: { ...entregadorJoao, nome: 'João Silva', whatsapp: '11912345678' },
+    foraDoContrato: { ...entregadorJoao, whatsapp: 'abc' },
+    metodo: 'PUT',
+    caminho: `/api/painel/entregadores/${entregadorJoao.id}`,
+    corpo: { nome: 'João Silva', whatsapp: '11912345678' },
   },
 ] as const;
 

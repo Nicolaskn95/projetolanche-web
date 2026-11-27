@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react';
 import type { Entregador, ListaEntregadores } from '@/contratos';
 import { recarregarNoCodigo, useAcaoPorVez } from '@/ganchos/use-acao-por-vez';
 import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
-import { alterarAtivoEntregador, listarEntregadores } from '@/servicos/entregadores.servico';
+import { alterarAtivoEntregador, criarEntregador, listarEntregadores } from '@/servicos/entregadores.servico';
 import { comItemSalvo } from '@/utilitarios/lista';
 
 import { ListaVazia, SecaoCardapio } from '../cardapio/secao-cardapio';
@@ -26,7 +26,7 @@ function EntregadoresDaLoja({ entregadores, acoes: { atualizar, recarregar } }: 
   const idNovo = useId();
   // Cada cadastro troca o formulário por um novo, vazio e com o foco, pronto para o próximo.
   const [cadastrados, setCadastrados] = useState(0);
-  const { ocupado, aviso, executar, anunciar } = useAcaoPorVez(
+  const { ocupado, aviso, executar, anunciar, informarFalha } = useAcaoPorVez(
     recarregarNoCodigo('ENTREGADOR_NAO_ENCONTRADO', recarregar),
   );
 
@@ -60,6 +60,9 @@ function EntregadoresDaLoja({ entregadores, acoes: { atualizar, recarregar } }: 
         </div>
         <FormularioEntregador
           key={cadastrados}
+          nome="Novo entregador"
+          rotuloBotao="Cadastrar entregador"
+          salvar={criarEntregador}
           focarAoAbrir={cadastrados > 0}
           aoConcluir={(novo) => {
             guardar(novo);
@@ -80,7 +83,17 @@ function EntregadoresDaLoja({ entregadores, acoes: { atualizar, recarregar } }: 
         ) : (
           <ul aria-label={TITULO_LISTA} className="flex flex-col gap-2">
             {entregadores.map((entregador) => (
-              <LinhaEntregador key={entregador.id} entregador={entregador} ocupado={ocupado} aoAlterarAtivo={alterarAtivo} />
+              <LinhaEntregador
+                key={entregador.id}
+                entregador={entregador}
+                ocupado={ocupado}
+                aoAlterarAtivo={alterarAtivo}
+                aoSalvar={(salvo) => {
+                  guardar(salvo);
+                  anunciar(`${salvo.nome} foi atualizado.`);
+                }}
+                aoNaoEncontrado={informarFalha}
+              />
             ))}
           </ul>
         )}
@@ -96,7 +109,7 @@ const TEXTOS_TELA = {
   tituloFalha: 'Não foi possível abrir os entregadores',
 } as const;
 
-/** Entregadores da loja (RF28): cadastro, ativar e desativar. */
+/** Entregadores da loja (RF28): cadastro, edição, ativar e desativar. */
 export function TelaEntregadores() {
   return (
     <TelaDoPainel {...TEXTOS_TELA} buscar={listarEntregadores}>

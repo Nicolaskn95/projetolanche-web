@@ -47,8 +47,7 @@ export function useAcaoPorVez(aoFalhar?: (erro: unknown) => void) {
       if (aoFalharLocal?.(erro)) {
         setAviso({});
       } else {
-        setAviso({ erro: mensagemDoErro(erro) });
-        aoFalhar?.(erro);
+        informarFalha(erro);
       }
       return false;
     } finally {
@@ -57,12 +56,18 @@ export function useAcaoPorVez(aoFalhar?: (erro: unknown) => void) {
     }
   }
 
+  /** Para o erro de um formulário da lista (ex: editar) ser mostrado no mesmo lugar e tratado por `aoFalhar`. */
+  function informarFalha(erro: unknown) {
+    setAviso({ erro: mensagemDoErro(erro) });
+    aoFalhar?.(erro);
+  }
+
   /** Para o que a lista faz por formulário (criar, editar) ser anunciado no mesmo lugar. */
   function anunciar(anuncio: string) {
     setAviso({ anuncio });
   }
 
-  return { ocupado, aviso, executar, anunciar };
+  return { ocupado, aviso, executar, anunciar, informarFalha };
 }
 
 /**

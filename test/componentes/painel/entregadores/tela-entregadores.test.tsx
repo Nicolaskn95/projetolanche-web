@@ -244,3 +244,118 @@ describe('TelaEntregadores: ativar e desativar', () => {
     expect(await screen.findByText('Nenhum entregador cadastrado.')).toBeInTheDocument();
   });
 });
+
+describe('TelaEntregadores: editar', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  const edicao = () => screen.getByRole('form', { name: 'Editar João Motoboy' });
+  const salvo = { ...entregadorJoao, nome: 'João Silva', whatsapp: '11912345678' };
+
+  it('abre com nome e WhatsApp atuais, envia só dígitos e atualiza a linha mantendo a situação', async () => {
+    const fetchSimulado = await abrirTela([entregadorJoao], [200, salvo]);
+
+    await userEvent.click(botao('Editar João Motoboy'));
+    expect(within(edicao()).getByLabelText('Nome')).toHaveValue('João Motoboy');
+    expect(within(edicao()).getByLabelText('WhatsApp')).toHaveValue('(11) 98765-4321');
+    expect(within(edicao()).getByLabelText('Nome')).toHaveFocus();
+    await userEvent.clear(within(edicao()).getByLabelText('Nome'));
+    await userEvent.type(within(edicao()).getByLabelText('Nome'), 'João Silva');
+    await userEvent.clear(within(edicao()).getByLabelText('WhatsApp'));
+    await userEvent.type(within(edicao()).getByLabelText('WhatsApp'), '(11) 91234-5678');
+    await userEvent.click(within(edicao()).getByRole('button', { name: 'Salvar entregador' }));
+
+    expect(envio(fetchSimulado, 2)).toEqual({
+      caminho: `/api/painel/entregadores/${entregadorJoao.id}`,
+      metodo: 'PUT',
+      corpo: { nome: 'João Silva', whatsapp: '11912345678' },
+    });
+    const nova = await screen.findByRole('listitem', { name: 'João Silva' });
+    expect(nova).toHaveTextContent('(11) 91234-5678');
+    expect(within(nova).getByText('Ativo')).toBeInTheDocument();
+    expect(within(nova).getByRole('button', { name: 'Editar João Silva' })).toHaveFocus();
+    expect(screen.getByText('João Silva foi atualizado.')).toHaveAttribute('role', 'status');
+  });
+
+  it('cancelar fecha a edição sem chamar a API, e não existe botão de excluir', async () => {
+    const fetchSimulado = await abrirTela([entregadorJoao]);
+
+    await userEvent.click(botao('Editar João Motoboy'));
+    await userEvent.click(botao('Cancelar'));
+
+    expect(screen.queryByRole('form', { name: 'Editar João Motoboy' })).toBeNull();
+    expect(botao('Editar João Motoboy')).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: /excluir/i })).toBeNull();
+  });
+
+  it('não envia dados inválidos e mostra o motivo no campo', async () => {
+    const fetchSimulado = await abrirTela([entregadorJoao]);
+
+    await userEvent.click(botao('Editar João Motoboy'));
+    await userEvent.clear(within(edicao()).getByLabelText('WhatsApp'));
+    await userEvent.type(within(edicao()).getByLabelText('WhatsApp'), '123');
+    await userEvent.click(botao('Salvar entregador'));
+
+    expect(within(edicao()).getByLabelText('WhatsApp')).toHaveAccessibleDescription(
+      expect.stringContaining('Telefone inválido.'),
+    );
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('mostra os detalhes por campo de uma recusa VALIDACAO do servidor', async () => {
+    await abrirTela(
+      [entregadorJoao],
+      [
+        400,
+        {
+          ...respostaErro('VALIDACAO', 'Dados inválidos.'),
+          detalhes: [{ campo: 'whatsapp', mensagem: 'DDD inexistente.' }],
+        },
+      ],
+    );
+
+    await userEvent.click(botao('Editar João Motoboy'));
+    await userEvent.click(botao('Salvar entregador'));
+
+    expect(await within(edicao()).findByRole('alert')).toHaveTextContent('Dados inválidos.');
+    expect(within(edicao()).getByLabelText('WhatsApp')).toHaveAccessibleDescription(
+      expect.stringContaining('DDD inexistente.'),
+    );
+  });
+
+  it('ENTREGADOR_NAO_ENCONTRADO relê a lista e mostra a mensagem', async () => {
+    const fetchSimulado = await abrirTela(
+      [entregadorJoao],
+      [404, respostaErro('ENTREGADOR_NAO_ENCONTRADO', 'Entregador não encontrado.')],
+      [200, { entregadores: [] }],
+    );
+
+    await userEvent.click(botao('Editar João Motoboy'));
+    await userEvent.click(botao('Salvar entregador'));
+
+    expect(await screen.findByText('Nenhum entregador cadastrado.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Entregador não encontrado.');
+    expect(envio(fetchSimulado, 3).metodo).toBe('GET');
+  });
+
+  it('trava o botão de salvar enquanto envia: toque duplo envia uma edição só', async () => {
+    let resolver!: (resposta: Response) => void;
+    const fetchSimulado = await abrirTela([entregadorJoao]);
+    fetchSimulado.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolver = resolve;
+        }),
+    );
+
+    await userEvent.click(botao('Editar João Motoboy'));
+    await userEvent.click(botao('Salvar entregador'));
+
+    expect(botao('Salvando…')).toBeDisabled();
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    resolver(new Response(JSON.stringify(salvo), { status: 200 }));
+    expect(await screen.findByRole('listitem', { name: 'João Silva' })).toBeInTheDocument();
+  });
+});

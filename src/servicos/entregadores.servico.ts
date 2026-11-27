@@ -4,6 +4,7 @@ import {
   type ListaEntregadores,
   rotaAlterarAtivoEntregador,
   rotaCriarEntregador,
+  rotaEditarEntregador,
   rotaListarEntregadores,
   type SalvarEntregadorEntrada,
 } from '@/contratos';
@@ -29,4 +30,10 @@ export function criarEntregador(tokenAcesso: string, corpo: SalvarEntregadorEntr
 export const alterarAtivoEntregador = alterarPeloId<Entregador, AlterarAtivoEntregadorEntrada>(
   'entregadorId',
   rotaAlterarAtivoEntregador,
+);
+
+/** `PUT /api/painel/entregadores/:entregadorId`: edita nome e WhatsApp (E4-3 a); não há rota de excluir. */
+export const editarEntregador = alterarPeloId<Entregador, SalvarEntregadorEntrada>(
+  'entregadorId',
+  rotaEditarEntregador,
 );
