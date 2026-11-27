@@ -15,14 +15,14 @@ import {
   simularRespostasApi,
 } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
-import { entregadorJoao, entregadorPedro } from '../../../apoio/entregas';
+import { contagemNoPeriodo, entregadorJoao, entregadorPedro } from '../../../apoio/entregas';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
 /* Entregadores em /painel/entregadores (RF28). */
 
 async function abrirTela(entregadores: readonly Entregador[], ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { entregadores }], ...depois);
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { entregadores }], [200, contagemNoPeriodo], ...depois);
   render(
     <ProvedorSessao>
       <CascaPainel>
@@ -34,8 +34,10 @@ async function abrirTela(entregadores: readonly Entregador[], ...depois: Respost
   return fetchSimulado;
 }
 
+/** A chamada `indice` sem contar as leituras da contagem de entregas (que têm testes próprios). */
 function envio(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
-  const { url, opcoes } = chamadaFeita(fetchSimulado, indice);
+  const chamadas = fetchSimulado.mock.calls.map((_chamada, posicao) => chamadaFeita(fetchSimulado, posicao));
+  const { url, opcoes } = chamadas.filter(({ url: endereco }) => !endereco.includes('/entregas?'))[indice];
   return {
     caminho: new URL(url).pathname,
     metodo: opcoes.method,
@@ -133,7 +135,7 @@ describe('TelaEntregadores: cadastro', () => {
       expect.stringContaining('Telefone inválido. Informe DDD e número, apenas dígitos.'),
     );
     expect(within(formulario()).getByLabelText('Nome')).toHaveFocus();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
   it('mostra os detalhes por campo de uma recusa VALIDACAO do servidor', async () => {
@@ -240,7 +242,7 @@ describe('TelaEntregadores: ativar e desativar', () => {
     await userEvent.click(botao('Desativar João Motoboy'));
 
     expect(await screen.findByText('Entregador não encontrado.')).toBeInTheDocument();
-    await waitFor(() => expect(fetchSimulado).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(fetchSimulado).toHaveBeenCalledTimes(5));
     expect(await screen.findByText('Nenhum entregador cadastrado.')).toBeInTheDocument();
   });
 });
@@ -286,7 +288,7 @@ describe('TelaEntregadores: editar', () => {
 
     expect(screen.queryByRole('form', { name: 'Editar João Motoboy' })).toBeNull();
     expect(botao('Editar João Motoboy')).toHaveFocus();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
     expect(screen.queryByRole('button', { name: /excluir/i })).toBeNull();
   });
 
@@ -301,7 +303,7 @@ describe('TelaEntregadores: editar', () => {
     expect(within(edicao()).getByLabelText('WhatsApp')).toHaveAccessibleDescription(
       expect.stringContaining('Telefone inválido.'),
     );
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
   it('mostra os detalhes por campo de uma recusa VALIDACAO do servidor', async () => {
@@ -354,7 +356,7 @@ describe('TelaEntregadores: editar', () => {
     await userEvent.click(botao('Salvar entregador'));
 
     expect(botao('Salvando…')).toBeDisabled();
-    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
     resolver(new Response(JSON.stringify(salvo), { status: 200 }));
     expect(await screen.findByRole('listitem', { name: 'João Silva' })).toBeInTheDocument();
   });

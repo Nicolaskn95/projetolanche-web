@@ -1,4 +1,4 @@
-import type { ConsultaCep, Entregador, ZonaEntrega } from '@/contratos';
+import type { ConsultaCep, ContagemEntregasPeriodo, Entregador, ZonaEntrega } from '@/contratos';
 
 /** Zonas no formato de `zonaEntregaSchema`, na ordem em que a API devolve a lista. */
 export const zonaCentro: ZonaEntrega = {
@@ -44,4 +44,14 @@ export const entregadorPedro: Entregador = {
   nome: 'Pedro Veloz',
   whatsapp: '1134567890',
   ativo: false,
+};
+
+/** Resposta de `rotaContarEntregasPorEntregador` (contagemEntregasPeriodoSchema) para o dia 24/11. */
+export const contagemNoPeriodo: ContagemEntregasPeriodo = {
+  dataInicio: '2026-11-24',
+  dataFim: '2026-11-24',
+  entregadores: [
+    { entregadorId: entregadorJoao.id, nome: 'João Motoboy', ativo: true, entregasConcluidas: 7 },
+    { entregadorId: entregadorPedro.id, nome: 'Pedro Veloz', ativo: false, entregasConcluidas: 0 },
+  ],
 };

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   alterarAtivoEntregador,
+  contarEntregasPorEntregador,
   criarEntregador,
   editarEntregador,
   listarEntregadores,
@@ -10,7 +11,7 @@ import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
-import { entregadorJoao } from '../apoio/entregas';
+import { contagemNoPeriodo, entregadorJoao } from '../apoio/entregas';
 
 const servicos = [
   {
@@ -48,6 +49,15 @@ const servicos = [
     metodo: 'PUT',
     caminho: `/api/painel/entregadores/${entregadorJoao.id}`,
     corpo: { nome: 'João Silva', whatsapp: '11912345678' },
+  },
+  {
+    nome: 'contarEntregasPorEntregador',
+    chamar: () => contarEntregasPorEntregador('token-acesso', { dataInicio: '2026-11-01', dataFim: '2026-11-24' }),
+    resposta: contagemNoPeriodo,
+    foraDoContrato: { ...contagemNoPeriodo, entregadores: [{ ...contagemNoPeriodo.entregadores[0], entregasConcluidas: -1 }] },
+    metodo: 'GET',
+    caminho: '/api/painel/entregadores/entregas?dataInicio=2026-11-01&dataFim=2026-11-24',
+    corpo: undefined,
   },
 ] as const;
 

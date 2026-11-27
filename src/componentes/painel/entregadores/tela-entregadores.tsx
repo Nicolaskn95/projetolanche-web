@@ -11,27 +11,36 @@ import { comItemSalvo } from '@/utilitarios/lista';
 import { ListaVazia, SecaoCardapio } from '../cardapio/secao-cardapio';
 import { TelaDoPainel } from '../tela-do-painel';
 import { FormularioEntregador } from './formulario-entregador';
+import { EntregasNoPeriodo } from './entregas-no-periodo';
 import { LinhaEntregador } from './linha-entregador';
 
 const TITULO_LISTA = 'Entregadores da loja';
 
 interface PropriedadesEntregadoresDaLoja {
+  readonly agora: () => Date;
   readonly entregadores: readonly Entregador[];
   readonly acoes: AcoesRecurso<ListaEntregadores>;
 }
 
 /** O cadastro de um entregador novo e a lista, na ordem de cadastro em que a API a devolveu. */
-function EntregadoresDaLoja({ entregadores, acoes: { atualizar, recarregar } }: PropriedadesEntregadoresDaLoja) {
+function EntregadoresDaLoja({ agora, entregadores, acoes: { atualizar, recarregar } }: PropriedadesEntregadoresDaLoja) {
   const titulo = useRef<HTMLHeadingElement>(null);
   const idNovo = useId();
   // Cada cadastro troca o formulário por um novo, vazio e com o foco, pronto para o próximo.
   const [cadastrados, setCadastrados] = useState(0);
+  // Criar ou editar um entregador muda a contagem do período: a versão faz a seção lê-la de novo.
+  const [versaoContagem, setVersaoContagem] = useState({});
   const { ocupado, aviso, executar, anunciar, informarFalha } = useAcaoPorVez(
     recarregarNoCodigo('ENTREGADOR_NAO_ENCONTRADO', recarregar),
   );
 
   function guardar(entregador: Entregador) {
     atualizar((lista) => ({ entregadores: comItemSalvo(lista.entregadores, entregador) }));
+  }
+
+  function guardarEContar(entregador: Entregador) {
+    guardar(entregador);
+    setVersaoContagem({});
   }
 
   function alterarAtivo({ id, nome, ativo }: Entregador) {
@@ -65,14 +74,16 @@ function EntregadoresDaLoja({ entregadores, acoes: { atualizar, recarregar } }: 
           salvar={criarEntregador}
           focarAoAbrir={cadastrados > 0}
           aoConcluir={(novo) => {
-            guardar(novo);
+            guardarEContar(novo);
             anunciar(`${novo.nome} foi cadastrado.`);
             setCadastrados((quantidade) => quantidade + 1);
           }}
         />
       </section>
 
-      <SecaoCardapio
+      <div className="flex flex-col gap-6">
+        <EntregasNoPeriodo agora={agora} versao={versaoContagem} />
+        <SecaoCardapio
         titulo={TITULO_LISTA}
         descricao="Só entregador ativo aparece para ser escolhido ao despachar. Desativar não muda pedido algum."
         aviso={aviso}
@@ -89,7 +100,7 @@ function EntregadoresDaLoja({ entregadores, acoes: { atualizar, recarregar } }: 
                 ocupado={ocupado}
                 aoAlterarAtivo={alterarAtivo}
                 aoSalvar={(salvo) => {
-                  guardar(salvo);
+                  guardarEContar(salvo);
                   anunciar(`${salvo.nome} foi atualizado.`);
                 }}
                 aoNaoEncontrado={informarFalha}
@@ -97,7 +108,8 @@ function EntregadoresDaLoja({ entregadores, acoes: { atualizar, recarregar } }: 
             ))}
           </ul>
         )}
-      </SecaoCardapio>
+        </SecaoCardapio>
+      </div>
     </div>
   );
 }
@@ -109,11 +121,11 @@ const TEXTOS_TELA = {
   tituloFalha: 'Não foi possível abrir os entregadores',
 } as const;
 
-/** Entregadores da loja (RF28): cadastro, edição, ativar e desativar. */
-export function TelaEntregadores() {
+/** Entregadores da loja (RF28): cadastro, edição, ativar e desativar, e a contagem de entregas no período. */
+export function TelaEntregadores({ agora = () => new Date() }: { readonly agora?: () => Date }) {
   return (
     <TelaDoPainel {...TEXTOS_TELA} buscar={listarEntregadores}>
-      {(lista, acoes) => <EntregadoresDaLoja entregadores={lista.entregadores} acoes={acoes} />}
+      {(lista, acoes) => <EntregadoresDaLoja agora={agora} entregadores={lista.entregadores} acoes={acoes} />}
     </TelaDoPainel>
   );
 }

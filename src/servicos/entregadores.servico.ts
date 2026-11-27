@@ -1,8 +1,11 @@
 import {
   type AlterarAtivoEntregadorEntrada,
+  type ContarEntregasPorEntregadorEntrada,
+  type ContagemEntregasPeriodo,
   type Entregador,
   type ListaEntregadores,
   rotaAlterarAtivoEntregador,
+  rotaContarEntregasPorEntregador,
   rotaCriarEntregador,
   rotaEditarEntregador,
   rotaListarEntregadores,
@@ -37,3 +40,16 @@ export const editarEntregador = alterarPeloId<Entregador, SalvarEntregadorEntrad
   'entregadorId',
   rotaEditarEntregador,
 );
+
+/**
+ * `GET /api/painel/entregadores/entregas`: quantas entregas cada entregador concluiu no período (RF28, E4-4 a).
+ * A contagem é da API; o front só envia as datas `AAAA-MM-DD`.
+ */
+export function contarEntregasPorEntregador(
+  tokenAcesso: string,
+  periodo: ContarEntregasPorEntregadorEntrada,
+): Promise<ContagemEntregasPeriodo> {
+  const consulta = new URLSearchParams({ dataInicio: periodo.dataInicio, dataFim: periodo.dataFim });
+  const caminho = `${rotaContarEntregasPorEntregador.caminho}?${consulta}` as `/api/${string}`;
+  return chamarRotaComCorpo({ ...rotaContarEntregasPorEntregador, caminho }, { tokenAcesso });
+}
