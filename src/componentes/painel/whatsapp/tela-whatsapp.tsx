@@ -55,15 +55,6 @@ const TEXTO_SITUACAO = {
     'Sem conexão, os pedidos funcionam normalmente e o cliente acompanha pela página do pedido.',
 } as const;
 
-function AvisoQueda({ caiuEm }: { readonly caiuEm: string }) {
-  return (
-    <p role="alert" className="rounded-xl border border-alerta/50 bg-alerta-fundo px-4 py-3 text-base font-medium text-alerta">
-      A conexão do WhatsApp caiu em {dataEHoraNaLoja(caiuEm)}. Os clientes não estão recebendo mensagens. Gere um
-      QR Code novo para conectar de novo.
-    </p>
-  );
-}
-
 /** O QR Code, ou o que o lugar dele diz (gerando, venceu); nada quando não há o que dizer. */
 function AreaQrCode({ qr }: { readonly qr: QrCode }) {
   if (qr.fase === 'exibido') {
@@ -88,7 +79,7 @@ interface PropriedadesCartao {
   readonly acoes: AcoesRecurso<ConexaoWhatsapp>;
 }
 
-/** Cartão da conexão (RF30): situação, alerta de queda, aviso de risco (RNF04) e QR Code. */
+/** Cartão da conexão (RF30): situação, aviso de risco (RNF04) e QR Code. A queda é avisada pela faixa global. */
 function CartaoWhatsapp({ conexao, acoes }: PropriedadesCartao) {
   const [qr, setQr] = useState<QrCode>(SEM_QR_CODE);
   const { ocupado, aviso, executar } = useAcaoPorVez();
@@ -114,7 +105,6 @@ function CartaoWhatsapp({ conexao, acoes }: PropriedadesCartao) {
       aria-label="Conexão do WhatsApp"
       className="flex max-w-2xl flex-col gap-5 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8"
     >
-      {conexao.caiuEm !== null && <AvisoQueda caiuEm={conexao.caiuEm} />}
       <div className="flex flex-col gap-1.5">
         <h2 className="font-titulo text-2xl font-bold tracking-tight md:text-3xl">
           {tituloDaSituacao(conexao)}

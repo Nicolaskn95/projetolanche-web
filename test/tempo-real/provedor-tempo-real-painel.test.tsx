@@ -65,6 +65,13 @@ describe('faixa de queda do WhatsApp', () => {
     expect(screen.getByRole('link', { name: 'Conectar WhatsApp' })).toHaveAttribute('href', '/painel/whatsapp');
   });
 
+  it('na tela de WhatsApp a faixa global é o único aviso da queda, sem repetir o aviso na tela', async () => {
+    await abrir({ atual: whatsappCaido }, <TelaWhatsapp />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('WhatsApp desconectado desde 21/11/2026 às 11:30');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('sem queda não mostra a faixa', async () => {
     await abrir({ atual: whatsappConectado });
 

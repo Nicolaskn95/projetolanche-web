@@ -84,12 +84,10 @@ describe('situação da conexão', () => {
     expect(botaoGerar()).toBeEnabled();
   });
 
-  it('com caiuEm: avisa da queda com data e hora no fuso da loja e deixa gerar outro QR Code', async () => {
+  it('com caiuEm: não repete o aviso da queda (a faixa global avisa) e deixa gerar outro QR Code', async () => {
     await abrirTela(whatsappCaido);
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'A conexão do WhatsApp caiu em 21/11/2026 às 11:30. Os clientes não estão recebendo mensagens. Gere um QR Code novo para conectar de novo.',
-    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await userEvent.click(caixaRisco());
     expect(botaoGerar()).toBeEnabled();
   });
@@ -276,7 +274,7 @@ describe('tempo real', () => {
 
     ultimoSocket().simularEvento('whatsapp:atualizado', cargaWhatsapp(whatsappCaido, null));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('A conexão do WhatsApp caiu em');
+    expect(await screen.findByRole('heading', { name: 'WhatsApp não conectado' })).toBeInTheDocument();
     expect(screen.queryByText('O QR Code venceu. Gere outro.')).not.toBeInTheDocument();
   });
 
