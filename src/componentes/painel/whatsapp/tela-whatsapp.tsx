@@ -92,6 +92,7 @@ interface PropriedadesCartao {
 function CartaoWhatsapp({ conexao, acoes }: PropriedadesCartao) {
   const [qr, setQr] = useState<QrCode>(SEM_QR_CODE);
   const { ocupado, aviso, executar } = useAcaoPorVez();
+  const [riscoEntendido, setRiscoEntendido] = useState(false);
   const conectado = conexao.situacao === 'conectado';
 
   useTempoRealWhatsapp(acoes.recarregar, (carga) => {
@@ -127,8 +128,18 @@ function CartaoWhatsapp({ conexao, acoes }: PropriedadesCartao) {
           <p className="max-w-prose rounded-xl border border-borda bg-fundo px-4 py-3 text-sm leading-relaxed">
             {AVISO_RISCO_WHATSAPP}
           </p>
+          <label className="flex min-h-12 max-w-prose cursor-pointer items-center gap-3 text-base font-semibold">
+            <input
+              type="checkbox"
+              checked={riscoEntendido}
+              onChange={(evento) => setRiscoEntendido(evento.target.checked)}
+              className="size-6 shrink-0 cursor-pointer accent-texto focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
+            />
+            Li e entendi o risco
+          </label>
           <Botao
             onClick={gerarQrCode}
+            disabled={!riscoEntendido}
             textoCarregando={ocupado ? 'Gerando…' : undefined}
             className="self-start"
           >

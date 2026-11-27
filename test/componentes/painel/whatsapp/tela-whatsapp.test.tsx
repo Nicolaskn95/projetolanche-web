@@ -40,6 +40,11 @@ async function abrirTela(conexao: ConexaoWhatsapp, ...depois: RespostaSimulada[]
 }
 
 const botaoGerar = () => screen.getByRole('button', { name: 'Gerar QR Code' });
+const caixaRisco = () => screen.getByRole('checkbox', { name: 'Li e entendi o risco' });
+async function pedirQrCode() {
+  await userEvent.click(caixaRisco());
+  await userEvent.click(botaoGerar());
+}
 const imagemQr = () => screen.queryByRole('img', { name: 'QR Code para conectar o WhatsApp da loja' });
 
 describe('situação da conexão', () => {
@@ -75,6 +80,7 @@ describe('situação da conexão', () => {
     expect(
       screen.getByText('Abra o WhatsApp no celular da loja, toque em Aparelhos conectados e leia o código.'),
     ).toBeInTheDocument();
+    await userEvent.click(caixaRisco());
     expect(botaoGerar()).toBeEnabled();
   });
 
@@ -84,6 +90,7 @@ describe('situação da conexão', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'A conexão do WhatsApp caiu em 21/11/2026 às 11:30. Os clientes não estão recebendo mensagens. Gere um QR Code novo para conectar de novo.',
     );
+    await userEvent.click(caixaRisco());
     expect(botaoGerar()).toBeEnabled();
   });
 
@@ -103,6 +110,49 @@ describe('situação da conexão', () => {
   });
 });
 
+describe('confirmação do risco (RNF04, E4-2 (b))', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it.each([
+    ['desconectado', whatsappDesconectado],
+    ['conectando', whatsappConectando],
+  ])('%s: o botão fica desabilitado até marcar a caixa, que começa desmarcada', async (_nome, conexao) => {
+    await abrirTela(conexao);
+
+    expect(caixaRisco()).not.toBeChecked();
+    expect(botaoGerar()).toBeDisabled();
+
+    await userEvent.click(caixaRisco());
+    expect(botaoGerar()).toBeEnabled();
+
+    await userEvent.click(caixaRisco());
+    expect(botaoGerar()).toBeDisabled();
+  });
+
+  it('o rótulo da caixa fica junto do aviso e marcar não grava nada no aparelho', async () => {
+    await abrirTela(whatsappDesconectado);
+
+    await userEvent.click(screen.getByText('Li e entendi o risco'));
+
+    expect(caixaRisco()).toBeChecked();
+    expect(JSON.stringify({ ...localStorage })).toBe('{}');
+  });
+
+  it('o pedido sai sem corpo e pelo teclado (Espaço marca, Enter gera)', async () => {
+    const fetchSimulado = await abrirTela(whatsappDesconectado, [200, { conexao: whatsappConectando, codigoQr: CODIGO_QR }]);
+
+    caixaRisco().focus();
+    await userEvent.keyboard(' ');
+    botaoGerar().focus();
+    await userEvent.keyboard('{Enter}');
+
+    await screen.findByRole('img', { name: 'QR Code para conectar o WhatsApp da loja' });
+    expect(chamadaFeita(fetchSimulado, 2).opcoes.body).toBeUndefined();
+  });
+});
+
 describe('gerar QR Code', () => {
   beforeEach(() => {
     configurarBaseApi();
@@ -111,7 +161,7 @@ describe('gerar QR Code', () => {
   it('mostra o QR Code de codigoQr e o segue em conectando', async () => {
     const fetchSimulado = await abrirTela(whatsappDesconectado, [200, { conexao: whatsappConectando, codigoQr: CODIGO_QR }]);
 
-    await userEvent.click(botaoGerar());
+    await pedirQrCode();
 
     expect(await screen.findByRole('img', { name: 'QR Code para conectar o WhatsApp da loja' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Conectando o WhatsApp' })).toBeInTheDocument();
@@ -123,7 +173,7 @@ describe('gerar QR Code', () => {
   it('sem codigoQr: "Gerando o QR Code..." até o evento trazer o código', async () => {
     await abrirTela(whatsappDesconectado, [200, { conexao: whatsappConectando, codigoQr: null }]);
 
-    await userEvent.click(botaoGerar());
+    await pedirQrCode();
     expect(await screen.findByText('Gerando o QR Code...')).toBeInTheDocument();
     expect(imagemQr()).not.toBeInTheDocument();
 
@@ -140,7 +190,7 @@ describe('gerar QR Code', () => {
       [200, { conexao: whatsappConectando, codigoQr: CODIGO_QR }],
     );
 
-    await userEvent.click(botaoGerar());
+    await pedirQrCode();
     expect(await screen.findByRole('alert')).toHaveTextContent('O WhatsApp não respondeu.');
 
     await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
@@ -153,7 +203,7 @@ describe('gerar QR Code', () => {
   it('já conectado na resposta: mostra a situação conectada, sem QR Code', async () => {
     await abrirTela(whatsappDesconectado, [200, { conexao: whatsappConectado, codigoQr: null }]);
 
-    await userEvent.click(botaoGerar());
+    await pedirQrCode();
 
     expect(await screen.findByRole('heading', { name: /WhatsApp conectado/ })).toBeInTheDocument();
     expect(imagemQr()).not.toBeInTheDocument();
@@ -164,7 +214,7 @@ describe('gerar QR Code', () => {
     const consoles = [vi.spyOn(console, 'log'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')];
     await abrirTela(whatsappDesconectado, [200, { conexao: whatsappConectando, codigoQr: CODIGO_QR }]);
 
-    await userEvent.click(botaoGerar());
+    await pedirQrCode();
     await screen.findByRole('img', { name: 'QR Code para conectar o WhatsApp da loja' });
 
     expect(JSON.stringify({ ...localStorage })).not.toContain(CODIGO_QR);
@@ -179,7 +229,7 @@ describe('tempo real', () => {
 
   async function comQrCodeNaTela() {
     const fetchSimulado = await abrirTela(whatsappDesconectado, [200, { conexao: whatsappConectando, codigoQr: CODIGO_QR }]);
-    await userEvent.click(botaoGerar());
+    await pedirQrCode();
     const imagem = await screen.findByRole('img', { name: 'QR Code para conectar o WhatsApp da loja' });
     await waitFor(() => expect(imagem).toHaveAttribute('src', expect.stringContaining('data:image/svg')));
     return { fetchSimulado, src: imagem.getAttribute('src') };

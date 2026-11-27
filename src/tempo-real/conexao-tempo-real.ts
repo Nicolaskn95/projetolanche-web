@@ -63,6 +63,26 @@ export function ouvinte<E extends ZodType>(
 }
 
 /**
+ * Liga o ouvinte ao evento validando a carga pelo esquema do contrato; carga fora do formato
+ * é descartada e dispara `aoFalhar` (seção 11.12).
+ */
+export function ouvirEventoValidado(
+  conexao: ConexaoTempoReal,
+  evento: DefinicaoEventoTempoReal,
+  aoReceber: (carga: unknown) => void,
+  aoFalhar: () => void,
+) {
+  conexao.aoReceber(evento.nome, (carga) => {
+    const resultado = evento.carga.safeParse(carga);
+    if (resultado.success) {
+      aoReceber(resultado.data);
+    } else {
+      aoFalhar();
+    }
+  });
+}
+
+/**
  * A regra da seção 11.12 para os dois canais: a cada connect, `reler` pela rota; cada carga é
  * validada pelo esquema do evento antes de chegar ao ouvinte, e a que está fora do contrato é
  * descartada e provoca a releitura. Conecta no fim, com tudo ligado.
@@ -70,14 +90,7 @@ export function ouvinte<E extends ZodType>(
 export function acompanharCanal(conexao: ConexaoTempoReal, reler: () => void, ouvintes: readonly OuvinteEvento[]) {
   conexao.aoConectar(reler);
   for (const { evento, aoReceber } of ouvintes) {
-    conexao.aoReceber(evento.nome, (carga) => {
-      const resultado = evento.carga.safeParse(carga);
-      if (resultado.success) {
-        aoReceber(resultado.data);
-      } else {
-        reler();
-      }
-    });
+    ouvirEventoValidado(conexao, evento, aoReceber, reler);
   }
   conexao.conectar();
 }

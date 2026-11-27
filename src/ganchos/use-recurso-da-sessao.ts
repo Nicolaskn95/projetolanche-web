@@ -54,5 +54,11 @@ export function useRecursoDaSessao<T>(buscar: (tokenAcesso: string) => Promise<T
     recarregar: () => setTentativa({}),
   };
 
-  return { estado, tentarDeNovo, acoes };
+  return {
+    estado,
+    tentarDeNovo,
+    acoes,
+    /** Define o recurso como pronto com o valor recebido (ex.: atualização por evento). */
+    definir: (valor: T) => setEstado({ situacao: 'pronto', valor }),
+  };
 }
