@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffectEvent } from 'react';
-
 import {
   eventoPedidoAtualizadoPainel,
   eventoPedidoRecebido,
   type ListaPedidosPainel,
   type PedidoPainel,
 } from '@/contratos';
+import { useFuncaoEstavel } from '@/ganchos/use-funcao-estavel';
 import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
 import { comPedidoAtual } from '@/utilitarios/pedidos-kanban';
 
@@ -33,12 +32,12 @@ export function useTempoRealPainel(
   aoChegarPedido: () => void,
   estornos: EstornosDoPainel,
 ) {
-  const trocar = useEffectEvent((pedido: PedidoPainel) => atualizar((lista) => comPedidoAtual(lista, pedido)));
-  const atualizou = useEffectEvent((pedido: PedidoPainel) => {
+  const trocar = useFuncaoEstavel((pedido: PedidoPainel) => atualizar((lista) => comPedidoAtual(lista, pedido)));
+  const atualizou = useFuncaoEstavel((pedido: PedidoPainel) => {
     trocar(pedido);
     estornos.registrar(pedido);
   });
-  const chegou = useEffectEvent((pedido: PedidoPainel) => {
+  const chegou = useFuncaoEstavel((pedido: PedidoPainel) => {
     trocar(pedido);
     aoChegarPedido();
   });

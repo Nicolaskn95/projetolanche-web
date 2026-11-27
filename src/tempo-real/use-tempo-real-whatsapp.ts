@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffectEvent } from 'react';
-
 import { type CargaWhatsappAtualizado, eventoWhatsappAtualizado } from '@/contratos';
+
+import { useFuncaoEstavel } from '@/ganchos/use-funcao-estavel';
 
 import { ouvinte } from './conexao-tempo-real';
 import { useOuvirCanalPainel } from './use-ouvir-canal-painel';
@@ -13,6 +13,6 @@ import { useOuvirCanalPainel } from './use-ouvir-canal-painel';
  * e provoca `reler`. Reutiliza a conexão única do `ProvedorTempoRealPainel` quando presente.
  */
 export function useTempoRealWhatsapp(reler: () => void, aoAtualizar: (carga: CargaWhatsappAtualizado) => void) {
-  const atualizou = useEffectEvent(aoAtualizar);
+  const atualizou = useFuncaoEstavel(aoAtualizar);
   useOuvirCanalPainel(reler, () => [ouvinte(eventoWhatsappAtualizado, (carga) => atualizou(carga))]);
 }
