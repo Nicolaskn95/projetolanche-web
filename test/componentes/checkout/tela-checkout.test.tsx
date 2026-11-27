@@ -80,6 +80,24 @@ function urlsChamadas(fetchSimulado: ReturnType<typeof simularRespostasApi>) {
   return fetchSimulado.mock.calls.map((_chamada, indice) => chamadaFeita(fetchSimulado, indice).url);
 }
 
+describe('checkout: aviso de mensagens (RNF09, E4-6 b)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+    guardarCarrinho('lanche-do-ze');
+  });
+
+  it('a frase aparece antes do botão de finalizar, sem caixa de confirmação', () => {
+    abrirCheckout();
+
+    const aviso = screen.getByText('Você vai receber mensagens sobre este pedido no WhatsApp informado.');
+    const botao = screen.getByRole('button', { name: 'Finalizar pedido' });
+
+    expect(aviso).toBeVisible();
+    expect(aviso.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+});
+
 describe('checkout: identificação (RF04)', () => {
   beforeEach(() => {
     configurarBaseApi();

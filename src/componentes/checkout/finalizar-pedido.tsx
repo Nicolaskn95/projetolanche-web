@@ -46,6 +46,7 @@ export function FinalizarPedido({ situacao, loja, enviando, erros, aoFinalizar }
           <TextoDoMotivo motivo={situacao.motivo} loja={loja} />
         </div>
       )}
+      <p className="text-sm leading-relaxed text-texto-suave">Você vai receber mensagens sobre este pedido no WhatsApp informado.</p>
       <button
         type="button"
         disabled={!situacao.pode || enviando}
