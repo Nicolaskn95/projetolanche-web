@@ -51,6 +51,7 @@ describe('situação da assinatura', () => {
     expect(screen.getByText('Básico, R$ 49,90 por mês')).toBeInTheDocument();
     expect(screen.getByText('05/12/2026')).toBeInTheDocument();
     expect(screen.queryByText(/Teste grátis/u)).toBeNull();
+    expect(document.querySelectorAll('p:empty')).toHaveLength(0);
   });
 });
 
