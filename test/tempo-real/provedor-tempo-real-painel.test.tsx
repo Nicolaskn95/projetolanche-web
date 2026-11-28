@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CascaPainel } from '@/componentes/painel/casca-painel';
-import { InicioPainel } from '@/componentes/painel/inicio-painel';
 import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
 import { TelaWhatsapp } from '@/componentes/painel/whatsapp/tela-whatsapp';
 import type { ConexaoWhatsapp, PedidoPainel } from '@/contratos';
@@ -42,7 +41,7 @@ function arvore(tela: React.ReactNode) {
   );
 }
 
-async function abrir(whatsapp: { atual: ConexaoWhatsapp }, tela: React.ReactNode = <InicioPainel />) {
+async function abrir(whatsapp: { atual: ConexaoWhatsapp }, tela: React.ReactNode = <p>Conteúdo da tela</p>) {
   simularApi(whatsapp);
   const renderizado = render(arvore(tela));
   await screen.findByRole('navigation');

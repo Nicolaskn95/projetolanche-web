@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CascaPainel, useSessaoLojista } from '@/componentes/painel/casca-painel';
-import { InicioPainel } from '@/componentes/painel/inicio-painel';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
 
 import { chamadaFeita, configurarBaseApi, FALHA_DE_REDE, simularRespostasApi } from '../../apoio/api';
@@ -12,11 +11,16 @@ import { roteadorSimulado } from '../../apoio/navegacao';
 
 vi.mock('next/navigation', async () => (await import('../../apoio/navegacao')).moduloNavegacaoSimulado);
 
+/** Conteúdo qualquer dentro da casca: o que esta suíte confere é a casca, não o início do painel. */
+function Saudacao() {
+  return <h1>Olá, {useSessaoLojista().usuario.nome}</h1>;
+}
+
 function renderizarPainel() {
   return render(
     <ProvedorSessao>
       <CascaPainel>
-        <InicioPainel />
+        <Saudacao />
       </CascaPainel>
     </ProvedorSessao>,
   );
