@@ -15,7 +15,7 @@ import {
   simularRespostasApi,
 } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
-import { cupomBemvindo, cupomFrete } from '../../../apoio/cupons';
+import { cupomBemvindo, cupomFrete, cupomQuinzePorCento } from '../../../apoio/cupons';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
@@ -84,11 +84,11 @@ describe('TelaCupons: lista', () => {
     expect(campo('Código')).not.toHaveFocus();
   });
 
-  it('só oferece o tipo Valor fixo', async () => {
+  it('oferece os tipos Valor fixo e Percentual', async () => {
     await abrirTela([]);
 
     const opcoes = within(campo('Tipo de desconto')).getAllByRole('option');
-    expect(opcoes.map((opcao) => opcao.textContent)).toEqual(['Valor fixo']);
+    expect(opcoes.map((opcao) => opcao.textContent)).toEqual(['Valor fixo', 'Percentual']);
     expect(campo('Limite de usos')).toHaveAttribute('min', '1');
     expect(campo('Limite de usos')).toHaveAttribute('step', '1');
   });
@@ -119,6 +119,60 @@ describe('TelaCupons: lista', () => {
 describe('TelaCupons: cadastro', () => {
   beforeEach(() => {
     configurarBaseApi();
+  });
+
+  it('com o tipo Percentual, envia o percentual como está e, ao voltar para Valor fixo, envia centavos', async () => {
+    const fetchSimulado = await abrirTela([], [201, cupomQuinzePorCento], [201, cupomFrete]);
+
+    await userEvent.selectOptions(campo('Tipo de desconto'), 'percentual');
+    await preencher({ Código: 'quinze', 'Percentual do desconto': '15' });
+    await userEvent.click(botao('Cadastrar cupom'));
+    await screen.findByRole('listitem', { name: 'QUINZE' });
+
+    expect(envio(fetchSimulado, 2).corpo).toMatchObject({ desconto: { tipo: 'percentual', valor: 15 } });
+    expect(within(linha('QUINZE')).getByText('15%')).toBeInTheDocument();
+
+    await userEvent.selectOptions(campo('Tipo de desconto'), 'valor_fixo');
+    expect(campo('Valor do desconto')).toHaveValue('');
+    await preencher({ Código: 'frete2', 'Valor do desconto': '2,50' });
+    await userEvent.click(botao('Cadastrar cupom'));
+    await screen.findByRole('listitem', { name: 'FRETE2' });
+
+    expect(envio(fetchSimulado, 3).corpo).toMatchObject({ desconto: { tipo: 'valor_fixo', valor: 250 } });
+  });
+
+  it('percentual 0, 101 ou com vírgula mostra a mensagem do contrato no campo, sem chamar a API', async () => {
+    const fetchSimulado = await abrirTela([cupomBemvindo]);
+    await userEvent.selectOptions(campo('Tipo de desconto'), 'percentual');
+
+    for (const [digitado, mensagem] of [
+      ['0', 'O percentual deve ser de 1 a 100.'],
+      ['101', 'O percentual deve ser de 1 a 100.'],
+      ['15,5', 'O percentual deve ser um número inteiro.'],
+    ]) {
+      await preencher({ Código: 'quinze', 'Percentual do desconto': digitado });
+      await userEvent.click(botao('Cadastrar cupom'));
+      expect(await screen.findByLabelText('Percentual do desconto')).toHaveAccessibleDescription(
+        expect.stringContaining(mensagem),
+      );
+    }
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('a edição de um cupom percentual abre no tipo do cupom, com o percentual', async () => {
+    const editado = { ...cupomQuinzePorCento, desconto: { tipo: 'percentual', valor: 20 } } as const;
+    const fetchSimulado = await abrirTela([cupomBemvindo, cupomQuinzePorCento], [200, editado]);
+
+    await userEvent.click(botao('Editar QUINZE'));
+    const edicao = within(screen.getByRole('form', { name: 'Editar QUINZE' }));
+    expect(edicao.getByLabelText('Tipo de desconto')).toHaveValue('percentual');
+    expect(edicao.getByLabelText('Percentual do desconto')).toHaveValue('15');
+    await userEvent.clear(edicao.getByLabelText('Percentual do desconto'));
+    await userEvent.type(edicao.getByLabelText('Percentual do desconto'), '20');
+    await userEvent.click(edicao.getByRole('button', { name: 'Salvar cupom' }));
+
+    await within(linha('QUINZE')).findByText('20%');
+    expect(envio(fetchSimulado, 2).corpo).toMatchObject({ desconto: { tipo: 'percentual', valor: 20 } });
   });
 
   it('envia o valor em centavos, validade e limite vazios como null, e põe o cupom na lista', async () => {

@@ -24,3 +24,15 @@ export const cupomFrete: Cupom = {
   usosRealizados: 0,
   ativo: false,
 };
+
+export const cupomQuinzePorCento: Cupom = {
+  id: 'c3b2c3d4e5f6a7b8c9d0e1f2',
+  codigo: 'QUINZE',
+  desconto: { tipo: 'percentual', valor: 15 },
+  validoAte: null,
+  subtotalMinimo: 0,
+  limiteUsos: null,
+  umUsoPorCliente: false,
+  usosRealizados: 0,
+  ativo: true,
+};

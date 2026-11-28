@@ -1,8 +1,8 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useState } from 'react';
 
-import { type Cupom, ROTULOS_TIPO_CUPOM, type SalvarCupomEntrada, salvarCupomEntradaSchema } from '@/contratos';
+import { type Cupom, ROTULOS_TIPO_CUPOM, TIPOS_CUPOM, type SalvarCupomEntrada, salvarCupomEntradaSchema } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
 import { CampoSelecao } from '@/componentes/base/campo-selecao';
@@ -31,7 +31,7 @@ interface PropriedadesFormularioCupom {
 }
 
 /**
- * Os campos de um cupom de valor fixo (RF27, seção 5.5), para cadastrar ou editar. Valores em reais na tela e em
+ * Os campos de um cupom de valor fixo ou percentual (RF27, seção 5.5), para cadastrar ou editar. Valores em reais na tela e em
  * centavos na rota; validade e limite vazios vão como `null`. Valida pelo contrato antes de enviar e mostra cada
  * erro da API no seu campo. Depois de salvar ele continua travado: quem o usa o tira da tela ou o troca.
  */
@@ -46,7 +46,9 @@ export function FormularioCupom({
 }: PropriedadesFormularioCupom) {
   const { chamarAutenticado } = useSessao();
   const [inicial] = useState(() => textosDoCupom(cupom));
+  const [tipo, setTipo] = useState(inicial.tipo);
   const [valor, setValor] = useState(inicial.valor);
+  const percentual = tipo === 'percentual';
   const [subtotalMinimo, setSubtotalMinimo] = useState(inicial.subtotalMinimo);
   const { erros, enviando, aoEnviar, limparAvisos } = useEnvioFormulario<SalvarCupomEntrada, Cupom>({
     esquema: salvarCupomEntradaSchema,
@@ -61,6 +63,19 @@ export function FormularioCupom({
       limparAvisos();
       definir(limparTextoReais(evento.target.value));
     };
+  }
+
+  function digitarValor(evento: { target: { value: string } }) {
+    limparAvisos();
+    const digitado = evento.target.value;
+    setValor(percentual ? digitado.replace(/[^\d,]/gu, '') : limparTextoReais(digitado));
+  }
+
+  /** Reais e percentual não se misturam: ao trocar o tipo o campo do valor recomeça vazio. */
+  function trocarTipo(evento: ChangeEvent<HTMLSelectElement>) {
+    limparAvisos();
+    setTipo(evento.target.value);
+    setValor('');
   }
 
   return (
@@ -84,19 +99,27 @@ export function FormularioCupom({
           dica="De 3 a 20 letras sem acento ou números. Maiúsculas e minúsculas valem o mesmo."
           erro={erros.campos.codigo}
         />
-        <CampoSelecao rotulo="Tipo de desconto" nome="tipo" defaultValue="valor_fixo">
-          <option value="valor_fixo">{ROTULOS_TIPO_CUPOM.valor_fixo}</option>
+        <CampoSelecao rotulo="Tipo de desconto" nome="tipo" value={tipo} onChange={trocarTipo}>
+          {TIPOS_CUPOM.map((opcao) => (
+            <option key={opcao} value={opcao}>
+              {ROTULOS_TIPO_CUPOM[opcao]}
+            </option>
+          ))}
         </CampoSelecao>
         <CampoTexto
-          rotulo="Valor do desconto"
+          rotulo={percentual ? 'Percentual do desconto' : 'Valor do desconto'}
           nome="desconto.valor"
           required
-          inputMode="decimal"
+          inputMode={percentual ? 'numeric' : 'decimal'}
           autoComplete="off"
-          placeholder="5,00"
-          dica="Em reais. Nunca passa do subtotal do pedido."
+          placeholder={percentual ? '10' : '5,00'}
+          dica={
+            percentual
+              ? 'Inteiro de 1 a 100, em %. Incide só sobre o subtotal e arredonda para baixo ao centavo.'
+              : 'Em reais. Nunca passa do subtotal do pedido.'
+          }
           value={valor}
-          onChange={digitarReais(setValor)}
+          onChange={digitarValor}
           erro={erros.campos['desconto.valor']}
         />
         <CampoTexto

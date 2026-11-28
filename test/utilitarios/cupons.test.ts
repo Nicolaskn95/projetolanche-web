@@ -12,7 +12,7 @@ import {
 } from '@/utilitarios/cupons';
 import { salvarCupomEntradaSchema } from '@/contratos';
 
-import { cupomBemvindo, cupomFrete } from '../apoio/cupons';
+import { cupomBemvindo, cupomFrete, cupomQuinzePorCento } from '../apoio/cupons';
 
 describe('entradaDoCupom', () => {
   const campos = {
@@ -67,9 +67,30 @@ describe('entradaDoCupom', () => {
   });
 });
 
+describe('entradaDoCupom percentual', () => {
+  const campos = { codigo: 'QUINZE', tipo: 'percentual', 'desconto.valor': '15', validoAte: '', subtotalMinimo: '', limiteUsos: '' };
+
+  it('envia o percentual como está, sem conversão para centavos', () => {
+    expect(entradaDoCupom(campos)).toMatchObject({ desconto: { tipo: 'percentual', valor: 15 } });
+  });
+
+  it('com vírgula, o número fica fracionário e o contrato recusa com a mensagem do percentual', () => {
+    const resultado = salvarCupomEntradaSchema.safeParse(entradaDoCupom({ ...campos, 'desconto.valor': '15,5' }));
+    expect(resultado.error?.issues[0].message).toBe('O percentual deve ser um número inteiro.');
+  });
+
+  it('em branco ou 101, o contrato recusa com a faixa de 1 a 100', () => {
+    for (const valor of ['', '0', '101']) {
+      const resultado = salvarCupomEntradaSchema.safeParse(entradaDoCupom({ ...campos, 'desconto.valor': valor }));
+      expect(resultado.error?.issues[0].message).toBe('O percentual deve ser de 1 a 100.');
+    }
+  });
+});
+
 describe('textosDoCupom', () => {
   it('sem cupom, os campos começam vazios', () => {
     expect(textosDoCupom(undefined)).toEqual({
+      tipo: 'valor_fixo',
       codigo: '',
       valor: '',
       validoAte: '',
@@ -80,12 +101,14 @@ describe('textosDoCupom', () => {
 
   it('com cupom, mostra cada campo como o lojista o digita', () => {
     expect(textosDoCupom(cupomBemvindo)).toEqual({
+      tipo: 'valor_fixo',
       codigo: 'BEMVINDO',
       valor: '5,00',
       validoAte: '2026-11-30',
       subtotalMinimo: '30,00',
       limiteUsos: '10',
     });
+    expect(textosDoCupom(cupomQuinzePorCento)).toMatchObject({ tipo: 'percentual', valor: '15' });
     expect(textosDoCupom(cupomFrete)).toMatchObject({ validoAte: '', subtotalMinimo: '', limiteUsos: '' });
   });
 });
@@ -95,6 +118,10 @@ describe('rótulos do cupom', () => {
 
   it('o desconto de valor fixo aparece em reais', () => {
     expect(rotuloDoDesconto(cupomBemvindo)).toBe('R$\u00a05,00');
+  });
+
+  it('o desconto percentual aparece com o sinal de porcento', () => {
+    expect(rotuloDoDesconto(cupomQuinzePorCento)).toBe('15%');
   });
 
   it('a validade é a data civil, em qualquer fuso do processo', () => {
