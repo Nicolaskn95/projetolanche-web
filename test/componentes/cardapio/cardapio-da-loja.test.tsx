@@ -147,6 +147,17 @@ describe('CardapioDaLoja (RF01)', () => {
       );
     });
 
+    it('bloqueada, mostra o aviso sem horário e sem a causa, e o cardápio continua inteiro (RF33)', () => {
+      renderizarNaLoja(
+        <CardapioDaLoja
+          cardapio={cardapioIndisponivel({ aberta: true, motivoIndisponibilidade: 'bloqueada', proximaAberturaEm: null })}
+        />,
+      );
+
+      expect(screen.getByRole('status').textContent).toBe('Esta loja não está recebendo pedidos no momento.');
+      expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(0);
+    });
+
     it('pausada, diz que a loja não está recebendo pedidos agora, sem horário', () => {
       renderizarNaLoja(
         <CardapioDaLoja

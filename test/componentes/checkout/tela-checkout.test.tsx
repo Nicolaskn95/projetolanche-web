@@ -732,6 +732,14 @@ describe('checkout: pagamento e envio (RF06, RF20, RF25, RNF10, seção 5.6)', (
     expect(screen.queryByText(/Abre/u)).toBeNull();
   });
 
+  it('com a loja bloqueada, Finalizar fica desabilitado com o aviso, sem horário (RF33)', async () => {
+    const usuario = abrirCheckout('lanche-do-ze', { recebendoPedidos: false, motivoIndisponibilidade: 'bloqueada', proximaAberturaEm: null });
+    await ateOPagamento(usuario);
+
+    expect(botaoFinalizar()).toBeDisabled();
+    expect(botaoFinalizar()).toHaveAccessibleDescription('Esta loja não está recebendo pedidos no momento.');
+  });
+
   it('no Delivery, abaixo do mínimo, desabilita e mostra quanto falta; na Retirada o mesmo subtotal finaliza (RF25, E2-5)', async () => {
     const fetchSimulado = simularRespostasApi([200, consultaCentroAtendido], [201, pedidoCriado]);
     const usuario = abrirCheckout();

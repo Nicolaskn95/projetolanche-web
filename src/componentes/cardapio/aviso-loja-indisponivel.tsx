@@ -16,6 +16,7 @@ function quandoReabre(proximaAberturaEm: string | null): string {
 
 /** Motivo em destaque e o que vem depois dele, por motivo de indisponibilidade. */
 const TEXTOS: Readonly<Record<MotivoIndisponibilidade, (proximaAberturaEm: string | null) => [string, string]>> = {
+  bloqueada: () => ['Esta loja não está recebendo pedidos no momento.', ''],
   sem_endereco: () => ['A loja ainda não está recebendo pedidos.', DA_PRA_VER_O_CARDAPIO],
   pausada: () => ['A loja não está recebendo pedidos agora.', DA_PRA_VER_O_CARDAPIO],
   fechada: (proximaAberturaEm) => [
@@ -37,7 +38,7 @@ export function AvisoLojaIndisponivel({ disponibilidade }: { readonly disponibil
   const [motivo, depois] = textos(disponibilidade.proximaAberturaEm);
   return (
     <p role="status" className="rounded-2xl border border-borda bg-superficie px-4 py-3 text-sm leading-relaxed">
-      <strong className="font-semibold">{motivo}</strong> {depois}
+      <strong className="font-semibold">{motivo}</strong>{depois && ` ${depois}`}
     </p>
   );
 }

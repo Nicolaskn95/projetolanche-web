@@ -1,7 +1,9 @@
-import { criarPaginaDeAviso } from '@/componentes/base/pagina-de-aviso';
+import type { Metadata } from 'next';
 
-/** Marcação de lugar do Super Admin (etapa 6). */
-export default criarPaginaDeAviso({
-  titulo: 'Administração da plataforma',
-  descricao: 'Aqui o dono da plataforma vai acompanhar as lojas e as assinaturas.',
-});
+import { InicioAdmin } from '@/componentes/admin/inicio-admin';
+
+export const metadata: Metadata = { title: 'Administração' };
+
+export default function PaginaInicioAdmin() {
+  return <InicioAdmin />;
+}

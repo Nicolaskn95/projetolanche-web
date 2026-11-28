@@ -28,15 +28,25 @@ export function concluirEntrada(sessao: Sessao, navegar: (destino: DestinoSessao
 }
 
 /**
- * Para onde vai quem abriu o painel sem sessão de lojista: sem sessão, para o login; com
- * sessão de Super Admin, para a administração. Verificando ou lojista, fica.
+ * Para onde vai quem abriu uma área restrita a um papel: sem sessão, para o login; com sessão
+ * de outro papel, para a área desse papel. Verificando ou com o papel certo, fica.
  */
-export function destinoForaDoPainel(estado: EstadoSessao): string | undefined {
+function destinoForaDaArea(estado: EstadoSessao, papel: Sessao['papel']): string | undefined {
   if (estado.situacao === 'encerrada') {
     return '/painel/entrar';
   }
-  if (estado.situacao === 'ativa' && estado.sessao.papel !== 'lojista') {
+  if (estado.situacao === 'ativa' && estado.sessao.papel !== papel) {
     return destinoDaSessao(estado.sessao);
   }
   return undefined;
+}
+
+/** Painel do lojista: o Super Admin vai para a administração. */
+export function destinoForaDoPainel(estado: EstadoSessao): string | undefined {
+  return destinoForaDaArea(estado, 'lojista');
+}
+
+/** Administração: o lojista vai para o painel. */
+export function destinoForaDaAdministracao(estado: EstadoSessao): string | undefined {
+  return destinoForaDaArea(estado, 'super_admin');
 }
