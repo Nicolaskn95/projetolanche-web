@@ -82,6 +82,20 @@ describe('TelaClientes', () => {
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument();
   });
 
+  it('enquanto a página seguinte carrega, o botão fica travado e o segundo clique não chama a API', async () => {
+    const fetchSimulado = abrirTela([200, { clientes: [clienteMaria], proximoCursor: CURSOR_CLIENTES }]);
+    const botao = await screen.findByRole('button', { name: 'Carregar mais' });
+    // A segunda página nunca responde: o botão fica no estado de carregando.
+    fetchSimulado.mockImplementation(() => new Promise<Response>(() => undefined));
+
+    await userEvent.click(botao);
+    await userEvent.click(botao);
+
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando…');
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+  });
+
   it('cursor recusado (VALIDACAO) relê a primeira página', async () => {
     const fetchSimulado = abrirTela(
       [200, { clientes: [clienteMaria], proximoCursor: CURSOR_CLIENTES }],
