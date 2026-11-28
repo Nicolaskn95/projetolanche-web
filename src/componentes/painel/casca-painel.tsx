@@ -24,6 +24,7 @@ const ITENS_NAVEGACAO = [
   { href: '/painel/cupons', rotulo: 'Cupons' },
   { href: '/painel/clientes', rotulo: 'Clientes' },
   { href: '/painel/whatsapp', rotulo: 'WhatsApp' },
+  { href: '/painel/assinatura', rotulo: 'Assinatura' },
   { href: '/painel/aparencia', rotulo: 'Aparência' },
 ] as const;
 
