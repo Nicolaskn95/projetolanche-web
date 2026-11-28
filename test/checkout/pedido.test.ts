@@ -68,6 +68,16 @@ describe('situacaoDoEnvio', () => {
     expect(situacaoDoEnvio({ loja, tipo: 'retirada', subtotal: 1, cliente, entrega: retirada })).toMatchObject({ pode: true });
   });
 
+  it('com o cupom sendo conferido, bloqueia por último, com o motivo do cupom (RF18)', () => {
+    expect(situacaoDoEnvio({ loja, tipo: 'retirada', subtotal: 3000, cliente, entrega: retirada, cupomConferindo: true })).toEqual({
+      pode: false,
+      motivo: { tipo: 'cupom' },
+    });
+    expect(situacaoDoEnvio({ loja, tipo: 'retirada', subtotal: 3000, cliente: null, entrega: null, cupomConferindo: true })).toMatchObject({
+      motivo: { tipo: 'etapas' },
+    });
+  });
+
   it.each([
     ['sem os dados do cliente', null, retirada],
     ['sem a entrega concluída', cliente, null],
@@ -120,6 +130,7 @@ describe('errosDoPedido (seção 5.6)', () => {
   it.each([
     ['BAIRRO_NAO_ATENDIDO', 'bairro'],
     ['TROCO_INSUFICIENTE', 'troco'],
+    ['CUPOM_INVALIDO', 'cupom'],
   ] as const)('%s vai para o campo %s, e não para o topo', (codigo, campo) => {
     expect(errosDoPedido(erroApi(codigo, [], 422), enviados)).toEqual({
       linhas: {},

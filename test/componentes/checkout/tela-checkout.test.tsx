@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -692,6 +692,7 @@ describe('checkout: pagamento e envio (RF06, RF20, RF25, RNF10, seção 5.6)', (
       itens: [{ produtoId: produtoRefrigerante.id, quantidade: 2, observacao: null, opcoes: [], precoUnitarioEsperado: 600 }],
       entrega: { tipo: 'retirada' },
       pagamento: { forma: 'dinheiro', trocoPara: 5000 },
+      cupom: null,
     });
   });
 
@@ -897,5 +898,274 @@ describe('checkout: pagamento e envio (RF06, RF20, RF25, RNF10, seção 5.6)', (
     expect(screen.getByRole('alert')).toHaveTextContent('Faltam R$ 7,50 para o pedido mínimo de R$ 30,00.');
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
     expect(roteadorSimulado.replace).not.toHaveBeenCalled();
+  });
+
+  describe('cupom de desconto (RF18, seções 5.2, 5.5 e 5.6)', () => {
+    const cupomValido = [200, { codigo: 'BEMVINDO', desconto: 500 }] as const;
+    const resumo = () => screen.getByRole('region', { name: 'Resumo do pedido' });
+
+    async function aplicarCupom(usuario: Usuario, codigo = 'bemvindo') {
+      await usuario.type(screen.getByLabelText('Cupom de desconto'), codigo);
+      await usuario.click(screen.getByRole('button', { name: 'Aplicar' }));
+    }
+
+    it('aplicar mostra o desconto e o total estimado reduzido; a validação leva o subtotal e, sem WhatsApp, null', async () => {
+      const fetchSimulado = simularRespostasApi(cupomValido);
+      const usuario = abrirCheckout();
+
+      await aplicarCupom(usuario);
+
+      expect(chamadaFeita(fetchSimulado).url).toBe(`${URL_API_TESTE}/api/publico/lojas/lanche-do-ze/cupons/validacao`);
+      expect(corpoEnviado(fetchSimulado, 0)).toEqual({ codigo: 'bemvindo', subtotal: 1200, whatsapp: null });
+      expect(await within(resumo()).findByText('Cupom BEMVINDO aplicado')).toBeVisible();
+      expect(within(resumo()).getByRole('status', { name: 'Desconto' })).toHaveTextContent('−R$ 5,00');
+      expect(total()).toHaveTextContent('R$ 7,00');
+      expect(screen.getByLabelText('Cupom de desconto')).toHaveValue('');
+      expect(JSON.stringify({ ...localStorage })).not.toContain('BEMVINDO');
+    });
+
+    it('no Delivery o total é subtotal − desconto + taxa, e a validação leva o WhatsApp já informado', async () => {
+      const fetchSimulado = simularRespostasApi([200, consultaCentroAtendido], cupomValido);
+      const usuario = abrirCheckout();
+      await ateOPagamentoNoDelivery(usuario);
+
+      await aplicarCupom(usuario);
+
+      expect(await within(resumo()).findByText('Cupom BEMVINDO aplicado')).toBeVisible();
+      expect(corpoEnviado(fetchSimulado, 1)).toEqual({ codigo: 'bemvindo', subtotal: 1200, whatsapp: '11987654321' });
+      expect(total()).toHaveTextContent('R$ 12,00');
+    });
+
+    it('cupom que não vale mostra o motivo no campo, sem desconto', async () => {
+      simularRespostasApi([422, { ...respostaErro('CUPOM_INVALIDO', 'Este cupom esgotou.'), detalhes: [{ campo: 'codigo', mensagem: 'Este cupom esgotou.' }] }]);
+      const usuario = abrirCheckout();
+
+      await aplicarCupom(usuario);
+
+      expect(await screen.findByLabelText('Cupom de desconto')).toHaveAccessibleDescription('Este cupom esgotou.');
+      expect(screen.getByLabelText('Cupom de desconto')).toHaveValue('bemvindo');
+      expect(screen.queryByRole('status', { name: 'Desconto' })).toBeNull();
+      expect(total()).toHaveTextContent('R$ 12,00');
+    });
+
+    it('código fora do formato é barrado pelo esquema, sem chamar a API', async () => {
+      const fetchSimulado = simularRespostasApi();
+      const usuario = abrirCheckout();
+
+      await aplicarCupom(usuario, 'a b');
+
+      expect(screen.getByLabelText('Cupom de desconto')).toHaveAccessibleDescription(/Código inválido/u);
+      expect(fetchSimulado).not.toHaveBeenCalled();
+    });
+
+    it('o limite de requisições mostra a mensagem e mantém o que foi digitado', async () => {
+      simularRespostasApi([429, respostaErro('LIMITE_REQUISICOES', 'Muitas tentativas. Aguarde um instante.')]);
+      const usuario = abrirCheckout();
+
+      await aplicarCupom(usuario);
+
+      expect(await screen.findByLabelText('Cupom de desconto')).toHaveAccessibleDescription('Muitas tentativas. Aguarde um instante.');
+      expect(screen.getByLabelText('Cupom de desconto')).toHaveValue('bemvindo');
+    });
+
+    it('mostra que está validando e não deixa aplicar duas vezes', async () => {
+      const fetchSimulado = vi.fn(() => new Promise<Response>(() => {}));
+      vi.stubGlobal('fetch', fetchSimulado);
+      const usuario = abrirCheckout();
+
+      await aplicarCupom(usuario);
+
+      expect(screen.getByRole('button', { name: 'Validando…' })).toBeDisabled();
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    });
+
+    it('aplicar outro cupom troca o anterior; Remover tira o desconto', async () => {
+      simularRespostasApi(cupomValido, [200, { codigo: 'FRETE2', desconto: 250 }]);
+      const usuario = abrirCheckout();
+      await aplicarCupom(usuario);
+      await within(resumo()).findByText('Cupom BEMVINDO aplicado');
+
+      await aplicarCupom(usuario, 'frete2');
+
+      expect(await within(resumo()).findByText('Cupom FRETE2 aplicado')).toBeVisible();
+      expect(within(resumo()).queryByText('Cupom BEMVINDO aplicado')).toBeNull();
+      expect(total()).toHaveTextContent('R$ 9,50');
+
+      await usuario.click(screen.getByRole('button', { name: 'Remover o cupom FRETE2' }));
+
+      expect(screen.queryByRole('status', { name: 'Desconto' })).toBeNull();
+      expect(total()).toHaveTextContent('R$ 12,00');
+    });
+
+    it('um cupom recusado ao trocar tira o anterior: o desconto mostrado nunca é de um cupom recusado', async () => {
+      simularRespostasApi(cupomValido, [422, respostaErro('CUPOM_INVALIDO', 'Cupom não encontrado.')]);
+      const usuario = abrirCheckout();
+      await aplicarCupom(usuario);
+      await within(resumo()).findByText('Cupom BEMVINDO aplicado');
+
+      await aplicarCupom(usuario, 'outro');
+
+      expect(await screen.findByLabelText('Cupom de desconto')).toHaveAccessibleDescription('Cupom não encontrado.');
+      expect(screen.queryByRole('status', { name: 'Desconto' })).toBeNull();
+    });
+
+    it('código fora do formato ou falha de conexão não tiram o cupom já aplicado: só um veredito do servidor tira', async () => {
+      simularRespostasApi(cupomValido, FALHA_DE_REDE, [429, respostaErro('LIMITE_REQUISICOES', 'Muitas tentativas. Aguarde um instante.')]);
+      const usuario = abrirCheckout();
+      await aplicarCupom(usuario);
+      await within(resumo()).findByText('Cupom BEMVINDO aplicado');
+
+      await aplicarCupom(usuario, 'a b');
+      expect(screen.getByLabelText('Cupom de desconto')).toHaveAccessibleDescription(/Código inválido/u);
+      expect(within(resumo()).getByText('Cupom BEMVINDO aplicado')).toBeVisible();
+
+      await usuario.clear(screen.getByLabelText('Cupom de desconto'));
+      await aplicarCupom(usuario, 'frete2');
+
+      expect(await screen.findByLabelText('Cupom de desconto')).toHaveAccessibleDescription(/Confira sua conexão/u);
+      expect(within(resumo()).getByText('Cupom BEMVINDO aplicado')).toBeVisible();
+      expect(total()).toHaveTextContent('R$ 7,00');
+
+      await usuario.click(screen.getByRole('button', { name: 'Aplicar' }));
+
+      expect(await screen.findByLabelText('Cupom de desconto')).toHaveAccessibleDescription('Muitas tentativas. Aguarde um instante.');
+      expect(within(resumo()).getByText('Cupom BEMVINDO aplicado')).toBeVisible();
+    });
+
+    it('envia o cupom e o desconto que o cliente viu no pedido', async () => {
+      const fetchSimulado = simularRespostasApi(cupomValido, [201, pedidoCriado]);
+      const usuario = abrirCheckout();
+      await ateOPagamento(usuario);
+      await aplicarCupom(usuario);
+      await within(resumo()).findByText('Cupom BEMVINDO aplicado');
+
+      await usuario.click(botaoFinalizar());
+
+      expect(corpoEnviado(fetchSimulado, 1)).toMatchObject({ chaveIdempotencia: CHAVE, cupom: { codigo: 'BEMVINDO', descontoEsperado: 500 } });
+    });
+
+    it('CUPOM_INVALIDO na criação tira o cupom, mostra a mensagem no campo, mantém o resto e reenvia com a mesma chave', async () => {
+      const mensagem = 'O desconto do cupom BEMVINDO mudou de R$ 5,00 para R$ 4,00.';
+      const fetchSimulado = simularRespostasApi(cupomValido, [422, respostaErro('CUPOM_INVALIDO', mensagem)], [201, pedidoCriado]);
+      const usuario = abrirCheckout();
+      await ateOPagamento(usuario);
+      await aplicarCupom(usuario);
+      await within(resumo()).findByText('Cupom BEMVINDO aplicado');
+      await usuario.click(botaoFinalizar());
+
+      expect(await screen.findByLabelText('Cupom de desconto')).toHaveAccessibleDescription(mensagem);
+      expect(screen.queryByRole('status', { name: 'Desconto' })).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByText('Ana Souza')).toBeVisible();
+      expect(screen.getByRole('radio', { name: /Cartão na entrega/u })).toBeChecked();
+
+      await usuario.click(botaoFinalizar());
+
+      expect(corpoEnviado(fetchSimulado, 2)).toMatchObject({ chaveIdempotencia: CHAVE, cupom: null });
+      expect(roteadorSimulado.replace).toHaveBeenCalledWith(`/lanche-do-ze/pedidos/${TOKEN_ACOMPANHAMENTO}`);
+    });
+
+    it('o pedido mínimo do Delivery olha o subtotal antes do desconto (RF25)', async () => {
+      simularRespostasApi([200, consultaCentroAtendido], cupomValido);
+      const usuario = abrirCheckout('lanche-do-ze', { pedidoMinimo: 1000 });
+      await ateOPagamentoNoDelivery(usuario);
+
+      await aplicarCupom(usuario);
+      await within(resumo()).findByText('Cupom BEMVINDO aplicado');
+
+      expect(total()).toHaveTextContent('R$ 12,00');
+      expect(botaoFinalizar()).toBeEnabled();
+    });
+
+    describe('subtotal que muda com o cupom aplicado', () => {
+      /** Carrinho de duas linhas; aplica o cupom, recebe CARRINHO_DESATUALIZADO e tira a linha do refrigerante. */
+      async function ateMudarOSubtotal(valida: Response) {
+        guardarDuasLinhas();
+        let responder: (resposta: Response) => void = () => {};
+        const fetchSimulado = vi
+          .fn<(url: URL, opcoes: RequestInit) => Promise<Response>>()
+          .mockResolvedValueOnce(new Response(JSON.stringify({ codigo: 'BEMVINDO', desconto: 500 }), { status: 200 }))
+          .mockResolvedValueOnce(
+            new Response(
+              JSON.stringify({ ...respostaErro('CARRINHO_DESATUALIZADO', 'Alguns itens mudaram.'), detalhes: [{ campo: 'itens.1', mensagem: 'Refrigerante lata esgotou.' }] }),
+              { status: 409 },
+            ),
+          )
+          .mockImplementationOnce(() => new Promise<Response>((resolver) => { responder = resolver; }));
+        vi.stubGlobal('fetch', fetchSimulado);
+        const usuario = abrirCheckout();
+        await ateOPagamento(usuario);
+        await aplicarCupom(usuario);
+        await within(resumo()).findByText('Cupom BEMVINDO aplicado');
+        await usuario.click(botaoFinalizar());
+        await usuario.click(await screen.findByRole('button', { name: 'Remover 1× Refrigerante lata' }));
+        return { fetchSimulado, responder: () => responder(valida) };
+      }
+
+      it('valida de novo com o subtotal novo e só habilita Finalizar quando o servidor responde', async () => {
+        const { fetchSimulado, responder } = await ateMudarOSubtotal(new Response(JSON.stringify({ codigo: 'BEMVINDO', desconto: 400 }), { status: 200 }));
+
+        expect(corpoEnviado(fetchSimulado, 2)).toMatchObject({ codigo: 'BEMVINDO', subtotal: 2490, whatsapp: '11987654321' });
+        expect(within(resumo()).getByText('Conferindo o cupom…')).toBeVisible();
+        expect(botaoFinalizar()).toBeDisabled();
+        expect(screen.getByText('Conferindo o cupom de desconto antes de finalizar.')).toBeVisible();
+
+        responder();
+
+        expect(await within(resumo()).findByText('Cupom BEMVINDO aplicado')).toBeVisible();
+        expect(within(resumo()).getByRole('status', { name: 'Desconto' })).toHaveTextContent('−R$ 4,00');
+        expect(total()).toHaveTextContent('R$ 20,90');
+        expect(botaoFinalizar()).toBeEnabled();
+        expect(fetchSimulado).toHaveBeenCalledTimes(3);
+      });
+
+      it('a resposta de uma conferência antiga não sobrescreve a da conferência do subtotal atual', async () => {
+        guardarDuasLinhas();
+        const outroRefri = { ...linhaDoItem(produtoRefrigerante, {}, 'refri2') };
+        const guardado = JSON.parse(String(localStorage.getItem('projetolanche:carrinho:lanche-do-ze'))) as { itens: unknown[] };
+        localStorage.setItem('projetolanche:carrinho:lanche-do-ze', JSON.stringify({ ...guardado, itens: [...guardado.itens, outroRefri] }));
+        const respondedores: ((resposta: Response) => void)[] = [];
+        const esperar = () => new Promise<Response>((resolver) => { respondedores.push(resolver); });
+        const desatualizado = { ...respostaErro('CARRINHO_DESATUALIZADO', 'Alguns itens mudaram.'), detalhes: [{ campo: 'itens.1', mensagem: 'Esgotou.' }, { campo: 'itens.2', mensagem: 'Esgotou.' }] };
+        vi.stubGlobal(
+          'fetch',
+          vi
+            .fn<(url: URL, opcoes: RequestInit) => Promise<Response>>()
+            .mockResolvedValueOnce(new Response(JSON.stringify({ codigo: 'BEMVINDO', desconto: 500 }), { status: 200 }))
+            .mockResolvedValueOnce(new Response(JSON.stringify(desatualizado), { status: 409 }))
+            .mockImplementationOnce(esperar)
+            .mockImplementationOnce(esperar),
+        );
+        const usuario = abrirCheckout();
+        await ateOPagamento(usuario);
+        await aplicarCupom(usuario);
+        await within(resumo()).findByText('Cupom BEMVINDO aplicado');
+        await usuario.click(botaoFinalizar());
+        const [removerPrimeiro, removerSegundo] = await screen.findAllByRole('button', { name: 'Remover 1× Refrigerante lata' });
+        await usuario.click(removerPrimeiro);
+        await usuario.click(removerSegundo);
+        expect(respondedores).toHaveLength(2);
+
+        respondedores[1](new Response(JSON.stringify({ codigo: 'BEMVINDO', desconto: 400 }), { status: 200 }));
+        expect(await within(resumo()).findByText('Cupom BEMVINDO aplicado')).toBeVisible();
+        respondedores[0](new Response(JSON.stringify({ codigo: 'BEMVINDO', desconto: 300 }), { status: 200 }));
+        await act(async () => {});
+
+        expect(within(resumo()).getByRole('status', { name: 'Desconto' })).toHaveTextContent('−R$ 4,00');
+        expect(botaoFinalizar()).toBeEnabled();
+      });
+
+      it('se o cupom deixou de valer para o subtotal novo, sai o desconto e fica o motivo no campo', async () => {
+        const motivo = 'Este cupom vale para pedidos a partir de R$ 30,00. Faltam R$ 5,10.';
+        const { responder } = await ateMudarOSubtotal(new Response(JSON.stringify(respostaErro('CUPOM_INVALIDO', motivo)), { status: 422 }));
+
+        responder();
+
+        expect(await screen.findByLabelText('Cupom de desconto')).toHaveAccessibleDescription(motivo);
+        expect(screen.queryByRole('status', { name: 'Desconto' })).toBeNull();
+        expect(total()).toHaveTextContent('R$ 24,90');
+        expect(botaoFinalizar()).toBeEnabled();
+      });
+    });
   });
 });

@@ -5,11 +5,13 @@ import { useState, type ComponentProps } from 'react';
 
 import { subtotal } from '@/carrinho/carrinho';
 import { useCarrinho } from '@/carrinho/provedor-carrinho';
+import { cupomDoPedido } from '@/checkout/cupom';
 import { pagamentoEscolhido } from '@/checkout/pagamento';
 import { situacaoDoEnvio, type DadosConcluidos } from '@/checkout/pedido';
 import { lerRegistroCliente } from '@/checkout/registro-cliente';
 import { useEntrega, type Entrega } from '@/checkout/use-entrega';
 import { useFinalizarPedido } from '@/checkout/use-finalizar-pedido';
+import { useCupom } from '@/checkout/use-cupom';
 import { usePagamento } from '@/checkout/use-pagamento';
 import { Girador } from '@/componentes/base/girador';
 import { CabecalhoComVolta } from '@/componentes/cardapio/cabecalho-com-volta';
@@ -61,7 +63,10 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
   const { pagamento, setPagamento, pixRecusado, recusarPix } = usePagamento();
   const [errosPagamento, setErrosPagamento] = useState(SEM_ERROS);
   const entrega = useEntrega(slug, registro.enderecos);
+  const valorSubtotal = subtotal(itens);
+  const cupom = useCupom(slug, valorSubtotal, cliente === null ? null : cliente.whatsapp);
   const envio = useFinalizarPedido(slug, {
+    aoCupomInvalido: cupom.descartar,
     aoBairroNaoAtendido: (mensagem) => {
       setAvisoBairro(mensagem);
       setEntregaConcluida(null);
@@ -85,11 +90,11 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
     const resultado = pagamentoEscolhido(pagamento);
     setErrosPagamento(resultado.sucesso ? SEM_ERROS : resultado.erros);
     if (resultado.sucesso) {
-      void envio.finalizar(dados, resultado.pagamento);
+      void envio.finalizar(dados, resultado.pagamento, cupomDoPedido(cupom.aplicado));
     }
   }
 
-  const situacao = situacaoDoEnvio({ loja, tipo: entrega.estado.tipo, subtotal: subtotal(itens), cliente, entrega: entregaConcluida });
+  const situacao = situacaoDoEnvio({ loja, tipo: entrega.estado.tipo, subtotal: valorSubtotal, cliente, entrega: entregaConcluida, cupomConferindo: cupom.conferindo });
   return (
     <>
       <EtapaCheckout numero={1} titulo="Seus dados">
@@ -119,7 +124,7 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
           erroTroco={errosPagamento.campos.trocoPara === undefined ? envio.erros.troco : errosPagamento.campos.trocoPara}
         />
       </EtapaCheckout>
-      <ResumoDoPedido itens={itens} entrega={entrega.estado} avisos={envio.erros.linhas} aoRemover={remover} />
+      <ResumoDoPedido itens={itens} entrega={entrega.estado} avisos={envio.erros.linhas} aoRemover={remover} cupom={cupom} />
       <FinalizarPedido situacao={situacao} loja={loja} enviando={envio.enviando} erros={envio.erros} aoFinalizar={aoFinalizar} />
     </>
   );

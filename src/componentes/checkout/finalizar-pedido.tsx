@@ -81,5 +81,8 @@ function TextoDoMotivo({ motivo, loja }: { readonly motivo: MotivoBloqueio; read
       </p>
     );
   }
+  if (motivo.tipo === 'cupom') {
+    return <p className="text-sm text-texto-suave">Conferindo o cupom de desconto antes de finalizar.</p>;
+  }
   return <p className="text-sm text-texto-suave">Preencha seus dados e a entrega para finalizar.</p>;
 }

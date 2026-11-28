@@ -1,10 +1,14 @@
 import { useId } from 'react';
 
 import { subtotal, totalDaLinha, type LinhaCarrinho } from '@/carrinho/carrinho';
+import { totalEstimado } from '@/checkout/cupom';
 import { taxaDaEntrega, type EstadoEntrega } from '@/checkout/entrega';
+import type { useCupom } from '@/checkout/use-cupom';
 import { FOCO_LOJA } from '@/componentes/cardapio/estilos-loja';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { textoDaTaxa } from '@/utilitarios/taxa-entrega';
+
+import { CampoCupom } from './campo-cupom';
 
 interface PropriedadesResumo {
   readonly itens: readonly LinhaCarrinho[];
@@ -12,18 +16,22 @@ interface PropriedadesResumo {
   /** O que mudou em cada linha, pelo `idLinha`, quando o servidor recusou o carrinho (seção 5.6). */
   readonly avisos: Readonly<Record<string, string>>;
   readonly aoRemover: (idLinha: string) => void;
+  /** O cupom de desconto (RF18): o campo e a linha do desconto. */
+  readonly cupom: ReturnType<typeof useCupom>;
 }
 
 /**
  * O resumo do pedido, como uma comanda (seção 5.2): itens, subtotal, taxa e total. É estimativa;
  * o valor oficial é o do servidor. A taxa só aparece no Delivery, e é a que o servidor devolveu
  * (RF05, RF11): trocar para a Retirada a tira do total. A linha que mudou no cardápio mostra o
- * que mudou e o botão para tirá-la do carrinho.
+ * que mudou e o botão para tirá-la do carrinho. Com cupom aplicado, o desconto é o que o servidor
+ * validou e o total é subtotal − desconto + taxa (seção 5.2).
  */
-export function ResumoDoPedido({ itens, entrega, avisos, aoRemover }: PropriedadesResumo) {
+export function ResumoDoPedido({ itens, entrega, avisos, aoRemover, cupom }: PropriedadesResumo) {
   const id = useId();
   const valorSubtotal = subtotal(itens);
   const taxa = taxaDaEntrega(entrega);
+  const desconto = cupom.aplicado === null ? 0 : cupom.aplicado.desconto;
   return (
     <div className="drop-shadow-sm">
       <section aria-labelledby={id} className="borda-comanda flex flex-col gap-4 rounded-t-2xl bg-superficie px-5 pt-5">
@@ -35,8 +43,10 @@ export function ResumoDoPedido({ itens, entrega, avisos, aoRemover }: Propriedad
             <LinhaDoResumo key={linha.idLinha} linha={linha} aviso={avisos[linha.idLinha]} aoRemover={aoRemover} />
           ))}
         </ul>
+        <CampoCupom cupom={cupom} />
         <dl className="flex flex-col gap-2 border-t-2 border-dashed border-borda pt-4">
           <LinhaValor rotulo="Subtotal" valor={formatarCentavos(valorSubtotal)} />
+          {cupom.aplicado !== null && <LinhaValor rotulo="Desconto" valor={`−${formatarCentavos(desconto)}`} />}
           {entrega.tipo === 'delivery' && (
             <LinhaValor rotulo="Taxa de entrega" valor={taxa === null ? 'A calcular' : textoDaTaxa(taxa)} />
           )}
@@ -46,7 +56,7 @@ export function ResumoDoPedido({ itens, entrega, avisos, aoRemover }: Propriedad
             </dt>{' '}
             <dd>
               <output aria-labelledby={`${id}-total`} className="font-titulo text-2xl font-extrabold tabular-nums">
-                {formatarCentavos(taxa === null ? valorSubtotal : valorSubtotal + taxa)}
+                {formatarCentavos(totalEstimado({ subtotal: valorSubtotal, desconto, taxa }))}
               </output>
             </dd>
           </div>

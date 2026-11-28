@@ -29,7 +29,8 @@ export function itensDoPedido(linhas: readonly LinhaCarrinho[]): ItemPedidoEntra
 export type MotivoBloqueio =
   | { readonly tipo: 'loja' }
   | { readonly tipo: 'minimo'; readonly falta: number; readonly minimo: number }
-  | { readonly tipo: 'etapas' };
+  | { readonly tipo: 'etapas' }
+  | { readonly tipo: 'cupom' };
 
 /** Os passos já concluídos que o pedido leva. */
 export interface DadosConcluidos {
@@ -48,13 +49,16 @@ interface EntradaSituacao {
   readonly subtotal: number;
   readonly cliente: ClientePedidoEntrada | null;
   readonly entrega: EntregaPedidoEntrada | null;
+  /** O cupom está sendo validado de novo (RF18): o desconto mostrado ainda não é o do subtotal atual. */
+  readonly cupomConferindo?: boolean;
 }
 
 /**
  * Se o pedido pode ser enviado, na ordem em que o motivo aparece: a loja recebendo pedidos
- * (RF20), o mínimo só no Delivery (RF25, E2-5) e os passos concluídos (RF04, RF05).
+ * (RF20), o mínimo só no Delivery (RF25, E2-5), os passos concluídos (RF04, RF05) e o cupom
+ * conferido (RF18). O mínimo olha o subtotal antes do desconto (seção 5.2).
  */
-export function situacaoDoEnvio({ loja, tipo, subtotal, cliente, entrega }: EntradaSituacao): SituacaoEnvio {
+export function situacaoDoEnvio({ loja, tipo, subtotal, cliente, entrega, cupomConferindo }: EntradaSituacao): SituacaoEnvio {
   if (!loja.recebendoPedidos) {
     return { pode: false, motivo: { tipo: 'loja' } };
   }
@@ -63,6 +67,9 @@ export function situacaoDoEnvio({ loja, tipo, subtotal, cliente, entrega }: Entr
   }
   if (cliente === null || entrega === null) {
     return { pode: false, motivo: { tipo: 'etapas' } };
+  }
+  if (cupomConferindo) {
+    return { pode: false, motivo: { tipo: 'cupom' } };
   }
   return { pode: true, dados: { cliente, entrega } };
 }
@@ -75,6 +82,8 @@ export interface ErrosPedido {
   readonly linhas: Readonly<Record<string, string>>;
   readonly bairro?: string;
   readonly troco?: string;
+  /** O cupom não vale mais ou o desconto mudou (CUPOM_INVALIDO): a mensagem fica no campo do cupom. */
+  readonly cupom?: string;
   /** O PIX foi recusado (PIX_INDISPONIVEL): a mensagem fica junto das formas de pagamento. */
   readonly pagamento?: string;
   /** Os dados da loja e do cardápio mudaram: relê do servidor. */
@@ -86,8 +95,9 @@ export interface ErrosPedido {
 export const SEM_ERROS_PEDIDO: ErrosPedido = { linhas: {}, recarregar: false, tentarDeNovo: false };
 
 /** Códigos cuja mensagem fica num campo do checkout, e não junto do botão. */
-const CAMPO_DO_CODIGO: Partial<Record<CodigoErro, 'bairro' | 'troco' | 'pagamento'>> = {
+const CAMPO_DO_CODIGO: Partial<Record<CodigoErro, 'bairro' | 'troco' | 'pagamento' | 'cupom'>> = {
   BAIRRO_NAO_ATENDIDO: 'bairro',
+  CUPOM_INVALIDO: 'cupom',
   PIX_INDISPONIVEL: 'pagamento',
   TROCO_INSUFICIENTE: 'troco',
 };
