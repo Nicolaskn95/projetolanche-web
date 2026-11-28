@@ -58,6 +58,14 @@ describe('errosDoEnvio', () => {
     expect(errosDoEnvio(erro, CAMPOS)).toEqual({ campos: { email: 'E-mail já cadastrado.' } });
   });
 
+  it('põe CUPOM_CODIGO_DUPLICADO no campo do código', () => {
+    const erro = erroApi('CUPOM_CODIGO_DUPLICADO', 'Já existe um cupom com este código.');
+
+    expect(errosDoEnvio(erro, ['codigo', 'desconto.valor'])).toEqual({
+      campos: { codigo: 'Já existe um cupom com este código.' },
+    });
+  });
+
   it('mostra no topo o erro de campo que o formulário não tem', () => {
     const erro = erroApi('SLUG_INDISPONIVEL', 'Endereço em uso.');
 

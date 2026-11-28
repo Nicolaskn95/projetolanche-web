@@ -1,0 +1,363 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Cupom } from '@/contratos';
+import { CascaPainel } from '@/componentes/painel/casca-painel';
+import { TelaCupons } from '@/componentes/painel/cupons/tela-cupons';
+import { ProvedorSessao } from '@/sessao/provedor-sessao';
+
+import {
+  chamadaFeita,
+  configurarBaseApi,
+  FALHA_DE_REDE,
+  type RespostaSimulada,
+  simularRespostasApi,
+} from '../../../apoio/api';
+import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
+import { cupomBemvindo, cupomFrete } from '../../../apoio/cupons';
+
+vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
+
+/* Cupons em /painel/cupons (RF27). */
+
+async function abrirTela(cupons: readonly Cupom[], ...depois: RespostaSimulada[]) {
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { cupons }], ...depois);
+  render(
+    <ProvedorSessao>
+      <CascaPainel>
+        <TelaCupons />
+      </CascaPainel>
+    </ProvedorSessao>,
+  );
+  await screen.findByRole('form', { name: 'Novo cupom' });
+  return fetchSimulado;
+}
+
+function envio(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
+  const { url, opcoes } = chamadaFeita(fetchSimulado, indice);
+  return {
+    caminho: new URL(url).pathname,
+    metodo: opcoes.method,
+    corpo: opcoes.body === undefined ? undefined : (JSON.parse(String(opcoes.body)) as unknown),
+  };
+}
+
+const formulario = () => screen.getByRole('form', { name: 'Novo cupom' });
+const linha = (codigo: string) => screen.getByRole('listitem', { name: codigo });
+const botao = (nome: string) => screen.getByRole('button', { name: nome });
+const campo = (rotulo: string) => within(formulario()).getByLabelText(rotulo);
+
+async function preencher(valores: Record<string, string>) {
+  for (const [rotulo, texto] of Object.entries(valores)) {
+    await userEvent.clear(campo(rotulo));
+    if (texto !== '') await userEvent.type(campo(rotulo), texto);
+  }
+}
+
+describe('TelaCupons: lista', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('mostra cada cupom com desconto, validade, mínimo, limite, usos e situação', async () => {
+    await abrirTela([cupomBemvindo, cupomFrete]);
+
+    const itens = within(screen.getByRole('list', { name: 'Cupons da loja' })).getAllByRole('listitem');
+    expect(itens.map((item) => item.getAttribute('aria-label'))).toEqual(['BEMVINDO', 'FRETE2']);
+    const bemvindo = within(linha('BEMVINDO'));
+    expect(linha('BEMVINDO')).toHaveTextContent(/R\$.5,00/);
+    expect(bemvindo.getByText('Até 30/11/2026')).toBeInTheDocument();
+    expect(bemvindo.getByText(/R\$.30,00/)).toBeInTheDocument();
+    expect(bemvindo.getByText('3 de 10 usos')).toBeInTheDocument();
+    expect(bemvindo.getByText('Usos realizados').nextSibling).toHaveTextContent('3');
+    expect(bemvindo.getByText('Um uso por cliente')).toBeInTheDocument();
+    expect(bemvindo.getByText('Ativo')).toBeInTheDocument();
+    const frete = within(linha('FRETE2'));
+    expect(frete.getByText('Sem validade')).toBeInTheDocument();
+    expect(frete.getByText('Sem mínimo')).toBeInTheDocument();
+    expect(frete.getByText('Sem limite')).toBeInTheDocument();
+    expect(frete.queryByText('Um uso por cliente')).toBeNull();
+    expect(frete.getByText('Inativo')).toBeInTheDocument();
+    expect(within(linha('FRETE2')).getByText('FRETE2').className).toContain('text-texto-suave');
+    expect(within(linha('BEMVINDO')).getByText('BEMVINDO').className).not.toContain('text-texto-suave');
+    expect(campo('Código')).not.toHaveFocus();
+  });
+
+  it('só oferece o tipo Valor fixo', async () => {
+    await abrirTela([]);
+
+    const opcoes = within(campo('Tipo de desconto')).getAllByRole('option');
+    expect(opcoes.map((opcao) => opcao.textContent)).toEqual(['Valor fixo']);
+    expect(campo('Limite de usos')).toHaveAttribute('min', '1');
+    expect(campo('Limite de usos')).toHaveAttribute('step', '1');
+  });
+
+  it('sem cupons, diz que nenhum foi cadastrado', async () => {
+    await abrirTela([]);
+
+    expect(screen.getByText('Nenhum cupom cadastrado.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Cupons da loja' })).toBeNull();
+  });
+
+  it('sem conseguir buscar, mostra o aviso e deixa tentar de novo', async () => {
+    simularRespostasApi([200, sessaoLojista], FALHA_DE_REDE, [200, { cupons: [cupomBemvindo] }]);
+    render(
+      <ProvedorSessao>
+        <CascaPainel>
+          <TelaCupons />
+        </CascaPainel>
+      </ProvedorSessao>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('listitem', { name: 'BEMVINDO' })).toBeInTheDocument();
+  });
+});
+
+describe('TelaCupons: cadastro', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('envia o valor em centavos, validade e limite vazios como null, e põe o cupom na lista', async () => {
+    const fetchSimulado = await abrirTela([], [201, cupomFrete]);
+
+    await preencher({ Código: 'frete2', 'Valor do desconto': '2,50' });
+    await userEvent.click(botao('Cadastrar cupom'));
+
+    expect(envio(fetchSimulado, 2)).toEqual({
+      caminho: '/api/painel/cupons',
+      metodo: 'POST',
+      corpo: {
+        codigo: 'frete2',
+        desconto: { tipo: 'valor_fixo', valor: 250 },
+        validoAte: null,
+        subtotalMinimo: 0,
+        limiteUsos: null,
+        umUsoPorCliente: false,
+      },
+    });
+    expect(await screen.findByRole('listitem', { name: 'FRETE2' })).toBeInTheDocument();
+    expect(screen.getByText('FRETE2 foi cadastrado.')).toHaveAttribute('role', 'status');
+    expect(campo('Código')).toHaveValue('');
+    expect(campo('Código')).toHaveFocus();
+  });
+
+  it('envia validade, mínimo, limite e um uso por cliente quando preenchidos', async () => {
+    const fetchSimulado = await abrirTela([], [201, cupomBemvindo]);
+
+    await preencher({
+      Código: 'BEMVINDO',
+      'Valor do desconto': '5',
+      'Subtotal mínimo': '30',
+      'Válido até': '2026-11-30',
+      'Limite de usos': '10',
+    });
+    await userEvent.click(within(formulario()).getByRole('checkbox', { name: 'Um uso por cliente' }));
+    await userEvent.click(botao('Cadastrar cupom'));
+
+    expect(envio(fetchSimulado, 2).corpo).toEqual({
+      codigo: 'BEMVINDO',
+      desconto: { tipo: 'valor_fixo', valor: 500 },
+      validoAte: '2026-11-30',
+      subtotalMinimo: 3000,
+      limiteUsos: 10,
+      umUsoPorCliente: true,
+    });
+  });
+
+  it('não envia com campos inválidos: mostra o motivo de cada campo e foca o primeiro', async () => {
+    const fetchSimulado = await abrirTela([]);
+
+    await preencher({ Código: 'a b', 'Valor do desconto': '', 'Limite de usos': '0' });
+    await userEvent.click(botao('Cadastrar cupom'));
+
+    expect(campo('Código')).toHaveAccessibleDescription(expect.stringContaining('Código inválido.'));
+    expect(campo('Valor do desconto')).toHaveAccessibleDescription(
+      expect.stringContaining('Informe o valor do desconto.'),
+    );
+    expect(campo('Limite de usos')).toHaveAccessibleDescription(
+      expect.stringContaining('O limite de usos deve ser pelo menos 1.'),
+    );
+    expect(campo('Código')).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('mostra CUPOM_CODIGO_DUPLICADO no campo do código', async () => {
+    await abrirTela(
+      [cupomBemvindo],
+      [409, respostaErro('CUPOM_CODIGO_DUPLICADO', 'Já existe um cupom com este código.')],
+    );
+
+    await preencher({ Código: 'bemvindo', 'Valor do desconto': '5' });
+    await userEvent.click(botao('Cadastrar cupom'));
+
+    expect(await screen.findByText('Já existe um cupom com este código.')).toBeInTheDocument();
+    expect(campo('Código')).toHaveAccessibleDescription(
+      expect.stringContaining('Já existe um cupom com este código.'),
+    );
+    expect(campo('Código')).toHaveFocus();
+  });
+
+  it('mostra os detalhes por campo de uma recusa VALIDACAO do servidor', async () => {
+    await abrirTela(
+      [],
+      [
+        400,
+        {
+          ...respostaErro('VALIDACAO', 'Dados inválidos.'),
+          detalhes: [{ campo: 'desconto.valor', mensagem: 'Valor maior que o permitido.' }],
+        },
+      ],
+    );
+
+    await preencher({ Código: 'FRETE2', 'Valor do desconto': '5' });
+    await userEvent.click(botao('Cadastrar cupom'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dados inválidos.');
+    expect(campo('Valor do desconto')).toHaveAccessibleDescription(
+      expect.stringContaining('Valor maior que o permitido.'),
+    );
+    expect(campo('Valor do desconto')).toHaveFocus();
+  });
+});
+
+describe('TelaCupons: editar', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('abre a edição com os campos do cupom, salva pelo PUT e mostra o que a API devolveu', async () => {
+    const editado = { ...cupomBemvindo, desconto: { tipo: 'valor_fixo', valor: 700 } } as const;
+    const fetchSimulado = await abrirTela([cupomBemvindo], [200, editado]);
+
+    await userEvent.click(botao('Editar BEMVINDO'));
+    const edicao = within(screen.getByRole('form', { name: 'Editar BEMVINDO' }));
+    expect(edicao.getByLabelText('Valor do desconto')).toHaveValue('5,00');
+    expect(edicao.getByLabelText('Subtotal mínimo')).toHaveValue('30,00');
+    expect(edicao.getByLabelText('Válido até')).toHaveValue('2026-11-30');
+    expect(edicao.getByLabelText('Limite de usos')).toHaveValue(10);
+    expect(edicao.getByRole('checkbox', { name: 'Um uso por cliente' })).toBeChecked();
+    expect(edicao.getByLabelText('Código')).toHaveFocus();
+    await userEvent.clear(edicao.getByLabelText('Valor do desconto'));
+    await userEvent.type(edicao.getByLabelText('Valor do desconto'), '7');
+    await userEvent.click(edicao.getByRole('button', { name: 'Salvar cupom' }));
+
+    expect(envio(fetchSimulado, 2)).toMatchObject({
+      caminho: `/api/painel/cupons/${cupomBemvindo.id}`,
+      metodo: 'PUT',
+      corpo: { desconto: { tipo: 'valor_fixo', valor: 700 }, limiteUsos: 10 },
+    });
+    expect(await screen.findByText('BEMVINDO foi atualizado.')).toBeInTheDocument();
+    expect(linha('BEMVINDO')).toHaveTextContent(/R\$.7,00/);
+    expect(botao('Editar BEMVINDO')).toHaveFocus();
+  });
+
+  it('cancelar volta ao cupom sem chamar a API', async () => {
+    const fetchSimulado = await abrirTela([cupomBemvindo]);
+
+    await userEvent.click(botao('Editar BEMVINDO'));
+    await userEvent.click(botao('Cancelar'));
+
+    expect(botao('Editar BEMVINDO')).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('cupom que não existe mais: fecha a edição, relê a lista e mostra a mensagem', async () => {
+    await abrirTela(
+      [cupomBemvindo],
+      [404, respostaErro('CUPOM_NAO_ENCONTRADO', 'Cupom não encontrado.')],
+      [200, { cupons: [cupomFrete] }],
+    );
+
+    await userEvent.click(botao('Editar BEMVINDO'));
+    await userEvent.click(botao('Salvar cupom'));
+
+    expect(await screen.findByRole('listitem', { name: 'FRETE2' })).toBeInTheDocument();
+    expect(screen.queryByRole('listitem', { name: 'BEMVINDO' })).toBeNull();
+    expect(screen.getByText('Cupom não encontrado.')).toBeInTheDocument();
+  });
+});
+
+describe('TelaCupons: ativar e desativar', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('desativa pela resposta da rota e troca o botão para Ativar', async () => {
+    const fetchSimulado = await abrirTela([cupomBemvindo], [200, { ...cupomBemvindo, ativo: false }]);
+
+    await userEvent.click(botao('Desativar BEMVINDO'));
+
+    expect(envio(fetchSimulado, 2)).toEqual({
+      caminho: `/api/painel/cupons/${cupomBemvindo.id}/ativo`,
+      metodo: 'PATCH',
+      corpo: { ativo: false },
+    });
+    expect(await within(linha('BEMVINDO')).findByText('Inativo')).toBeInTheDocument();
+    expect(screen.getByText('BEMVINDO agora está inativo.')).toBeInTheDocument();
+    expect(botao('Ativar BEMVINDO')).toBeInTheDocument();
+  });
+
+  it('CUPOM_NAO_ENCONTRADO relê a lista e mostra a mensagem', async () => {
+    await abrirTela(
+      [cupomBemvindo],
+      [404, respostaErro('CUPOM_NAO_ENCONTRADO', 'Cupom não encontrado.')],
+      [200, { cupons: [] }],
+    );
+
+    await userEvent.click(botao('Desativar BEMVINDO'));
+
+    expect(await screen.findByText('Nenhum cupom cadastrado.')).toBeInTheDocument();
+    expect(screen.getByText('Cupom não encontrado.')).toBeInTheDocument();
+  });
+});
+
+describe('TelaCupons: excluir', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('pede confirmação, exclui pelo DELETE e tira o cupom da lista', async () => {
+    const fetchSimulado = await abrirTela([cupomBemvindo, cupomFrete], [204]);
+
+    await userEvent.click(botao('Excluir BEMVINDO'));
+    expect(
+      screen.getByText('Excluir o cupom BEMVINDO? Os pedidos já feitos com ele não mudam.'),
+    ).toBeInTheDocument();
+    expect(botao('Cancelar')).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    await userEvent.click(botao('Confirmar exclusão'));
+
+    expect(envio(fetchSimulado, 2)).toMatchObject({
+      caminho: `/api/painel/cupons/${cupomBemvindo.id}`,
+      metodo: 'DELETE',
+    });
+    expect(await screen.findByText('BEMVINDO foi excluído.')).toBeInTheDocument();
+    expect(screen.queryByRole('listitem', { name: 'BEMVINDO' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Cupons da loja' })).toHaveFocus();
+  });
+
+  it('cancelar a confirmação mantém o cupom e devolve o foco ao Excluir', async () => {
+    const fetchSimulado = await abrirTela([cupomBemvindo]);
+
+    await userEvent.click(botao('Excluir BEMVINDO'));
+    await userEvent.click(botao('Cancelar'));
+
+    expect(botao('Excluir BEMVINDO')).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('falha ao excluir mantém o cupom, mostra a mensagem e devolve o foco ao Excluir', async () => {
+    await abrirTela([cupomBemvindo], [500, respostaErro('ERRO_INTERNO', 'Falha ao excluir.')]);
+
+    await userEvent.click(botao('Excluir BEMVINDO'));
+    await userEvent.click(botao('Confirmar exclusão'));
+
+    expect(await screen.findByText('Falha ao excluir.')).toBeInTheDocument();
+    expect(linha('BEMVINDO')).toBeInTheDocument();
+    expect(botao('Excluir BEMVINDO')).toHaveFocus();
+  });
+});

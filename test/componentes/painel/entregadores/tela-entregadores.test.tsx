@@ -31,6 +31,8 @@ async function abrirTela(entregadores: readonly Entregador[], ...depois: Respost
     </ProvedorSessao>,
   );
   await screen.findByRole('form', { name: 'Novo entregador' });
+  // A leitura da contagem sai junto com a da lista: espera por ela para os mocks de uma chamada só não a pegarem.
+  await waitFor(() => expect(fetchSimulado).toHaveBeenCalledTimes(3));
   return fetchSimulado;
 }
 
