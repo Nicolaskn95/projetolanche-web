@@ -2,8 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CascaAdmin } from '@/componentes/admin/casca-admin';
-import { ProvedorSessao } from '@/sessao/provedor-sessao';
+import { AreaAdmin } from '@/componentes/admin/casca-admin';
 
 import { chamadaFeita, configurarBaseApi, FALHA_DE_REDE, simularRespostasApi } from '../../apoio/api';
 import { respostaErro, sessaoLojista, sessaoSuperAdmin } from '../../apoio/autenticacao';
@@ -13,15 +12,13 @@ vi.mock('next/navigation', async () => (await import('../../apoio/navegacao')).m
 
 function renderizarAdmin() {
   return render(
-    <ProvedorSessao>
-      <CascaAdmin>
-        <h1>Conteúdo da administração</h1>
-      </CascaAdmin>
-    </ProvedorSessao>,
+    <AreaAdmin>
+      <h1>Conteúdo da administração</h1>
+    </AreaAdmin>,
   );
 }
 
-describe('CascaAdmin', () => {
+describe('AreaAdmin', () => {
   beforeEach(() => {
     configurarBaseApi();
     roteadorSimulado.replace.mockReset();

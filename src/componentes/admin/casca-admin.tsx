@@ -5,7 +5,7 @@ import { type ReactNode, useEffect } from 'react';
 
 import { AvisoSemConexao, BotaoSair, EsperaDaCasca, NavegacaoDaCasca } from '@/componentes/painel/casca-comum';
 import { destinoForaDaAdministracao } from '@/sessao/destino-da-sessao';
-import { useSessao } from '@/sessao/provedor-sessao';
+import { ProvedorSessao, useSessao } from '@/sessao/provedor-sessao';
 
 /** Páginas da administração na navegação. As próximas fatias acrescentam as suas aqui. */
 const ITENS_NAVEGACAO = [
@@ -58,5 +58,14 @@ export function CascaAdmin({ children }: { readonly children: ReactNode }) {
       {semConexao && <AvisoSemConexao continuaAberta="A administração continua aberta" />}
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8 md:py-12">{children}</main>
     </>
+  );
+}
+
+/** A administração inteira: o provedor da sessão e a casca (usada pelo layout de `/admin`). */
+export function AreaAdmin({ children }: { readonly children: ReactNode }) {
+  return (
+    <ProvedorSessao>
+      <CascaAdmin>{children}</CascaAdmin>
+    </ProvedorSessao>
   );
 }
