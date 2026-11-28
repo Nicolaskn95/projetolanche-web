@@ -54,9 +54,19 @@ export function quandoAbre(proximaAberturaEm: string, agora: Date): string {
   return `Abre ${diaPorExtenso(abertura.dia, noFuso(agora).dia)} às ${abertura.hora}`;
 }
 
+/** Meia-noite UTC do dia do calendário da loja, como "20/11/2026". */
+function diaFormatado(dia: number): string {
+  const [ano, mes, dd] = new Date(dia).toISOString().slice(0, 10).split('-');
+  return `${dd}/${mes}/${ano}`;
+}
+
+/** A data no fuso da loja, como "20/11/2026". */
+export function dataNaLoja(instanteIso: string): string {
+  return diaFormatado(noFuso(new Date(instanteIso)).dia);
+}
+
 /** A data e a hora no fuso da loja, como "20/11/2026 às 14:30". */
 export function dataEHoraNaLoja(instanteIso: string): string {
   const { dia, hora } = noFuso(new Date(instanteIso));
-  const [ano, mes, dd] = new Date(dia).toISOString().slice(0, 10).split('-');
-  return `${dd}/${mes}/${ano} às ${hora}`;
+  return `${diaFormatado(dia)} às ${hora}`;
 }
