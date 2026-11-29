@@ -78,6 +78,7 @@ describe('situação da conexão', () => {
     expect(await screen.findByRole('heading', { name: 'PIX conectado' })).toBeInTheDocument();
     expect(screen.getByText(/^Mercado Pago, conectado em 20\/11\/2026 às 14:30/u)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Conectar/u })).toBeNull();
+    expect(screen.getByText(/O PIX aparece no checkout da sua loja\.$/u)).toBeInTheDocument();
   });
 
   it('reconectar: diz que o provedor recusou e oferece Conectar de novo', async () => {
@@ -257,6 +258,8 @@ describe('PIX definido pela plataforma (E6-11 (a))', () => {
     expect(await screen.findByRole('heading', { name: 'PIX conectado' })).toBeInTheDocument();
     expect(screen.getByText('PIX desativado pela plataforma.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Desconectar' })).toBeEnabled();
+    expect(screen.getByText(/^Mercado Pago, conectado em 20\/11\/2026 às 14:30/u)).toBeInTheDocument();
+    expect(screen.queryByText(/O PIX aparece no checkout/u)).toBeNull();
   });
 
   it('desligado e a conexão a reconectar: esconde Conectar de novo e mantém Desconectar', async () => {

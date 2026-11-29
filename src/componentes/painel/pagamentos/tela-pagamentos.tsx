@@ -19,7 +19,7 @@ import { DialogoDesconexao } from './dialogo-desconexao';
 
 interface TextosSituacao {
   readonly titulo: string;
-  readonly texto: (conexao: ConexaoProvedorPix) => string;
+  readonly texto: (conexao: ConexaoProvedorPix, pixDaPlataformaAtivo: boolean) => string;
   /** Sem ação, não há botão de conectar (a loja já está conectada). */
   readonly acao?: string;
   /** Há conexão para desfazer (E3-6 (b)): mostra "Desconectar". */
@@ -41,9 +41,9 @@ const TEXTOS: Record<ConexaoProvedorPix['situacao'], TextosSituacao> = {
   },
   conectado: {
     titulo: 'PIX conectado',
-    texto: ({ provedor, conectadoEm }) =>
+    texto: ({ provedor, conectadoEm }, pixDaPlataformaAtivo) =>
       // `provedor` e `conectadoEm` só são nulos em `desconectado` (contrato).
-      `${ROTULOS_PROVEDOR_PIX[provedor!]}, conectado em ${dataEHoraNaLoja(conectadoEm!)}. O PIX aparece no checkout da sua loja.`,
+      `${ROTULOS_PROVEDOR_PIX[provedor!]}, conectado em ${dataEHoraNaLoja(conectadoEm!)}.${pixDaPlataformaAtivo ? ' O PIX aparece no checkout da sua loja.' : ''}`,
     podeDesconectar: true,
     estilo: { ...ESTILO_NORMAL, bolinha: 'bg-texto' },
   },
@@ -131,7 +131,7 @@ function CartaoConexao({
             />
             {textos.titulo}
           </h2>
-          <p className="max-w-prose text-base leading-relaxed text-texto-suave">{textos.texto(conexao)}</p>
+          <p className="max-w-prose text-base leading-relaxed text-texto-suave">{textos.texto(conexao, plataforma.ativo)}</p>
           {avisos.map((aviso) => (
             <p key={aviso} className="max-w-prose text-base leading-relaxed font-semibold text-alerta">
               {aviso}
