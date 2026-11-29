@@ -1,5 +1,12 @@
-import { type ListaLojasAdmin, rotaListarLojasAdmin } from '@/contratos';
+import {
+  type AlterarBloqueioLojaEntrada,
+  type ListaLojasAdmin,
+  type LojaAdmin,
+  rotaAlterarBloqueioLoja,
+  rotaListarLojasAdmin,
+} from '@/contratos';
 
+import { alterarPeloId } from './api/cliente-http';
 import { chamarRotaPaginada } from './api/com-cursor';
 
 /*
@@ -11,3 +18,9 @@ import { chamarRotaPaginada } from './api/com-cursor';
 export function listarLojasAdmin(tokenAcesso: string, cursor?: string): Promise<ListaLojasAdmin> {
   return chamarRotaPaginada(rotaListarLojasAdmin, tokenAcesso, cursor);
 }
+
+/** `PATCH /api/admin/lojas/:lojaId/bloqueio`: bloqueia ou desbloqueia a loja (RF14) e devolve a loja com a situação já reavaliada. */
+export const alterarBloqueioLoja = alterarPeloId<LojaAdmin, AlterarBloqueioLojaEntrada>(
+  'lojaId',
+  rotaAlterarBloqueioLoja,
+);

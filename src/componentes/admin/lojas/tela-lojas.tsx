@@ -1,13 +1,19 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
-import { type LojaAdmin, ROTULOS_SITUACAO_ASSINATURA, ROTULOS_SITUACAO_LOJA } from '@/contratos';
-import { listarLojasAdmin } from '@/servicos/lojas-admin.servico';
+import { AvisoErro } from '@/componentes/base/aviso-erro';
+import { BotaoLinha } from '@/componentes/painel/cardapio/botao-linha';
+import { TelaListaPaginada } from '@/componentes/painel/lista-paginada';
+import { type ListaLojasAdmin, type LojaAdmin, ROTULOS_SITUACAO_ASSINATURA, ROTULOS_SITUACAO_LOJA } from '@/contratos';
+import { useAcaoPorVez } from '@/ganchos/use-acao-por-vez';
+import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
+import { temCodigo } from '@/servicos/api/erro-api';
+import { alterarBloqueioLoja, listarLojasAdmin } from '@/servicos/lojas-admin.servico';
 import { dataNaLoja } from '@/utilitarios/data-hora-loja';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 
-import { criarTelaListaPaginada } from '../../painel/lista-paginada';
+import { DialogoBloqueioLoja } from './dialogo-bloqueio-loja';
 
 const TITULO_LISTA = 'Lojas da plataforma';
 const SEM_VALOR = '—';
@@ -35,7 +41,18 @@ function DadosDaAssinatura({ assinatura }: { readonly assinatura: LojaAdmin['ass
   );
 }
 
-function CartaoLoja({ loja }: { readonly loja: LojaAdmin }) {
+interface PropriedadesCartaoLoja {
+  readonly loja: LojaAdmin;
+  /** Outra ação da lista está em andamento. */
+  readonly ocupado: boolean;
+  /** Envia o bloqueio ou desbloqueio; resolve quando termina, com sucesso ou erro. */
+  readonly aoAlterarBloqueio: (loja: LojaAdmin) => Promise<unknown>;
+}
+
+function CartaoLoja({ loja, ocupado, aoAlterarBloqueio }: PropriedadesCartaoLoja) {
+  const [confirmando, setConfirmando] = useState(false);
+  const bloqueada = loja.bloqueadaPeloSuperAdmin;
+  const acao = bloqueada ? 'Desbloquear' : 'Bloquear';
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-borda bg-superficie p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -64,6 +81,23 @@ function CartaoLoja({ loja }: { readonly loja: LojaAdmin }) {
         <Dado rotulo="Criada em">{dataNaLoja(loja.criadoEm)}</Dado>
         <DadosDaAssinatura assinatura={loja.assinatura} />
       </dl>
+      <BotaoLinha
+        travado={ocupado}
+        aria-label={`${acao} ${loja.nome}`}
+        className="self-start"
+        onClick={() => setConfirmando(true)}
+      >
+        {acao}
+      </BotaoLinha>
+      {confirmando && (
+        <DialogoBloqueioLoja
+          nomeLoja={loja.nome}
+          bloquear={!bloqueada}
+          ocupado={ocupado}
+          aoConfirmar={() => void aoAlterarBloqueio(loja).then(() => setConfirmando(false))}
+          aoFechar={() => setConfirmando(false)}
+        />
+      )}
     </div>
   );
 }
@@ -75,13 +109,72 @@ const TEXTOS_TELA = {
   tituloFalha: 'Não foi possível abrir as lojas',
 } as const;
 
-/** Lojas da plataforma (RF14, RF15): dados da conta e situação da loja e da assinatura. */
-export const TelaLojas = criarTelaListaPaginada({
-  ...TEXTOS_TELA,
-  rotulo: TITULO_LISTA,
-  vazio: { titulo: 'Nenhuma loja cadastrada.', texto: 'As lojas aparecem aqui quando o lojista se cadastra.' },
-  espacamento: 'gap-3',
-  campo: 'lojas',
-  buscar: listarLojasAdmin,
-  renderizar: (loja) => <CartaoLoja loja={loja} />,
-});
+/** As lojas que estão na tela (as páginas já carregadas). */
+type LojasNaTela = Pick<ListaLojasAdmin, 'proximoCursor'> & {
+  readonly lojas: readonly LojaAdmin[];
+};
+
+function comLojaTrocada(lista: LojasNaTela, nova: LojaAdmin): LojasNaTela {
+  return {
+    ...lista,
+    lojas: lista.lojas.map((loja) => (loja.id === nova.id ? nova : loja)),
+  };
+}
+
+/** O que a tela diz depois de bloquear ou desbloquear, pela loja que o servidor devolveu. */
+function anuncioDoBloqueio({ nome, situacao, bloqueadaPeloSuperAdmin }: LojaAdmin): string {
+  if (bloqueadaPeloSuperAdmin) {
+    return `${nome} foi bloqueada.`;
+  }
+  return situacao === 'bloqueada' ? 'A loja continua bloqueada por falta de pagamento.' : `${nome} foi desbloqueada.`;
+}
+
+/** Lojas da plataforma (RF14, RF15): dados da conta, situação da loja e da assinatura, e bloqueio pelo Super Admin. */
+export function TelaLojas() {
+  const { ocupado, aviso, executar } = useAcaoPorVez();
+
+  function alterarBloqueio(loja: LojaAdmin, acoes: AcoesRecurso<LojasNaTela>) {
+    return executar(
+      (token) =>
+        alterarBloqueioLoja(token, loja.id, {
+          bloqueada: !loja.bloqueadaPeloSuperAdmin,
+        }),
+      (nova) => {
+        acoes.atualizar((lista) => comLojaTrocada(lista, nova));
+        return anuncioDoBloqueio(nova);
+      },
+      (erro) => {
+        // A loja saiu da plataforma: relê a lista; a mensagem da API continua na tela.
+        if (temCodigo(erro, 'LOJA_NAO_ENCONTRADA')) {
+          acoes.recarregar();
+        }
+        return false;
+      },
+    );
+  }
+
+  return (
+    <TelaListaPaginada
+      {...TEXTOS_TELA}
+      rotulo={TITULO_LISTA}
+      vazio={{
+        titulo: 'Nenhuma loja cadastrada.',
+        texto: 'As lojas aparecem aqui quando o lojista se cadastra.',
+      }}
+      espacamento="gap-3"
+      campo="lojas"
+      buscar={listarLojasAdmin}
+      acima={
+        <>
+          <AvisoErro mensagem={aviso.erro} />
+          <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
+            {aviso.anuncio}
+          </p>
+        </>
+      }
+      renderizar={(loja, acoes) => (
+        <CartaoLoja loja={loja} ocupado={ocupado} aoAlterarBloqueio={(alvo) => alterarBloqueio(alvo, acoes)} />
+      )}
+    />
+  );
+}

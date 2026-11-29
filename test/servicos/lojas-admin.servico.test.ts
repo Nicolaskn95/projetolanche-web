@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
-import { listarLojasAdmin } from '@/servicos/lojas-admin.servico';
+import { alterarBloqueioLoja, listarLojasAdmin } from '@/servicos/lojas-admin.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
@@ -45,5 +45,46 @@ describe('listarLojasAdmin', () => {
 
     expect(erro).toBeInstanceOf(ErroApi);
     expect(erro).toMatchObject({ codigo: 'ACESSO_NEGADO' });
+  });
+});
+
+describe('alterarBloqueioLoja', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('chama PATCH /api/admin/lojas/:lojaId/bloqueio com o token e { bloqueada }, e devolve a loja', async () => {
+    const bloqueada = {
+      ...lojaDoZe,
+      situacao: 'bloqueada',
+      bloqueadaPeloSuperAdmin: true,
+    };
+    const fetchSimulado = simularRespostasApi([200, bloqueada]);
+
+    await expect(alterarBloqueioLoja('token-acesso', lojaDoZe.id, { bloqueada: true })).resolves.toEqual(bloqueada);
+
+    const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
+    expect(url).toBe(`${URL_API_TESTE}/api/admin/lojas/${lojaDoZe.id}/bloqueio`);
+    expect(opcoes.method).toBe('PATCH');
+    expect(opcoes.body).toBe(JSON.stringify({ bloqueada: true }));
+    expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso');
+  });
+
+  it('recusa uma resposta fora do contrato', async () => {
+    simularRespostasApi([200, { ...lojaDoZe, bloqueadaPeloSuperAdmin: 'sim' }]);
+
+    await expect(alterarBloqueioLoja('token-acesso', lojaDoZe.id, { bloqueada: true })).rejects.toBeInstanceOf(
+      ErroRespostaForaDoContrato,
+    );
+  });
+
+  it('converte LOJA_NAO_ENCONTRADA em ErroApi pelo codigo', async () => {
+    simularRespostasApi([404, respostaErro('LOJA_NAO_ENCONTRADA', 'Loja não encontrada.')]);
+
+    const erro = await alterarBloqueioLoja('token-acesso', lojaDoZe.id, {
+      bloqueada: false,
+    }).catch((e: unknown) => e);
+
+    expect(erro).toMatchObject({ codigo: 'LOJA_NAO_ENCONTRADA' });
   });
 });

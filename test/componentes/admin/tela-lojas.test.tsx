@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,6 +29,13 @@ function abrirTela(...respostas: Parameters<typeof simularRespostasApi>) {
 async function itens() {
   return within(await screen.findByRole('list', { name: 'Lojas da plataforma' })).getAllByRole('listitem');
 }
+
+const bloqueadaDoZe2 = {
+  ...lojaEmTeste,
+  nome: 'Loja Bloqueada',
+  situacao: 'bloqueada',
+  bloqueadaPeloSuperAdmin: true,
+} as const;
 
 describe('TelaLojas', () => {
   beforeEach(() => {
@@ -74,11 +81,11 @@ describe('TelaLojas', () => {
     expect(within(emTeste).getByText('Próxima cobrança').nextElementSibling).toHaveTextContent('—');
   });
 
-  it('não oferece bloquear nem criar conta', async () => {
+  it('não oferece criar conta', async () => {
     abrirTela([200, listaLojasAdmin]);
     await itens();
 
-    expect(screen.queryByRole('button', { name: /bloquear|criar conta/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /criar conta/i })).not.toBeInTheDocument();
   });
 
   it('lista vazia mostra "Nenhuma loja cadastrada." e nenhum "Carregar mais"', async () => {
@@ -124,5 +131,208 @@ describe('TelaLojas', () => {
 
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/José|ze@exemplo/);
     expect(log).not.toHaveBeenCalled();
+  });
+
+  describe('bloqueio (RF14)', () => {
+    const bloqueadaDoZe = {
+      ...lojaDoZe,
+      situacao: 'bloqueada',
+      bloqueadaPeloSuperAdmin: true,
+    };
+
+    it('oferece "Bloquear" na loja livre e "Desbloquear" na bloqueada pelo Super Admin', async () => {
+      abrirTela([200, { lojas: [lojaDoZe, bloqueadaDoZe2], proximoCursor: null }]);
+
+      const [livre, bloqueada] = await itens();
+
+      expect(
+        within(livre).getByRole('button', {
+          name: 'Bloquear Lanchonete do Zé',
+        }),
+      ).toBeInTheDocument();
+      expect(within(livre).queryByRole('button', { name: /^Desbloquear/ })).not.toBeInTheDocument();
+      expect(
+        within(bloqueada).getByRole('button', {
+          name: 'Desbloquear Loja Bloqueada',
+        }),
+      ).toBeInTheDocument();
+      expect(within(bloqueada).queryByRole('button', { name: /^Bloquear/ })).not.toBeInTheDocument();
+    });
+
+    it('Bloquear pede confirmação com o texto do bloqueio, sem chamar a API antes', async () => {
+      const fetchSimulado = abrirTela([200, listaLojasAdmin]);
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Bloquear Lanchonete do Zé',
+        }),
+      );
+
+      const dialogo = await screen.findByRole('dialog', {
+        name: /Bloquear a loja Lanchonete do Zé\?/,
+      });
+      expect(dialogo).toHaveTextContent(
+        'O cardápio continua visível, mas o checkout fica desabilitado na hora e o painel do lojista fica somente leitura. O pagamento da mensalidade não desfaz este bloqueio.',
+      );
+      expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    });
+
+    it('Voltar fecha o diálogo sem chamar a API', async () => {
+      const fetchSimulado = abrirTela([200, listaLojasAdmin]);
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Bloquear Lanchonete do Zé',
+        }),
+      );
+
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Voltar',
+        }),
+      );
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    });
+
+    it('depois de Voltar, Bloquear abre o diálogo de novo', async () => {
+      abrirTela([200, listaLojasAdmin]);
+      const botao = await screen.findByRole('button', { name: 'Bloquear Lanchonete do Zé' });
+      await userEvent.click(botao);
+      await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Voltar' }));
+
+      await userEvent.click(botao);
+
+      expect(await screen.findByRole('dialog', { name: /Bloquear a loja Lanchonete do Zé\?/ })).toBeInTheDocument();
+    });
+
+    it('confirmar bloqueio envia { bloqueada: true } e troca a linha pela loja devolvida, com o botão Desbloquear', async () => {
+      const fetchSimulado = abrirTela([200, listaLojasAdmin], [200, bloqueadaDoZe]);
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Bloquear Lanchonete do Zé',
+        }),
+      );
+
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Bloquear',
+        }),
+      );
+
+      const chamada = chamadaFeita(fetchSimulado, 2);
+      expect(chamada.url).toMatch(new RegExp(`/api/admin/lojas/${lojaDoZe.id}/bloqueio$`));
+      expect(chamada.opcoes.method).toBe('PATCH');
+      expect(chamada.opcoes.body).toBe(JSON.stringify({ bloqueada: true }));
+      const [linha] = await itens();
+      expect(
+        await within(linha).findByRole('button', {
+          name: 'Desbloquear Lanchonete do Zé',
+        }),
+      ).toBeInTheDocument();
+      expect(linha).toHaveTextContent('Bloqueada');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(await screen.findByText('Lanchonete do Zé foi bloqueada.')).toBeInTheDocument();
+    });
+
+    it('confirmar desbloqueio envia { bloqueada: false } e mostra a loja de volta como ativa', async () => {
+      const fetchSimulado = abrirTela([200, { lojas: [bloqueadaDoZe], proximoCursor: null }], [200, lojaDoZe]);
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Desbloquear Lanchonete do Zé',
+        }),
+      );
+      const dialogo = await screen.findByRole('dialog', {
+        name: /Desbloquear a loja Lanchonete do Zé\?/,
+      });
+      expect(dialogo).toHaveTextContent(
+        'Ela volta à situação da assinatura. Se estiver sem pagamento há mais de 3 dias, continua bloqueada até o pagamento.',
+      );
+
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Desbloquear' }));
+
+      expect(chamadaFeita(fetchSimulado, 2).opcoes.body).toBe(JSON.stringify({ bloqueada: false }));
+      const [linha] = await itens();
+      expect(
+        await within(linha).findByRole('button', {
+          name: 'Bloquear Lanchonete do Zé',
+        }),
+      ).toBeInTheDocument();
+      expect(linha).toHaveTextContent('Ativa');
+      expect(await screen.findByText('Lanchonete do Zé foi desbloqueada.')).toBeInTheDocument();
+    });
+
+    it('desbloqueio que volta bloqueada por falta de pagamento diz isso', async () => {
+      const semPagamento = {
+        ...lojaDoZe,
+        situacao: 'bloqueada',
+        bloqueadaPeloSuperAdmin: false,
+      };
+      abrirTela([200, { lojas: [bloqueadaDoZe], proximoCursor: null }], [200, semPagamento]);
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Desbloquear Lanchonete do Zé',
+        }),
+      );
+
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Desbloquear',
+        }),
+      );
+
+      expect(await screen.findByText('A loja continua bloqueada por falta de pagamento.')).toBeInTheDocument();
+      expect(screen.queryByText('Lanchonete do Zé foi desbloqueada.')).not.toBeInTheDocument();
+      const [linha] = await itens();
+      expect(
+        within(linha).getByRole('button', {
+          name: 'Bloquear Lanchonete do Zé',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('LOJA_NAO_ENCONTRADA relê a lista e mostra a mensagem', async () => {
+      const fetchSimulado = abrirTela(
+        [200, listaLojasAdmin],
+        [404, respostaErro('LOJA_NAO_ENCONTRADA', 'Loja não encontrada.')],
+        [200, { lojas: [lojaEmTeste], proximoCursor: null }],
+      );
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Bloquear Lanchonete do Zé',
+        }),
+      );
+
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Bloquear',
+        }),
+      );
+
+      expect(await screen.findByText('Loja não encontrada.')).toBeInTheDocument();
+      await waitFor(() => expect(fetchSimulado).toHaveBeenCalledTimes(4));
+      expect(await itens()).toHaveLength(1);
+      expect(screen.queryByText('Lanchonete do Zé')).not.toBeInTheDocument();
+      expect(screen.getByText('Loja não encontrada.')).toBeInTheDocument();
+    });
+
+    it('outro erro fecha o diálogo, mostra a mensagem e mantém a linha como estava', async () => {
+      abrirTela([200, listaLojasAdmin], [500, respostaErro('ERRO_INTERNO', 'Algo deu errado.')]);
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Bloquear Lanchonete do Zé',
+        }),
+      );
+
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Bloquear',
+        }),
+      );
+
+      expect(await screen.findByText('Algo deu errado.')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Bloquear Lanchonete do Zé' })).toBeInTheDocument();
+    });
   });
 });
