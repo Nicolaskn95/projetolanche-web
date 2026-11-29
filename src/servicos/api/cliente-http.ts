@@ -2,6 +2,7 @@ import type { ZodType } from 'zod';
 
 import { type DefinicaoRota, respostaErroSchema } from '@/contratos';
 
+import { avisarPainelSomenteLeitura } from './aviso-somente-leitura';
 import { ErroApi, ErroRespostaForaDoContrato } from './erro-api';
 
 /** Status e corpo JSON de uma resposta, ainda sem validação. */
@@ -165,7 +166,11 @@ export function validarCorpo<T>(esquema: ZodType<T>, resposta: RespostaHttp): T 
 
 /** Converte uma resposta de erro no padrão `respostaErroSchema` em `ErroApi`. */
 export function erroDaResposta(resposta: RespostaHttp): ErroApi {
-  return new ErroApi(resposta.status, validarCorpo(respostaErroSchema, resposta));
+  const erro = new ErroApi(resposta.status, validarCorpo(respostaErroSchema, resposta));
+  if (erro.codigo === 'PAINEL_SOMENTE_LEITURA') {
+    avisarPainelSomenteLeitura();
+  }
+  return erro;
 }
 
 /**

@@ -10,6 +10,7 @@ import { destinoForaDoPainel } from '@/sessao/destino-da-sessao';
 import { useSessao } from '@/sessao/provedor-sessao';
 
 import { AvisoSemConexao, BotaoSair, EsperaDaCasca, NavegacaoDaCasca } from './casca-comum';
+import { FaixaAssinatura } from './faixa-assinatura';
 import { FaixaQuedaWhatsapp } from './faixa-queda-whatsapp';
 
 /** Páginas do painel na navegação. As próximas fatias acrescentam as suas aqui. */
@@ -87,6 +88,7 @@ export function CascaPainel({ children }: { readonly children: ReactNode }) {
     <ContextoSessaoLojista.Provider value={estado.sessao}>
       <Cabecalho sessao={estado.sessao} />
       {semConexao && <AvisoSemConexao continuaAberta="O painel continua aberto" />}
+      <FaixaAssinatura />
       <FaixaQuedaWhatsapp />
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8 md:py-12">
         {children}
