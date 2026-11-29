@@ -1,0 +1,36 @@
+# Integração contínua do front-end: lint, testes de unidade (vitest) e build.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    env:
+      # Valores do .env.exemplo; nenhum é segredo.
+      NEXT_PUBLIC_URL_API: http://localhost:3001
+      URL_API_INTERNA: http://localhost:3001
+      NEXT_PUBLIC_URL_SITE: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Testes de unidade
+        run: npm test
+
+      - name: Build
+        run: npm run build
