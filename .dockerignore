@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.exemplo
+.git
+.github
+.next
+node_modules
+test
+coverage
+target
+.metrics
+.affordances
+*.log
+*.tsbuildinfo
+Dockerfile
+.dockerignore
