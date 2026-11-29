@@ -1,6 +1,8 @@
 import {
   type AssinaturaLoja,
+  type InicioAssinatura,
   type ListaPlanosDisponiveis,
+  rotaIniciarAssinatura,
   rotaListarPlanosAssinatura,
   rotaObterAssinatura,
 } from "@/contratos";
@@ -22,4 +24,9 @@ export function listarPlanosAssinatura(
   tokenAcesso: string,
 ): Promise<ListaPlanosDisponiveis> {
   return chamarRotaComCorpo(rotaListarPlanosAssinatura, { tokenAcesso });
+}
+
+/** `POST /api/painel/assinatura`: assina o plano e devolve a página do Mercado Pago para autorizar a cobrança. */
+export function iniciarAssinatura(tokenAcesso: string, planoId: string): Promise<InicioAssinatura> {
+  return chamarRotaComCorpo(rotaIniciarAssinatura, { tokenAcesso, corpo: { planoId } });
 }

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
-import { listarPlanosAssinatura, obterAssinatura } from '@/servicos/assinatura.servico';
+import { iniciarAssinatura, listarPlanosAssinatura, obterAssinatura } from '@/servicos/assinatura.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
-import { assinaturaAutorizada, planosDisponiveis } from '../apoio/assinatura';
+import { assinaturaAutorizada, planosDisponiveis, respostaInicioAssinatura } from '../apoio/assinatura';
 import { respostaErro } from '../apoio/autenticacao';
 
 const servicos = [
@@ -22,6 +22,15 @@ const servicos = [
     foraDoContrato: { planos: [{ ...planosDisponiveis.planos[0], valorMensal: -1 }] },
     caminho: '/api/painel/assinatura/planos',
   },
+  {
+    nome: 'iniciarAssinatura',
+    chamar: () => iniciarAssinatura('token-acesso', 'b1b2c3d4e5f6a7b8c9d0e1f2'),
+    resposta: respostaInicioAssinatura,
+    foraDoContrato: { urlPagamento: 'nao-e-url' },
+    caminho: '/api/painel/assinatura',
+    metodo: 'POST',
+    corpo: { planoId: 'b1b2c3d4e5f6a7b8c9d0e1f2' },
+  },
 ] as const;
 
 describe('serviços de assinatura', () => {
@@ -29,14 +38,15 @@ describe('serviços de assinatura', () => {
     configurarBaseApi();
   });
 
-  it.each(servicos)('$nome chama GET $caminho com o token, sem identificador de loja', async (s) => {
+  it.each(servicos)('$nome chama o caminho com o token, sem identificador de loja', async (s) => {
     const fetchSimulado = simularRespostasApi([200, s.resposta]);
 
     await s.chamar();
 
     const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
     expect(url).toBe(`${URL_API_TESTE}${s.caminho}`);
-    expect(opcoes.method).toBe('GET');
+    expect(opcoes.method).toBe('metodo' in s ? s.metodo : 'GET');
+    expect(opcoes.body === undefined ? undefined : JSON.parse(String(opcoes.body))).toEqual('corpo' in s ? s.corpo : undefined);
     expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso');
     expect(url).not.toContain('tenantId');
   });

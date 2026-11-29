@@ -8,6 +8,9 @@ export const assinaturaEmTeste: AssinaturaLoja = {
   fimTeste: '2026-12-05T03:30:00.000Z',
   plano: null,
   proximaCobrancaEm: null,
+  vencimentoEm: '2026-12-05T03:30:00.000Z',
+  bloqueioEm: '2026-12-08T03:30:00.000Z',
+  bloqueadaPeloSuperAdmin: false,
 };
 
 export const assinaturaAutorizada: AssinaturaLoja = {
@@ -16,7 +19,30 @@ export const assinaturaAutorizada: AssinaturaLoja = {
   fimTeste: '2026-11-10T15:00:00.000Z',
   plano: { id: 'b1b2c3d4e5f6a7b8c9d0e1f2', nome: 'Básico', valorMensal: 4990 },
   proximaCobrancaEm: '2026-12-05T15:00:00.000Z',
+  vencimentoEm: '2026-12-05T15:00:00.000Z',
+  bloqueioEm: '2026-12-08T15:00:00.000Z',
+  bloqueadaPeloSuperAdmin: false,
 };
+
+export const assinaturaAguardando: AssinaturaLoja = {
+  ...assinaturaAutorizada,
+  situacaoLoja: 'teste',
+  situacao: 'aguardando_autorizacao',
+  proximaCobrancaEm: null,
+};
+
+export const assinaturaPausada: AssinaturaLoja = { ...assinaturaAutorizada, situacao: 'pausada' };
+
+/** Teste grátis já terminado, sem pagamento: a loja ainda opera nos 3 dias de tolerância. */
+export const assinaturaTesteVencido: AssinaturaLoja = {
+  ...assinaturaEmTeste,
+  situacaoLoja: 'inadimplente',
+  fimTeste: '2026-11-25T15:00:00.000Z',
+  vencimentoEm: '2026-11-25T15:00:00.000Z',
+  bloqueioEm: '2026-11-28T15:00:00.000Z',
+};
+
+export const respostaInicioAssinatura = { urlPagamento: 'https://www.mercadopago.com.br/assinatura/teste' };
 
 export const planosDisponiveis: ListaPlanosDisponiveis = {
   planos: [
