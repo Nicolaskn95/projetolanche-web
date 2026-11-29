@@ -1,12 +1,14 @@
 import {
   type AlterarBloqueioLojaEntrada,
+  type CriarContaLojistaEntrada,
   type ListaLojasAdmin,
   type LojaAdmin,
   rotaAlterarBloqueioLoja,
+  rotaCriarContaLojista,
   rotaListarLojasAdmin,
 } from '@/contratos';
 
-import { alterarPeloId } from './api/cliente-http';
+import { alterarPeloId, chamarRotaComCorpo } from './api/cliente-http';
 import { chamarRotaPaginada } from './api/com-cursor';
 
 /*
@@ -24,3 +26,8 @@ export const alterarBloqueioLoja = alterarPeloId<LojaAdmin, AlterarBloqueioLojaE
   'lojaId',
   rotaAlterarBloqueioLoja,
 );
+
+/** `POST /api/admin/lojas`: cria a conta do lojista (RF14); a senha ele define pelo link enviado por e-mail. */
+export function criarContaLojista(tokenAcesso: string, corpo: CriarContaLojistaEntrada): Promise<LojaAdmin> {
+  return chamarRotaComCorpo(rotaCriarContaLojista, { tokenAcesso, corpo });
+}

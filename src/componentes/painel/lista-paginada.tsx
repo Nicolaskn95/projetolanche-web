@@ -31,7 +31,7 @@ interface PropriedadesTelaListaPaginada<K extends string, I extends { readonly i
   /** O `<li>` de um item; a chave é o `id` dele. `acoes` deixa o item trocar a página que está na tela. */
   readonly renderizar: (item: I, acoes: AcoesRecurso<PaginaPorCursor<K, I>>) => ReactNode;
   /** Aviso ou resultado de ações dos itens, acima da lista. */
-  readonly acima?: ReactNode;
+  readonly acima?: ReactNode | ((acoes: AcoesRecurso<PaginaPorCursor<K, I>>) => ReactNode);
 }
 
 /**
@@ -62,7 +62,7 @@ export function TelaListaPaginada<K extends string, I extends { readonly id: str
     <TelaDoPainel {...tela} buscar={buscarPrimeiraPagina}>
       {(lista, acoes) => (
         <div className="flex flex-col gap-5">
-          {acima}
+          {typeof acima === 'function' ? acima(acoes) : acima}
           {lista[campo].length === 0 ? (
             <ListaVazia {...vazio} />
           ) : (

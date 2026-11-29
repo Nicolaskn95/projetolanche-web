@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react';
 
 import { AvisoErro } from '@/componentes/base/aviso-erro';
+import { Botao } from '@/componentes/base/botao';
 import { BotaoLinha } from '@/componentes/painel/cardapio/botao-linha';
 import { TelaListaPaginada } from '@/componentes/painel/lista-paginada';
 import { type ListaLojasAdmin, type LojaAdmin, ROTULOS_SITUACAO_ASSINATURA, ROTULOS_SITUACAO_LOJA } from '@/contratos';
@@ -14,6 +15,7 @@ import { dataNaLoja } from '@/utilitarios/data-hora-loja';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 
 import { DialogoBloqueioLoja } from './dialogo-bloqueio-loja';
+import { DialogoCriarConta } from './dialogo-criar-conta';
 
 const TITULO_LISTA = 'Lojas da plataforma';
 const SEM_VALOR = '—';
@@ -114,6 +116,10 @@ type LojasNaTela = Pick<ListaLojasAdmin, 'proximoCursor'> & {
   readonly lojas: readonly LojaAdmin[];
 };
 
+function comLojaNoTopo(lista: LojasNaTela, nova: LojaAdmin): LojasNaTela {
+  return { ...lista, lojas: [nova, ...lista.lojas] };
+}
+
 function comLojaTrocada(lista: LojasNaTela, nova: LojaAdmin): LojasNaTela {
   return {
     ...lista,
@@ -129,9 +135,30 @@ function anuncioDoBloqueio({ nome, situacao, bloqueadaPeloSuperAdmin }: LojaAdmi
   return situacao === 'bloqueada' ? 'A loja continua bloqueada por falta de pagamento.' : `${nome} foi desbloqueada.`;
 }
 
+/** O botão "Criar conta" e o formulário que ele abre. */
+function CriarConta({ aoCriar }: { readonly aoCriar: (loja: LojaAdmin) => void }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <>
+      <Botao className="self-start" onClick={() => setAberto(true)}>
+        Criar conta
+      </Botao>
+      {aberto && (
+        <DialogoCriarConta
+          aoCriar={(nova) => {
+            setAberto(false);
+            aoCriar(nova);
+          }}
+          aoFechar={() => setAberto(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /** Lojas da plataforma (RF14, RF15): dados da conta, situação da loja e da assinatura, e bloqueio pelo Super Admin. */
 export function TelaLojas() {
-  const { ocupado, aviso, executar } = useAcaoPorVez();
+  const { ocupado, aviso, executar, anunciar } = useAcaoPorVez();
 
   function alterarBloqueio(loja: LojaAdmin, acoes: AcoesRecurso<LojasNaTela>) {
     return executar(
@@ -164,14 +191,20 @@ export function TelaLojas() {
       espacamento="gap-3"
       campo="lojas"
       buscar={listarLojasAdmin}
-      acima={
+      acima={(acoes) => (
         <>
+          <CriarConta
+            aoCriar={(nova) => {
+              acoes.atualizar((lista) => comLojaNoTopo(lista, nova));
+              anunciar(`Conta criada. O link para definir a senha foi enviado para ${nova.lojista.email}.`);
+            }}
+          />
           <AvisoErro mensagem={aviso.erro} />
           <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
             {aviso.anuncio}
           </p>
         </>
-      }
+      )}
       renderizar={(loja, acoes) => (
         <CartaoLoja loja={loja} ocupado={ocupado} aoAlterarBloqueio={(alvo) => alterarBloqueio(alvo, acoes)} />
       )}

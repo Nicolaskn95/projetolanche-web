@@ -81,11 +81,151 @@ describe('TelaLojas', () => {
     expect(within(emTeste).getByText('Próxima cobrança').nextElementSibling).toHaveTextContent('—');
   });
 
-  it('não oferece criar conta', async () => {
-    abrirTela([200, listaLojasAdmin]);
-    await itens();
+  describe('criar conta (RF14)', () => {
+    const contaNova = {
+      ...lojaEmTeste,
+      id: 'a3b2c3d4e5f6a7b8c9d0e1f2',
+      nome: 'Pastelaria da Maria',
+      slug: 'pastelaria-da-maria',
+      lojista: { nome: 'Maria Souza', email: 'maria@example.com' },
+    };
 
-    expect(screen.queryByRole('button', { name: /criar conta/i })).not.toBeInTheDocument();
+    async function abrirFormulario() {
+      await userEvent.click(await screen.findByRole('button', { name: 'Criar conta' }));
+      return screen.findByRole('dialog', { name: 'Criar conta de lojista' });
+    }
+
+    async function preencher(dialogo: HTMLElement, campos: Record<string, string>) {
+      for (const [rotulo, valor] of Object.entries(campos)) {
+        await userEvent.type(within(dialogo).getByLabelText(rotulo), valor);
+      }
+    }
+
+    const CAMPOS_VALIDOS = {
+      'Nome do lojista': 'Maria Souza',
+      'E-mail': 'maria@example.com',
+      'Nome da loja': 'Pastelaria da Maria',
+      'Endereço do cardápio': 'pastelaria-da-maria',
+    };
+
+    it('o formulário não pede senha e explica o link por e-mail e o teste grátis', async () => {
+      abrirTela([200, listaLojasAdmin]);
+
+      const dialogo = await abrirFormulario();
+
+      expect(within(dialogo).queryByLabelText(/senha/i)).not.toBeInTheDocument();
+      expect(dialogo).toHaveTextContent(
+        'O lojista recebe por e-mail um link para definir a senha, válido por 1 hora. A loja começa com 7 dias de teste grátis.',
+      );
+    });
+
+    it('campos inválidos mostram o erro no campo, sem chamar a API', async () => {
+      const fetchSimulado = abrirTela([200, listaLojasAdmin]);
+      const dialogo = await abrirFormulario();
+
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Criar conta' }));
+
+      expect(within(dialogo).getByLabelText('E-mail')).toBeInvalid();
+      expect(within(dialogo).getByLabelText('Nome do lojista')).toHaveFocus();
+      expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    });
+
+    it('envia os quatro campos, põe a conta no topo da lista sem reler e anuncia o envio do link', async () => {
+      const fetchSimulado = abrirTela([200, listaLojasAdmin], [201, contaNova]);
+      const dialogo = await abrirFormulario();
+      await preencher(dialogo, CAMPOS_VALIDOS);
+
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Criar conta' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      const lista = await itens();
+      expect(lista).toHaveLength(3);
+      expect(lista[0]).toHaveTextContent('Pastelaria da Maria');
+      expect(
+        await screen.findByText('Conta criada. O link para definir a senha foi enviado para maria@example.com.'),
+      ).toBeInTheDocument();
+      const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
+      expect(url).toMatch(/\/api\/admin\/lojas$/);
+      expect(opcoes.method).toBe('POST');
+      expect(JSON.parse(opcoes.body as string)).toEqual({
+        nome: 'Maria Souza',
+        email: 'maria@example.com',
+        nomeLoja: 'Pastelaria da Maria',
+        slug: 'pastelaria-da-maria',
+      });
+      expect(fetchSimulado).toHaveBeenCalledTimes(3);
+      expect(JSON.stringify({ ...localStorage })).not.toMatch(/maria@example/);
+    });
+
+    it('EMAIL_JA_CADASTRADO aparece no campo do e-mail e o formulário continua aberto', async () => {
+      abrirTela([200, listaLojasAdmin], [409, respostaErro('EMAIL_JA_CADASTRADO', 'Este e-mail já tem conta.')]);
+      const dialogo = await abrirFormulario();
+      await preencher(dialogo, CAMPOS_VALIDOS);
+
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Criar conta' }));
+
+      expect(await within(dialogo).findByText('Este e-mail já tem conta.')).toBeInTheDocument();
+      expect(within(dialogo).getByLabelText('E-mail')).toBeInvalid();
+      expect(within(dialogo).getByLabelText('Endereço do cardápio')).toBeValid();
+    });
+
+    it('SLUG_INDISPONIVEL aparece no campo do endereço', async () => {
+      abrirTela([200, listaLojasAdmin], [409, respostaErro('SLUG_INDISPONIVEL', 'Este endereço já está em uso.')]);
+      const dialogo = await abrirFormulario();
+      await preencher(dialogo, CAMPOS_VALIDOS);
+
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Criar conta' }));
+
+      expect(await within(dialogo).findByText('Este endereço já está em uso.')).toBeInTheDocument();
+      expect(within(dialogo).getByLabelText('Endereço do cardápio')).toBeInvalid();
+    });
+
+    it('VALIDACAO do servidor mostra o detalhe no campo', async () => {
+      abrirTela(
+        [200, listaLojasAdmin],
+        [
+          400,
+          {
+            ...respostaErro('VALIDACAO', 'Dados inválidos.'),
+            detalhes: [{ campo: 'slug', mensagem: 'Endereço reservado.' }],
+          },
+        ],
+      );
+      const dialogo = await abrirFormulario();
+      await preencher(dialogo, CAMPOS_VALIDOS);
+
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Criar conta' }));
+
+      expect(await within(dialogo).findByText('Endereço reservado.')).toBeInTheDocument();
+    });
+
+    it('Cancelar fecha o formulário sem chamar a API', async () => {
+      const fetchSimulado = abrirTela([200, listaLojasAdmin]);
+      const dialogo = await abrirFormulario();
+
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    });
+
+    it('depois de Cancelar, Criar conta abre o formulário de novo, vazio', async () => {
+      abrirTela([200, listaLojasAdmin]);
+      const dialogo = await abrirFormulario();
+      await userEvent.type(within(dialogo).getByLabelText('E-mail'), 'maria@example.com');
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+      const novo = await abrirFormulario();
+
+      expect(within(novo).getByLabelText('E-mail')).toHaveValue('');
+    });
+
+    it('o endereço do cardápio não recebe correção automática do teclado', async () => {
+      abrirTela([200, listaLojasAdmin]);
+      const dialogo = await abrirFormulario();
+
+      expect(within(dialogo).getByLabelText('Endereço do cardápio')).toHaveAttribute('spellcheck', 'false');
+    });
   });
 
   it('lista vazia mostra "Nenhuma loja cadastrada." e nenhum "Carregar mais"', async () => {
@@ -197,13 +337,23 @@ describe('TelaLojas', () => {
 
     it('depois de Voltar, Bloquear abre o diálogo de novo', async () => {
       abrirTela([200, listaLojasAdmin]);
-      const botao = await screen.findByRole('button', { name: 'Bloquear Lanchonete do Zé' });
+      const botao = await screen.findByRole('button', {
+        name: 'Bloquear Lanchonete do Zé',
+      });
       await userEvent.click(botao);
-      await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Voltar' }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Voltar',
+        }),
+      );
 
       await userEvent.click(botao);
 
-      expect(await screen.findByRole('dialog', { name: /Bloquear a loja Lanchonete do Zé\?/ })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('dialog', {
+          name: /Bloquear a loja Lanchonete do Zé\?/,
+        }),
+      ).toBeInTheDocument();
     });
 
     it('confirmar bloqueio envia { bloqueada: true } e troca a linha pela loja devolvida, com o botão Desbloquear', async () => {

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
-import { alterarBloqueioLoja, listarLojasAdmin } from '@/servicos/lojas-admin.servico';
+import { alterarBloqueioLoja, criarContaLojista, listarLojasAdmin } from '@/servicos/lojas-admin.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
-import { CURSOR_LOJAS, listaLojasAdmin, lojaDoZe } from '../apoio/lojas-admin';
+import { CURSOR_LOJAS, listaLojasAdmin, lojaDoZe, lojaEmTeste } from '../apoio/lojas-admin';
 
 describe('listarLojasAdmin', () => {
   beforeEach(() => {
@@ -86,5 +86,44 @@ describe('alterarBloqueioLoja', () => {
     }).catch((e: unknown) => e);
 
     expect(erro).toMatchObject({ codigo: 'LOJA_NAO_ENCONTRADA' });
+  });
+});
+
+describe('criarContaLojista', () => {
+  const entrada = {
+    nome: 'Maria Souza',
+    email: 'maria@example.com',
+    nomeLoja: 'Pastelaria da Maria',
+    slug: 'pastelaria-da-maria',
+  };
+
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('chama POST /api/admin/lojas com o token e a entrada, sem senha, e devolve a loja criada', async () => {
+    const fetchSimulado = simularRespostasApi([201, lojaEmTeste]);
+
+    await expect(criarContaLojista('token-acesso', entrada)).resolves.toEqual(lojaEmTeste);
+
+    const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
+    expect(url).toBe(`${URL_API_TESTE}/api/admin/lojas`);
+    expect(opcoes.method).toBe('POST');
+    expect(opcoes.body).toBe(JSON.stringify(entrada));
+    expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso');
+  });
+
+  it('recusa uma resposta fora do contrato', async () => {
+    simularRespostasApi([201, { ...lojaEmTeste, situacao: 'suspensa' }]);
+
+    await expect(criarContaLojista('token-acesso', entrada)).rejects.toBeInstanceOf(ErroRespostaForaDoContrato);
+  });
+
+  it('converte EMAIL_JA_CADASTRADO em ErroApi pelo codigo', async () => {
+    simularRespostasApi([409, respostaErro('EMAIL_JA_CADASTRADO', 'E-mail já cadastrado.')]);
+
+    const erro = await criarContaLojista('token-acesso', entrada).catch((e: unknown) => e);
+
+    expect(erro).toMatchObject({ codigo: 'EMAIL_JA_CADASTRADO' });
   });
 });
