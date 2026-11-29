@@ -1,4 +1,4 @@
-import type { ConexaoProvedorPix } from '@/contratos';
+import type { ConexaoProvedorPix, ConfiguracaoPixPlataforma } from '@/contratos';
 
 /** Estado do OAuth no formato do contrato (43 caracteres base64url). */
 export const ESTADO_OAUTH = 'aB3-cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV3wX4yZ_Q9r';
@@ -18,3 +18,7 @@ export const conexaoConectada: ConexaoProvedorPix = {
 };
 
 export const conexaoReconectar: ConexaoProvedorPix = { ...conexaoConectada, situacao: 'reconectar' };
+
+/** Definição de PIX da plataforma (seção 1.1, E6-11 (a)). */
+export const pixPlataformaLigado: ConfiguracaoPixPlataforma = { ativo: true, provedor: 'mercado_pago' };
+export const pixPlataformaDesligado: ConfiguracaoPixPlataforma = { ativo: false, provedor: 'mercado_pago' };

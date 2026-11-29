@@ -2,12 +2,14 @@
 
 import { useEffect, useId, useState } from 'react';
 
-import { type ConexaoProvedorPix, ROTULOS_PROVEDOR_PIX } from '@/contratos';
+import { type ConexaoProvedorPix, type ConfiguracaoPixPlataforma, ROTULOS_PROVEDOR_PIX } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
 import { apagarAvisoConexao, lerAvisoConexao } from '@/pagamentos/aviso-conexao';
+import { avisosDaPlataforma } from '@/pagamentos/aviso-plataforma';
+import { obterPixPlataforma } from '@/servicos/configuracao-pix.servico';
 import { desconectarProvedorPix, iniciarConexaoProvedorPix, obterProvedorPix } from '@/servicos/pagamentos.servico';
-import { useAcaoPorVez } from '@/ganchos/use-acao-por-vez';
+import { recarregarNoCodigo, useAcaoPorVez } from '@/ganchos/use-acao-por-vez';
 import { dataEHoraNaLoja } from '@/utilitarios/data-hora-loja';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
@@ -54,6 +56,17 @@ const TEXTOS: Record<ConexaoProvedorPix['situacao'], TextosSituacao> = {
   },
 };
 
+/** O que a tela mostra: a conexão da loja e a definição de PIX da plataforma (seção 1.1), lidas juntas. */
+interface DadosPagamentos {
+  readonly conexao: ConexaoProvedorPix;
+  readonly plataforma: ConfiguracaoPixPlataforma;
+}
+
+async function obterDadosPagamentos(tokenAcesso: string): Promise<DadosPagamentos> {
+  const [conexao, plataforma] = await Promise.all([obterProvedorPix(tokenAcesso), obterPixPlataforma(tokenAcesso)]);
+  return { conexao, plataforma };
+}
+
 /** Aviso de conexão concluída, deixado pela página de retorno: aparece só nesta abertura da tela. */
 function useAvisoDeConexao(): boolean {
   // A leitura não muda nada (vale também no Strict Mode); quem apaga é o efeito.
@@ -65,16 +78,17 @@ function useAvisoDeConexao(): boolean {
 /** Cartão da situação da conexão (RF29). "Conectar" leva o lojista à página de autorização do provedor. */
 function CartaoConexao({
   conexao,
-  aoDesconectar,
-}: {
-  readonly conexao: ConexaoProvedorPix;
-  /** Relê a situação depois de desconectar. */
-  readonly aoDesconectar: () => void;
+  plataforma,
+  recarregar,
+}: DadosPagamentos & {
+  /** Relê a conexão e a definição da plataforma (depois de desconectar, ou se o PIX foi desligado). */
+  readonly recarregar: () => void;
 }) {
   const [confirmando, setConfirmando] = useState(false);
   const idTitulo = useId();
-  const { ocupado, aviso, executar } = useAcaoPorVez();
+  const { ocupado, aviso, executar } = useAcaoPorVez(recarregarNoCodigo('PIX_DESATIVADO_PLATAFORMA', recarregar));
   const textos = TEXTOS[conexao.situacao];
+  const avisos = avisosDaPlataforma(conexao, plataforma);
 
   function conectar() {
     void executar(
@@ -89,7 +103,7 @@ function CartaoConexao({
   function desconectar() {
     // Com sucesso ou erro o diálogo fecha: o erro aparece no cartão, que continua como estava.
     void executar(desconectarProvedorPix, () => {
-      aoDesconectar();
+      recarregar();
       return 'PIX desconectado.';
     }).then(() => setConfirmando(false));
   }
@@ -118,9 +132,14 @@ function CartaoConexao({
             {textos.titulo}
           </h2>
           <p className="max-w-prose text-base leading-relaxed text-texto-suave">{textos.texto(conexao)}</p>
+          {avisos.map((aviso) => (
+            <p key={aviso} className="max-w-prose text-base leading-relaxed font-semibold text-alerta">
+              {aviso}
+            </p>
+          ))}
         </div>
         <div className="flex shrink-0 flex-col gap-3 sm:min-w-52">
-          {textos.acao && (
+          {textos.acao && plataforma.ativo && (
             <Botao onClick={conectar} textoCarregando={ocupado && !confirmando ? 'Conectando…' : undefined}>
               {textos.acao}
             </Botao>
@@ -152,11 +171,11 @@ export function TelaPagamentos() {
     <TelaDoPainel
       titulo="Pagamentos"
       descricao="Receba PIX direto na sua conta do Mercado Pago. Dinheiro e Cartão na Entrega continuam sempre aceitos."
-      buscar={obterProvedorPix}
+      buscar={obterDadosPagamentos}
       textoCarregando="Carregando os pagamentos…"
       tituloFalha="Não foi possível abrir os pagamentos"
     >
-      {(conexao, { recarregar }) => (
+      {(dados, { recarregar }) => (
         <>
           {conectou && (
             <p role="status" className="rounded-xl border border-borda bg-superficie px-4 py-3 text-sm font-semibold">
@@ -164,7 +183,7 @@ export function TelaPagamentos() {
             </p>
           )}
           <AreaAlteravel>
-            <CartaoConexao conexao={conexao} aoDesconectar={recarregar} />
+            <CartaoConexao {...dados} recarregar={recarregar} />
           </AreaAlteravel>
         </>
       )}

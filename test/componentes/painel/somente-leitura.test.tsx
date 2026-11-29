@@ -21,7 +21,7 @@ import { cardapioPreenchido } from '../../apoio/cardapio';
 import { cupomFrete } from '../../apoio/cupons';
 import { contagemNoPeriodo, entregadorJoao, zonaCentro } from '../../apoio/entregas';
 import { lojaPreenchida } from '../../apoio/lojas';
-import { conexaoDesconectada } from '../../apoio/pagamentos';
+import { conexaoDesconectada, pixPlataformaLigado } from '../../apoio/pagamentos';
 import { pedidoPainelNovo } from '../../apoio/pedidos';
 import { whatsappDesconectado } from '../../apoio/whatsapp';
 
@@ -55,7 +55,7 @@ const telasDeAlteracao: ReadonlyArray<readonly [string, ReactElement, RespostaSi
     [[200, { entregadores: [entregadorJoao] }], [200, contagemNoPeriodo]],
     'Novo entregador',
   ],
-  ['pagamentos', <TelaPagamentos key="g" />, [[200, conexaoDesconectada]], 'Conectar'],
+  ['pagamentos', <TelaPagamentos key="g" />, [[200, conexaoDesconectada], [200, pixPlataformaLigado]], 'Conectar'],
   ['WhatsApp', <TelaWhatsapp key="h" />, [[200, whatsappDesconectado]], 'Gerar QR Code'],
 ];
 

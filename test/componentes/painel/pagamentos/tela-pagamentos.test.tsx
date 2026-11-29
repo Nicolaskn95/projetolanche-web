@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { ConfiguracaoPixPlataforma } from '@/contratos';
 import { CascaPainel } from '@/componentes/painel/casca-painel';
 import { TelaPagamentos } from '@/componentes/painel/pagamentos/tela-pagamentos';
 import { apagarAvisoConexao, guardarAvisoConexao, lerAvisoConexao } from '@/pagamentos/aviso-conexao';
@@ -19,6 +20,8 @@ import {
   conexaoConectada,
   conexaoDesconectada,
   conexaoReconectar,
+  pixPlataformaDesligado,
+  pixPlataformaLigado,
   URL_AUTORIZACAO,
 } from '../../../apoio/pagamentos';
 
@@ -26,8 +29,9 @@ vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')
 
 /* Conexão do provedor PIX em /painel/pagamentos (RF29). */
 
-function abrirTela(...respostas: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], ...respostas);
+/** Sessão, conexão, definição da plataforma (lidas juntas, nessa ordem) e as respostas seguintes. */
+function abrirTelaCom(plataforma: ConfiguracaoPixPlataforma, conexao: RespostaSimulada, ...respostas: RespostaSimulada[]) {
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], conexao, [200, plataforma], ...respostas);
   render(
     <ProvedorSessao>
       <CascaPainel>
@@ -36,6 +40,10 @@ function abrirTela(...respostas: RespostaSimulada[]) {
     </ProvedorSessao>,
   );
   return fetchSimulado;
+}
+
+function abrirTela(conexao: RespostaSimulada, ...respostas: RespostaSimulada[]) {
+  return abrirTelaCom(pixPlataformaLigado, conexao, ...respostas);
 }
 
 const assign = vi.fn<(url: string) => void>();
@@ -82,7 +90,11 @@ describe('situação da conexão', () => {
   });
 
   it('falha ao carregar: mostra o aviso com Tentar de novo', async () => {
-    abrirTela([500, respostaErro('ERRO_INTERNO', 'Algo deu errado.')], [200, conexaoConectada]);
+    abrirTela(
+      [500, respostaErro('ERRO_INTERNO', 'Algo deu errado.')],
+      [200, conexaoConectada],
+      [200, pixPlataformaLigado],
+    );
 
     expect(await screen.findByText('Algo deu errado.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
@@ -98,7 +110,7 @@ describe('Conectar', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Conectar' }));
 
     await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith(URL_AUTORIZACAO));
-    const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
+    const { url, opcoes } = chamadaFeita(fetchSimulado, 3);
     expect(new URL(url).pathname).toBe('/api/painel/provedor-pix/conexao/inicio');
     expect(opcoes.method).toBe('POST');
   });
@@ -151,7 +163,7 @@ describe('Desconectar', () => {
 
     const dialogo = screen.getByRole('dialog', { name: 'Desconectar o Mercado Pago' });
     expect(within(dialogo).getByText(TEXTO_CONFIRMACAO)).toBeInTheDocument();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
   it('cancelar a confirmação não chama a API e fecha o diálogo', async () => {
@@ -162,12 +174,12 @@ describe('Desconectar', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('dialog')).toBeNull();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
     expect(screen.getByRole('heading', { name: 'PIX conectado' })).toBeInTheDocument();
   });
 
   it('confirmar chama DELETE, relê a conexão e mostra desconectado', async () => {
-    const fetchSimulado = abrirTela([200, conexaoConectada], [204], [200, conexaoDesconectada]);
+    const fetchSimulado = abrirTela([200, conexaoConectada], [204], [200, conexaoDesconectada], [200, pixPlataformaLigado]);
     await userEvent.click(await screen.findByRole('button', { name: 'Desconectar' }));
 
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desconectar' }));
@@ -175,8 +187,8 @@ describe('Desconectar', () => {
     expect(await screen.findByRole('heading', { name: 'PIX não conectado' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Desconectar' })).toBeNull();
-    expect(chamadaFeita(fetchSimulado, 2).opcoes.method).toBe('DELETE');
-    expect(new URL(chamadaFeita(fetchSimulado, 3).url).pathname).toBe('/api/painel/provedor-pix');
+    expect(chamadaFeita(fetchSimulado, 3).opcoes.method).toBe('DELETE');
+    expect(new URL(chamadaFeita(fetchSimulado, 4).url).pathname).toBe('/api/painel/provedor-pix');
   });
 
   it('pedido aguardando pagamento: mostra a mensagem da API e a situação continua conectado', async () => {
@@ -202,7 +214,7 @@ describe('Desconectar', () => {
     await userEvent.dblClick(confirmar);
 
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desconectando…' })).toBeDisabled();
-    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -228,5 +240,65 @@ describe('aviso de conexão concluída', () => {
 
     await screen.findByRole('heading', { name: 'PIX conectado' });
     expect(screen.queryByText('Mercado Pago conectado.')).toBeNull();
+  });
+});
+
+describe('PIX definido pela plataforma (E6-11 (a))', () => {
+  it('desligado: diz que a plataforma desativou e esconde Conectar', async () => {
+    abrirTelaCom(pixPlataformaDesligado, [200, conexaoDesconectada]);
+
+    expect(await screen.findByText('PIX desativado pela plataforma.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Conectar/u })).toBeNull();
+  });
+
+  it('desligado e conectado: mostra a situação e mantém Desconectar', async () => {
+    abrirTelaCom(pixPlataformaDesligado, [200, conexaoConectada]);
+
+    expect(await screen.findByRole('heading', { name: 'PIX conectado' })).toBeInTheDocument();
+    expect(screen.getByText('PIX desativado pela plataforma.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desconectar' })).toBeEnabled();
+  });
+
+  it('desligado e a conexão a reconectar: esconde Conectar de novo e mantém Desconectar', async () => {
+    abrirTelaCom(pixPlataformaDesligado, [200, conexaoReconectar]);
+
+    await screen.findByText('PIX desativado pela plataforma.');
+    expect(screen.queryByRole('button', { name: /Conectar/u })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Desconectar' })).toBeEnabled();
+  });
+
+  it('ligado: não mostra o aviso e oferece Conectar', async () => {
+    abrirTela([200, conexaoDesconectada]);
+
+    expect(await screen.findByRole('button', { name: 'Conectar' })).toBeEnabled();
+    expect(screen.queryByText('PIX desativado pela plataforma.')).toBeNull();
+  });
+
+  it('PIX_DESATIVADO_PLATAFORMA ao conectar: mostra a mensagem, relê a definição e esconde Conectar', async () => {
+    const fetchSimulado = abrirTela(
+      [200, conexaoDesconectada],
+      [409, respostaErro('PIX_DESATIVADO_PLATAFORMA', 'PIX desativado pela plataforma.')],
+      [200, conexaoDesconectada],
+      [200, pixPlataformaDesligado],
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Conectar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('PIX desativado pela plataforma.');
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Conectar/u })).toBeNull());
+    expect(new URL(chamadaFeita(fetchSimulado, 5).url).pathname).toBe('/api/painel/provedor-pix/plataforma');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('outro erro ao conectar não relê nada', async () => {
+    const fetchSimulado = abrirTela(
+      [200, conexaoDesconectada],
+      [502, respostaErro('PROVEDOR_PIX_INDISPONIVEL', 'O Mercado Pago não respondeu.')],
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Conectar' }));
+
+    await screen.findByRole('alert');
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
   });
 });

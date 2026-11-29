@@ -75,6 +75,8 @@ describe('retorno com code e state', () => {
     ['ESTADO_CONEXAO_INVALIDO', 400, 'O link de retorno expirou.'],
     ['CONEXAO_PIX_RECUSADA', 422, 'O Mercado Pago recusou a conexão.'],
     ['PROVEDOR_PIX_INDISPONIVEL', 503, 'O Mercado Pago não respondeu.'],
+    // O link volta a Pagamentos, que lê a definição da plataforma de novo (E6-11 (a)).
+    ['PIX_DESATIVADO_PLATAFORMA', 409, 'PIX desativado pela plataforma.'],
   ] as const)('%s mostra a mensagem e Tentar de novo, sem voltar a Pagamentos', async (codigo, status, mensagem) => {
     abrirRetorno({ codigo: CODIGO_OAUTH, estado: ESTADO_OAUTH }, [status, respostaErro(codigo, mensagem)]);
 

@@ -12,6 +12,7 @@ const ITENS_NAVEGACAO = [
   { href: '/admin', rotulo: 'Início' },
   { href: '/admin/lojas', rotulo: 'Lojas' },
   { href: '/admin/planos', rotulo: 'Planos' },
+  { href: '/admin/pix', rotulo: 'PIX' },
 ] as const;
 
 function Cabecalho() {

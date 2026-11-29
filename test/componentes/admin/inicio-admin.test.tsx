@@ -59,7 +59,17 @@ describe('InicioAdmin', () => {
   });
 
   it('enquanto carrega, avisa e já mostra os atalhos', async () => {
-    abrir([200, metricasPlataforma]);
+    // As métricas nunca respondem: sem isso a resposta pode chegar antes da asserção e o teste oscila.
+    const fetchSimulado = simularRespostasApi([200, sessaoSuperAdmin]);
+    fetchSimulado.mockImplementationOnce(fetchSimulado.getMockImplementation()!);
+    fetchSimulado.mockReturnValue(new Promise<Response>(() => undefined));
+    render(
+      <ProvedorSessao>
+        <CascaAdmin>
+          <InicioAdmin />
+        </CascaAdmin>
+      </ProvedorSessao>,
+    );
 
     expect(await screen.findByText('Carregando as métricas…')).toBeVisible();
     expect(screen.getByRole('link', { name: /Veja as lojas/u })).toBeVisible();
