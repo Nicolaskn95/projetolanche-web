@@ -6,7 +6,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
-Etapa 6 (Super Admin, planos e assinaturas), em fechamento.
+## [0.6.0] - 2026-11-29
+
+Etapa 6: Super Admin, planos e assinaturas.
 
 ### Adicionado
 
@@ -17,6 +19,15 @@ Etapa 6 (Super Admin, planos e assinaturas), em fechamento.
 - Bloquear e desbloquear loja e criar conta de lojista pelo Super Admin (RF14).
 - Métricas da plataforma no início do `/admin` (RF34).
 - PIX da plataforma em `/admin/pix` e o efeito em `/painel/pagamentos`.
+
+### Corrigido
+
+- Frase "O PIX aparece no checkout da sua loja." mostrada com o PIX desligado pela plataforma.
+
+### Pendente do dono
+
+- Conferências que exigem criar pedido, feitas quando o dono fornecer números de celular para teste: checkout recusado em loja bloqueada, loja inadimplente recebendo pedidos, pedido PIX já criado com o PIX desligado e Dinheiro e Cartão na Entrega no checkout.
+- Cobrança real da assinatura no Mercado Pago, com as credenciais do dono (conferida com o servidor simulado).
 
 ## [0.5.0] - 2026-11-28
 
