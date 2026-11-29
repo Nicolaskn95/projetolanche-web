@@ -1,0 +1,99 @@
+# Changelog
+
+Todas as mudanças relevantes do front-end ficam registradas aqui.
+
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/). Cada etapa do MVP concluída vira uma versão `0.N.0`; correção depois da etapa vira `0.N.1`, `0.N.2`…; a `1.0.0` fica para o fim do MVP (etapa 7). A política está em `contratos/decisoes/versionamento.md`, no repositório raiz.
+
+## [Não lançado]
+
+Etapa 6 (Super Admin, planos e assinaturas), em fechamento.
+
+### Adicionado
+
+- Área `/admin` do Super Admin e aviso de loja bloqueada no cardápio (RF14, RF33).
+- Telas de planos e de lojas do Super Admin (RF14, RF15, RF31).
+- Tela de assinatura no painel, com Assinar e a volta do Mercado Pago (RF15, RF32).
+- Aviso de falta de pagamento e painel somente leitura da loja bloqueada (RF33).
+- Bloquear e desbloquear loja e criar conta de lojista pelo Super Admin (RF14).
+- Métricas da plataforma no início do `/admin` (RF34).
+- PIX da plataforma em `/admin/pix` e o efeito em `/painel/pagamentos`.
+
+## [0.5.0] - 2026-11-28
+
+Etapa 5: cupons, clientes e faturamento.
+
+### Adicionado
+
+- Tela de cupons de valor fixo e percentual (RF27).
+- Cupom no checkout (RF18).
+- Clientes e histórico de pedidos no painel (RF13).
+- Faturamento do mês no início do painel (RF13).
+
+## [0.4.0] - 2026-11-27
+
+Etapa 4: WhatsApp e motoboys.
+
+### Adicionado
+
+- Tela de WhatsApp com QR Code, confirmação do risco e faixa de queda no painel (RF30, RNF04).
+- Tela de entregadores com cadastro e edição, despacho com escolha do entregador no Kanban e contagem de entregas por período (RF28).
+- Aviso no checkout de que as mensagens vão pelo WhatsApp (RNF09).
+
+## [0.3.0] - 2026-11-22
+
+Etapa 3: PIX.
+
+### Adicionado
+
+- Telas de conexão e desconexão do provedor PIX (RF29).
+- Checkout com PIX Online e acompanhamento com QR Code, copia e cola e expiração em 30 minutos (RF06, RF10, RF19).
+- Kanban com pedidos PIX e resultado dos estornos no painel (RF10, RF26).
+
+### Alterado
+
+- Kanban mais largo e cartões reorganizados para caber em 1280 px.
+
+## [0.2.0] - 2026-11-21
+
+Etapa 2: pedido sem PIX.
+
+### Adicionado
+
+- Pausa da loja, regras de pedido e zonas de entrega no painel (RF11, RF24, RF25).
+- Carrinho por loja no cardápio (RF03).
+- Checkout com identificação, entrega e pagamento na entrega (RF04, RF05, RF16).
+- Página de acompanhamento do pedido com cancelamento pelo cliente (RF17, RF19).
+- Kanban de pedidos no painel com avançar, recusar e cancelar (RF09).
+- Tempo real no Kanban e no acompanhamento (RNF02).
+- Versão em markdown do cardápio público e `/llms.txt`, só em desenvolvimento.
+
+## [0.1.0] - 2026-11-20
+
+Etapa 1: loja e cardápio.
+
+### Adicionado
+
+- Cliente HTTP e sessão com token só em memória e renovação.
+- Telas de entrar, cadastro, recuperar e redefinir senha, e casca do painel (RF21, RF22).
+- Tela da loja: contato, endereço e horário de funcionamento (RF23).
+- Tela de aparência: logo, cor principal e prévia do cardápio, com tema white label (RF12).
+- Gestão do cardápio no painel: categorias, grupos de opções, produtos e foto (RF08, RNF17).
+- Cardápio público da loja e personalização do item (RF01, RF02).
+
+## [0.0.0] - 2026-11-14
+
+Etapa 0: fundação.
+
+### Adicionado
+
+- Projeto Next.js com os contratos copiados, proxy de slug e esqueleto das três áreas.
+- Vitest configurado para o mutator.
+- Cliente HTTP inicial, erro de API e serviço de saúde.
+
+[Não lançado]: v0.5.0...HEAD
+[0.5.0]: v0.4.0...v0.5.0
+[0.4.0]: v0.3.0...v0.4.0
+[0.3.0]: v0.2.0...v0.3.0
+[0.2.0]: v0.1.0...v0.2.0
+[0.1.0]: v0.0.0...v0.1.0
+[0.0.0]: v0.0.0
