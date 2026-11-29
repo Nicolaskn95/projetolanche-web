@@ -13,6 +13,7 @@ import { useTempoRealWhatsapp } from '@/tempo-real/use-tempo-real-whatsapp';
 import { dataEHoraNaLoja } from '@/utilitarios/data-hora-loja';
 import { formatarNumeroWhatsapp } from '@/utilitarios/formatar-contato';
 
+import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 
 const INSTRUCAO_LEITURA = 'Abra o WhatsApp no celular da loja, toque em Aparelhos conectados e leia o código.';
@@ -154,7 +155,11 @@ const TEXTOS_TELA = {
 export function TelaWhatsapp() {
   return (
     <TelaDoPainel {...TEXTOS_TELA} buscar={obterWhatsapp}>
-      {(conexao, acoes) => <CartaoWhatsapp conexao={conexao} acoes={acoes} />}
+      {(conexao, acoes) => (
+        <AreaAlteravel>
+          <CartaoWhatsapp conexao={conexao} acoes={acoes} />
+        </AreaAlteravel>
+      )}
     </TelaDoPainel>
   );
 }

@@ -9,6 +9,7 @@ import { alterarAtivoCupom, criarCupom, excluirCupom, listarCupons } from '@/ser
 import { comCupomSalvo, semCupom } from '@/utilitarios/cupons';
 
 import { ListaVazia, SecaoCardapio } from '../cardapio/secao-cardapio';
+import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { FormularioCupom } from './formulario-cupom';
 import { LinhaCupom } from './linha-cupom';
@@ -60,6 +61,7 @@ function CuponsDaLoja({ cupons, acoes: { atualizar, recarregar } }: Propriedades
   }
 
   return (
+    <AreaAlteravel>
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <section
         aria-labelledby={idNovo}
@@ -115,6 +117,7 @@ function CuponsDaLoja({ cupons, acoes: { atualizar, recarregar } }: Propriedades
         )}
       </SecaoCardapio>
     </div>
+    </AreaAlteravel>
   );
 }
 

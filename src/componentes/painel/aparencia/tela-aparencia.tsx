@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { LojaPainel } from '@/contratos';
 import { obterLoja } from '@/servicos/lojas.servico';
 
+import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { FormularioCor } from './formulario-cor';
 import { FormularioLogo } from './formulario-logo';
@@ -19,6 +20,7 @@ interface PropriedadesConteudo {
 function ConteudoAparencia({ loja, trocarLoja }: PropriedadesConteudo) {
   const [corPrevia, setCorPrevia] = useState(loja.corPrincipal);
   return (
+    <AreaAlteravel>
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <div className="flex flex-col gap-6">
         <FormularioLogo loja={loja} aoMudarLoja={trocarLoja} />
@@ -33,6 +35,7 @@ function ConteudoAparencia({ loja, trocarLoja }: PropriedadesConteudo) {
         <PreviaCardapio nome={loja.nome} logoUrl={loja.logoUrl} corPrincipal={corPrevia} />
       </div>
     </div>
+    </AreaAlteravel>
   );
 }
 

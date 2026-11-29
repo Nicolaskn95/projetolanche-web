@@ -2,6 +2,7 @@
 
 import { obterCardapioPainel } from '@/servicos/cardapio.servico';
 
+import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { SecaoCategorias } from './secao-categorias';
 import { SecaoGruposOpcoes } from './secao-grupos-opcoes';
@@ -21,11 +22,13 @@ export function TelaCardapio() {
       tituloFalha="Não foi possível abrir o cardápio"
     >
       {(cardapio, acoes) => (
+        <AreaAlteravel>
         <div className="flex flex-col gap-6 md:gap-8">
           <SecaoCategorias categorias={cardapio.categorias} acoes={acoes} />
           <SecaoProdutos cardapio={cardapio} acoes={acoes} />
           <SecaoGruposOpcoes gruposOpcoes={cardapio.gruposOpcoes} acoes={acoes} />
         </div>
+        </AreaAlteravel>
       )}
     </TelaDoPainel>
   );

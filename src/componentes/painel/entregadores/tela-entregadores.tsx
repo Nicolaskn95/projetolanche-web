@@ -9,6 +9,7 @@ import { alterarAtivoEntregador, criarEntregador, listarEntregadores } from '@/s
 import { comItemSalvo } from '@/utilitarios/lista';
 
 import { ListaVazia, SecaoCardapio } from '../cardapio/secao-cardapio';
+import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { FormularioEntregador } from './formulario-entregador';
 import { EntregasNoPeriodo } from './entregas-no-periodo';
@@ -55,9 +56,10 @@ function EntregadoresDaLoja({ agora, entregadores, acoes: { atualizar, recarrega
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
+      <AreaAlteravel className="lg:sticky lg:top-6 lg:order-last">
       <section
         aria-labelledby={idNovo}
-        className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8 lg:sticky lg:top-6 lg:order-last"
+        className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8"
       >
         <div className="flex flex-col gap-1.5">
           <h2 id={idNovo} className="font-titulo text-xl font-bold tracking-tight md:text-2xl">
@@ -80,9 +82,11 @@ function EntregadoresDaLoja({ agora, entregadores, acoes: { atualizar, recarrega
           }}
         />
       </section>
+      </AreaAlteravel>
 
       <div className="flex flex-col gap-6">
         <EntregasNoPeriodo agora={agora} versao={versaoContagem} />
+        <AreaAlteravel>
         <SecaoCardapio
         titulo={TITULO_LISTA}
         descricao="Só entregador ativo aparece para ser escolhido ao despachar. Desativar não muda pedido algum."
@@ -109,6 +113,7 @@ function EntregadoresDaLoja({ agora, entregadores, acoes: { atualizar, recarrega
           </ul>
         )}
         </SecaoCardapio>
+        </AreaAlteravel>
       </div>
     </div>
   );

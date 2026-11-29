@@ -11,6 +11,7 @@ import { useAcaoPorVez } from '@/ganchos/use-acao-por-vez';
 import { dataEHoraNaLoja } from '@/utilitarios/data-hora-loja';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
+import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { DialogoDesconexao } from './dialogo-desconexao';
 
@@ -162,7 +163,9 @@ export function TelaPagamentos() {
               Mercado Pago conectado.
             </p>
           )}
-          <CartaoConexao conexao={conexao} aoDesconectar={recarregar} />
+          <AreaAlteravel>
+            <CartaoConexao conexao={conexao} aoDesconectar={recarregar} />
+          </AreaAlteravel>
         </>
       )}
     </TelaDoPainel>

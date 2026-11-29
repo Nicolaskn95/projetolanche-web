@@ -9,6 +9,7 @@ import { criarZonaEntrega, excluirZonaEntrega, listarZonasEntrega } from '@/serv
 import { comZonaSalva, nomeDaZona, semZona } from '@/utilitarios/zonas-entrega';
 
 import { ListaVazia, SecaoCardapio } from '../cardapio/secao-cardapio';
+import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { FormularioZona } from './formulario-zona';
 import { LinhaZona } from './linha-zona';
@@ -55,6 +56,7 @@ function ZonasDaLoja({ zonas, acoes: { atualizar, recarregar } }: PropriedadesZo
   }
 
   return (
+    <AreaAlteravel>
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <section
         aria-labelledby={idNovo}
@@ -107,6 +109,7 @@ function ZonasDaLoja({ zonas, acoes: { atualizar, recarregar } }: PropriedadesZo
         )}
       </SecaoCardapio>
     </div>
+    </AreaAlteravel>
   );
 }
 

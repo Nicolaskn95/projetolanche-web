@@ -3,6 +3,7 @@
 import { CaixaMensagem } from '@/componentes/base/caixa-mensagem';
 import { obterLoja } from '@/servicos/lojas.servico';
 
+import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { CartaoPausa } from './cartao-pausa';
 import { FormularioDadosLoja } from './formulario-dados-loja';
@@ -26,6 +27,7 @@ export function TelaLoja() {
       {(loja, { atualizar }) => {
         const trocarLoja = (salva: typeof loja) => atualizar(() => salva);
         return (
+          <AreaAlteravel>
           <div className="flex flex-col gap-6 lg:gap-8">
             {loja.endereco === null && (
               // Loja sem endereço não recebe pedidos (dúvida E2-9); o aviso some ao salvar os dados com endereço.
@@ -44,6 +46,7 @@ export function TelaLoja() {
               <FormularioHorariosLoja inicial={loja.horarios} />
             </div>
           </div>
+          </AreaAlteravel>
         );
       }}
     </TelaDoPainel>
