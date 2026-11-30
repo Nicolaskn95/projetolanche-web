@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 
-import { AvisoSemConexao, BotaoSair, EsperaDaCasca, NavegacaoDaCasca } from '@/componentes/painel/casca-comum';
+import { AvisoSemConexao, BotaoSair, EsperaDaCasca, type ItemNavegacao, NavegacaoDaCasca } from '@/componentes/painel/casca-comum';
+import { urlPainelErros } from '@/configuracao/painel-erros';
 import { destinoForaDaAdministracao } from '@/sessao/destino-da-sessao';
 import { ProvedorSessao, useSessao } from '@/sessao/provedor-sessao';
 
@@ -15,6 +16,14 @@ const ITENS_NAVEGACAO = [
   { href: '/admin/pix', rotulo: 'PIX' },
 ] as const;
 
+/** Itens da navegação; "Erros" só existe com o endereço do GlitchTip configurado (F55). */
+function itensDaNavegacao(): readonly ItemNavegacao[] {
+  const urlErros = urlPainelErros();
+  return urlErros
+    ? [...ITENS_NAVEGACAO, { href: urlErros, rotulo: 'Erros', externo: { rotuloAcessivel: 'Erros (abre o GlitchTip em outra aba)' } }]
+    : ITENS_NAVEGACAO;
+}
+
 function Cabecalho() {
   return (
     <header className="border-t-4 border-b border-t-texto border-b-borda bg-superficie">
@@ -25,7 +34,7 @@ function Cabecalho() {
             <BotaoSair />
           </div>
         </div>
-        <NavegacaoDaCasca itens={ITENS_NAVEGACAO} rotulo="Administração" />
+        <NavegacaoDaCasca itens={itensDaNavegacao()} rotulo="Administração" />
       </div>
     </header>
   );

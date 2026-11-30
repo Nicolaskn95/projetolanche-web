@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AreaAdmin } from '@/componentes/admin/casca-admin';
 
@@ -19,6 +19,7 @@ function renderizarAdmin() {
 }
 
 describe('AreaAdmin', () => {
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
     configurarBaseApi();
     roteadorSimulado.replace.mockReset();
@@ -38,6 +39,28 @@ describe('AreaAdmin', () => {
     expect(screen.getByRole('link', { name: 'PIX' })).toHaveAttribute('href', '/admin/pix');
     expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('href', '/admin');
     expect(roteadorSimulado.replace).not.toHaveBeenCalled();
+  });
+
+  it('com a variável do GlitchTip, mostra "Erros" para outra aba, sem chamar o GlitchTip', async () => {
+    vi.stubEnv('NEXT_PUBLIC_URL_PAINEL_ERROS', 'https://erros.exemplo');
+    const fetchSimulado = simularRespostasApi([200, sessaoSuperAdmin]);
+    renderizarAdmin();
+
+    const link = await screen.findByRole('link', { name: 'Erros (abre o GlitchTip em outra aba)' });
+    expect(link).toHaveAttribute('href', 'https://erros.exemplo');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getAllByRole('link').at(-1)).toBe(link);
+    expect(fetchSimulado.mock.calls.some(([endereco]) => String(endereco).includes('erros.exemplo'))).toBe(false);
+  });
+
+  it('com a variável vazia, o item "Erros" não aparece', async () => {
+    vi.stubEnv('NEXT_PUBLIC_URL_PAINEL_ERROS', '');
+    simularRespostasApi([200, sessaoSuperAdmin]);
+    renderizarAdmin();
+
+    await screen.findByRole('link', { name: 'PIX' });
+    expect(screen.queryByRole('link', { name: /Erros/u })).toBeNull();
   });
 
   it('sem sessão leva ao login e não mostra o conteúdo', async () => {

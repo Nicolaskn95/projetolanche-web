@@ -11,23 +11,41 @@ import { useSessao } from '@/sessao/provedor-sessao';
 export interface ItemNavegacao {
   readonly href: string;
   readonly rotulo: string;
+  /** Link para fora da aplicação: abre em outra aba, com este texto acessível. */
+  readonly externo?: { readonly rotuloAcessivel: string };
 }
+
+const CLASSE_ITEM =
+  'inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-texto-suave transition-colors hover:bg-borda/40 hover:text-texto focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto aria-[current=page]:bg-texto aria-[current=page]:text-fundo';
 
 /** Navegação em pílulas das cascas do painel e da administração; marca a página atual. */
 export function NavegacaoDaCasca({ itens, rotulo }: { readonly itens: readonly ItemNavegacao[]; readonly rotulo: string }) {
   const caminho = usePathname();
   return (
     <nav aria-label={rotulo} className="-mx-1 flex gap-1 overflow-x-auto">
-      {itens.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          aria-current={caminho === item.href ? 'page' : undefined}
-          className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-texto-suave transition-colors hover:bg-borda/40 hover:text-texto focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto aria-[current=page]:bg-texto aria-[current=page]:text-fundo"
-        >
-          {item.rotulo}
-        </Link>
-      ))}
+      {itens.map((item) =>
+        item.externo ? (
+          <a
+            key={item.href}
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={item.externo.rotuloAcessivel}
+            className={CLASSE_ITEM}
+          >
+            {item.rotulo}
+          </a>
+        ) : (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={caminho === item.href ? 'page' : undefined}
+            className={CLASSE_ITEM}
+          >
+            {item.rotulo}
+          </Link>
+        ),
+      )}
     </nav>
   );
 }

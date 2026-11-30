@@ -43,6 +43,16 @@ describe('CascaPainel', () => {
     expect(roteadorSimulado.replace).not.toHaveBeenCalled();
   });
 
+  it('o menu do lojista não ganha o item "Erros", mesmo com a variável do GlitchTip', async () => {
+    vi.stubEnv('NEXT_PUBLIC_URL_PAINEL_ERROS', 'https://erros.exemplo');
+    simularRespostasApi([200, sessaoLojista]);
+    renderizarPainel();
+
+    await screen.findByRole('heading', { level: 1, name: 'Olá, Zé' });
+    expect(screen.queryByRole('link', { name: /Erros/u })).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
   it('sem sessão leva ao login e não mostra o conteúdo do painel', async () => {
     simularRespostasApi([401, respostaErro('SESSAO_INVALIDA')]);
     renderizarPainel();
