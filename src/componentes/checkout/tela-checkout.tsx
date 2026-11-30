@@ -125,7 +125,7 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
         />
       </EtapaCheckout>
       <ResumoDoPedido itens={itens} entrega={entrega.estado} avisos={envio.erros.linhas} aoRemover={remover} cupom={cupom} />
-      <FinalizarPedido situacao={situacao} loja={loja} enviando={envio.enviando} erros={envio.erros} aoFinalizar={aoFinalizar} />
+      <FinalizarPedido slug={slug} situacao={situacao} loja={loja} enviando={envio.enviando} erros={envio.erros} aoFinalizar={aoFinalizar} />
     </>
   );
 }

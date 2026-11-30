@@ -1,6 +1,7 @@
-import { cache } from 'react';
+import { notFound } from 'next/navigation';
+import { cache, type ComponentType, createElement } from 'react';
 
-import type { CardapioPublico } from '@/contratos';
+import type { CardapioPublico, LojaPublica } from '@/contratos';
 import { temCodigo } from '@/servicos/api/erro-api';
 import { obterCardapioPublico } from '@/servicos/cardapio-publico.servico';
 
@@ -19,3 +20,17 @@ export const buscarCardapioDaLoja = cache(async (slug: string): Promise<Cardapio
     throw erro;
   }
 });
+
+/**
+ * Página de `/<slug>/...` que mostra a tela da loja do slug. Usa a mesma busca do layout, uma por
+ * requisição; slug sem loja chama `notFound()` antes de qualquer envio, e o status sai 404 (seção 3.6).
+ */
+export function criarPaginaDaLoja(Tela: ComponentType<{ readonly loja: LojaPublica }>) {
+  return async function PaginaDaLoja({ params }: { readonly params: Promise<{ slug: string }> }) {
+    const cardapio = await buscarCardapioDaLoja((await params).slug);
+    if (!cardapio) {
+      notFound();
+    }
+    return createElement(Tela, { loja: cardapio.loja });
+  };
+}

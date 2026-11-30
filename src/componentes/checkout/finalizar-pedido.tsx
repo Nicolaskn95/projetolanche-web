@@ -3,12 +3,15 @@
 import { useId } from 'react';
 
 import type { DadosConcluidos, ErrosPedido, MotivoBloqueio, SituacaoEnvio } from '@/checkout/pedido';
+import { LinkTexto } from '@/componentes/base/link-texto';
 import { Girador } from '@/componentes/base/girador';
 import { AvisoLojaIndisponivel, type DisponibilidadeLoja } from '@/componentes/cardapio/aviso-loja-indisponivel';
 import { ESTILO_ACAO_LOJA, FOCO_LOJA } from '@/componentes/cardapio/estilos-loja';
+import { CAMINHO_POLITICA_PRIVACIDADE, ROTULO_LINK_POLITICA_PRIVACIDADE } from '@/contratos/comum/politica-privacidade';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 
 interface PropriedadesFinalizar {
+  readonly slug: string;
   readonly situacao: SituacaoEnvio;
   readonly loja: DisponibilidadeLoja;
   readonly enviando: boolean;
@@ -21,7 +24,7 @@ interface PropriedadesFinalizar {
  * RF04). Desabilitado também durante o envio (RNF10). A recusa do servidor aparece logo acima;
  * sem resposta dele, "Tentar de novo" reenvia o mesmo pedido.
  */
-export function FinalizarPedido({ situacao, loja, enviando, erros, aoFinalizar }: PropriedadesFinalizar) {
+export function FinalizarPedido({ slug, situacao, loja, enviando, erros, aoFinalizar }: PropriedadesFinalizar) {
   const idMotivo = useId();
   const finalizar = situacao.pode ? () => aoFinalizar(situacao.dados) : undefined;
   return (
@@ -46,7 +49,12 @@ export function FinalizarPedido({ situacao, loja, enviando, erros, aoFinalizar }
           <TextoDoMotivo motivo={situacao.motivo} loja={loja} />
         </div>
       )}
-      <p className="text-sm leading-relaxed text-texto-suave">Você vai receber mensagens sobre este pedido no WhatsApp informado.</p>
+      <p className="text-sm leading-relaxed text-texto-suave">
+        Você vai receber mensagens sobre este pedido no WhatsApp informado.{' '}
+        <LinkTexto href={`/${slug}/${CAMINHO_POLITICA_PRIVACIDADE}`} className="inline-flex min-h-11 items-center">
+          {ROTULO_LINK_POLITICA_PRIVACIDADE}
+        </LinkTexto>
+      </p>
       <button
         type="button"
         disabled={!situacao.pode || enviando}

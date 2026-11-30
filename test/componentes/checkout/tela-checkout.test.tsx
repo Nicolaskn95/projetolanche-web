@@ -96,6 +96,16 @@ describe('checkout: aviso de mensagens (RNF09, E4-6 b)', () => {
     expect(aviso.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
+
+  it('o link da política também aparece antes do botão, apontando para a página da loja (RNF09)', () => {
+    abrirCheckout();
+
+    const link = screen.getByRole('link', { name: 'Política de privacidade' });
+    const botao = screen.getByRole('button', { name: 'Finalizar pedido' });
+
+    expect(link).toHaveAttribute('href', '/lanche-do-ze/privacidade');
+    expect(link.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe('checkout: identificação (RF04)', () => {
