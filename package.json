@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@affordances/md": "0.5.1",
+    "@sentry/node": "11.20.0",
     "browser-image-compression": "^2.0.2",
     "next": "16.4.6",
     "qrcode": "^1.5.4",
