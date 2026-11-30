@@ -3,6 +3,7 @@ import { Girador } from '@/componentes/base/girador';
 import { type PedidoPainel, ROTULOS_STATUS_PEDIDO } from '@/contratos';
 import type { AvisoEstorno } from '@/ganchos/use-estornos-pix';
 import type { EstadoRecurso } from '@/ganchos/use-recurso-da-sessao';
+import { TEXTO_DADOS_CLIENTE_EXCLUIDOS } from '@/utilitarios/cliente-excluido';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { orientacaoDoEstorno, rotuloDoEstorno } from '@/utilitarios/estornos-pix';
 import type { ListaEstornosPix } from '@/contratos';
@@ -40,7 +41,7 @@ function LinhaDeEstorno({ pedido }: { readonly pedido: PedidoPainel }) {
     <li className="flex flex-col gap-1 border-t border-borda px-4 py-3 first:border-t-0">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-titulo text-lg font-extrabold tabular-nums">#{pedido.numero}</span>
-        <span className="min-w-0 flex-1 font-semibold break-words">{pedido.cliente.nome}</span>
+        <span className="min-w-0 flex-1 font-semibold break-words">{pedido.cliente === null ? TEXTO_DADOS_CLIENTE_EXCLUIDOS : pedido.cliente.nome}</span>
         <span className="font-semibold tabular-nums">{formatarCentavos(pedido.total)}</span>
       </div>
       <p className="flex flex-wrap items-baseline gap-x-3 text-sm">

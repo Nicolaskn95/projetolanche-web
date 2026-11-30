@@ -70,6 +70,12 @@ describe('TelaPedidos: lista Estornos de hoje', () => {
     expect(within(lista()).getAllByText('Devolva o valor pela sua conta no Mercado Pago.')).toHaveLength(1);
   });
 
+  it('estorno de pedido com os dados do cliente excluídos mostra o texto no lugar do nome (RNF09)', async () => {
+    await abrirTela([{ ...estornado, cliente: null }]);
+
+    expect(within(lista()).getByText('Dados do cliente excluídos')).toBeInTheDocument();
+  });
+
   it('lista vazia mostra "Nenhum estorno hoje."', async () => {
     await abrirTela([]);
 

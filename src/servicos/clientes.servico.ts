@@ -1,10 +1,12 @@
 import {
   type HistoricoPedidosCliente,
   type ListaClientes,
+  rotaExcluirDadosCliente,
   rotaListarClientes,
   rotaListarPedidosCliente,
 } from '@/contratos';
 
+import { chamarRotaSemCorpo } from './api/cliente-http';
 import { chamarRotaPaginada } from './api/com-cursor';
 
 /*
@@ -24,4 +26,9 @@ export function listarPedidosCliente(
   cursor?: string,
 ): Promise<HistoricoPedidosCliente> {
   return chamarRotaPaginada(rotaListarPedidosCliente, tokenAcesso, cursor, { clienteId });
+}
+
+/** `DELETE /api/painel/clientes/:clienteId`: apaga os dados pessoais do cliente (RNF09); responde 204 sem corpo. */
+export function excluirDadosCliente(tokenAcesso: string, clienteId: string): Promise<void> {
+  return chamarRotaSemCorpo(rotaExcluirDadosCliente, { tokenAcesso, parametros: { clienteId } });
 }

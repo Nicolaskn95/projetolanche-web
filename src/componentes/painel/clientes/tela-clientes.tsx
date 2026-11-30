@@ -8,6 +8,7 @@ import { dataNaLoja } from '@/utilitarios/data-hora-loja';
 import { formatarTelefone } from '@/utilitarios/formatar-contato';
 
 import { criarTelaListaPaginada } from '../lista-paginada';
+import { AvisoClientes } from './aviso-clientes';
 
 const TITULO_LISTA = 'Clientes da loja';
 
@@ -47,6 +48,7 @@ export const TelaClientes = criarTelaListaPaginada({
   vazio: { titulo: 'Nenhum cliente ainda.', texto: 'Os clientes aparecem aqui depois do primeiro pedido.' },
   espacamento: 'gap-2',
   campo: 'clientes',
+  acima: <AvisoClientes />,
   buscar: listarClientes,
   renderizar: (cliente) => <LinhaCliente cliente={cliente} />,
 });

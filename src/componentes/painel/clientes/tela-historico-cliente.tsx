@@ -18,6 +18,7 @@ import { formatarTelefone } from '@/utilitarios/formatar-contato';
 import { ListaVazia } from '../cardapio/secao-cardapio';
 import { TelaDoPainel } from '../tela-do-painel';
 import { CarregarMais } from './carregar-mais';
+import { ExclusaoDadosCliente } from './exclusao-dados-cliente';
 
 const TITULO_LISTA = 'Pedidos do cliente';
 
@@ -97,6 +98,7 @@ export function TelaHistoricoCliente({ clienteId }: { readonly clienteId: string
               <h2 className="font-titulo text-2xl font-bold break-words">{historico.cliente.nome}</h2>
               <p className="tabular-nums text-texto-suave">{formatarTelefone(historico.cliente.whatsapp)}</p>
             </div>
+            <ExclusaoDadosCliente clienteId={historico.cliente.id} nome={historico.cliente.nome} />
             {historico.pedidos.length === 0 ? (
               <ListaVazia titulo="Nenhum pedido deste cliente." texto="Os pedidos dele aparecem aqui." />
             ) : (

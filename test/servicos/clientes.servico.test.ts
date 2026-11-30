@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
-import { listarClientes, listarPedidosCliente } from '@/servicos/clientes.servico';
+import { excluirDadosCliente, listarClientes, listarPedidosCliente } from '@/servicos/clientes.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
@@ -68,5 +68,31 @@ describe('serviços de clientes (RF13)', () => {
 
     expect(erro).toBeInstanceOf(ErroApi);
     expect(erro).toMatchObject({ codigo: 'CLIENTE_NAO_ENCONTRADO', mensagem: 'Mensagem da API.' });
+  });
+});
+
+describe('excluirDadosCliente (RNF09)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('chama DELETE no cliente, com o token e sem corpo nem tenantId, e aceita o 204', async () => {
+    const fetchSimulado = simularRespostasApi([204]);
+
+    await expect(excluirDadosCliente('token-acesso', clienteMaria.id)).resolves.toBeUndefined();
+
+    const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
+    expect(url).toBe(`${URL_API_TESTE}/api/painel/clientes/${clienteMaria.id}`);
+    expect(opcoes.method).toBe('DELETE');
+    expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso');
+  });
+
+  it('converte o erro da API em ErroApi', async () => {
+    simularRespostasApi([409, respostaErro('CLIENTE_COM_PEDIDO_EM_ANDAMENTO', 'Tem pedido em andamento.')]);
+
+    await expect(excluirDadosCliente('token-acesso', clienteMaria.id)).rejects.toMatchObject({
+      codigo: 'CLIENTE_COM_PEDIDO_EM_ANDAMENTO',
+      mensagem: 'Tem pedido em andamento.',
+    });
   });
 });

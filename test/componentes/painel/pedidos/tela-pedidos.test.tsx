@@ -765,3 +765,26 @@ describe('TelaPedidos: despacho com entregador (RF28)', () => {
     expect(within(cartao(13)).getByText('Entregador: João Motoboy')).toBeInTheDocument();
   });
 });
+
+describe('TelaPedidos: pedido com os dados do cliente excluídos (RNF09)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('cliente null mostra "Dados do cliente excluídos"; Delivery sem endereço não mostra endereço nem "Retirada"', async () => {
+    await abrirTela([{ ...pedidoPainelEmPreparo, cliente: null, endereco: null }]);
+
+    const pedido = cartao(13);
+
+    expect(within(pedido).getByText('Dados do cliente excluídos')).toBeInTheDocument();
+    expect(within(pedido).queryByText('Bruno Lima')).not.toBeInTheDocument();
+    expect(within(pedido).queryByText('Retirada na loja')).not.toBeInTheDocument();
+    expect(within(pedido).queryByText(/Bela Vista/u)).not.toBeInTheDocument();
+  });
+
+  it('Retirada continua dizendo "Retirada na loja"', async () => {
+    await abrirTela([{ ...pedidoPainelNovo, cliente: null }]);
+
+    expect(within(cartao(12)).getByText('Retirada na loja')).toBeInTheDocument();
+  });
+});

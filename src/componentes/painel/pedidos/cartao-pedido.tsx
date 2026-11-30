@@ -12,6 +12,7 @@ import {
   ROTULOS_STATUS_PEDIDO,
 } from '@/contratos';
 import type { Encerramento } from '@/ganchos/use-acoes-pedidos';
+import { TEXTO_DADOS_CLIENTE_EXCLUIDOS } from '@/utilitarios/cliente-excluido';
 import { horaNaLoja } from '@/utilitarios/data-hora-loja';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { formatarTelefone } from '@/utilitarios/formatar-contato';
@@ -49,16 +50,19 @@ function Parte({ children }: { readonly children: ReactNode }) {
 }
 
 function Entrega({
+  tipo,
   endereco,
   entregador,
 }: {
+  readonly tipo: PedidoPainel['tipo'];
   readonly endereco: EnderecoEntrega | null;
   readonly entregador: PedidoPainel['entregador'];
 }) {
   return (
     <>
       {endereco === null ? (
-        <p className="font-semibold">Retirada na loja</p>
+        // Delivery sem endereço: os dados do cliente foram excluídos (RNF09), então não há bloco de endereço.
+        tipo === 'retirada' && <p className="font-semibold">Retirada na loja</p>
       ) : (
         <>
           <p className="font-semibold break-words">{ruaDoEndereco(endereco)}</p>
@@ -167,8 +171,14 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
         <p className="text-sm font-semibold text-texto-suave">{pedido.tipo === 'delivery' ? 'Delivery' : 'Retirada'}</p>
       </div>
       <div className="text-sm">
-        <p className="text-base font-semibold break-words">{pedido.cliente.nome}</p>
-        <p className="text-texto-suave tabular-nums">{formatarTelefone(pedido.cliente.whatsapp)}</p>
+        {pedido.cliente === null ? (
+          <p className="text-base font-semibold text-texto-suave">{TEXTO_DADOS_CLIENTE_EXCLUIDOS}</p>
+        ) : (
+          <>
+            <p className="text-base font-semibold break-words">{pedido.cliente.nome}</p>
+            <p className="text-texto-suave tabular-nums">{formatarTelefone(pedido.cliente.whatsapp)}</p>
+          </>
+        )}
       </div>
       <Parte>
         <ul className="flex flex-col gap-2 text-base">
@@ -178,7 +188,7 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
         </ul>
       </Parte>
       <Parte>
-        <Entrega endereco={pedido.endereco} entregador={pedido.entregador} />
+        <Entrega tipo={pedido.tipo} endereco={pedido.endereco} entregador={pedido.entregador} />
       </Parte>
       <Parte>
         <p className="font-semibold">{pagamento.forma}</p>
