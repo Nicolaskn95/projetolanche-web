@@ -25,6 +25,19 @@
   --cor-erro-fundo: #fdf0ee;
   --cor-alerta: #8a4b00;
   --cor-alerta-fundo: #fff4dc;
+
+  /* Paleta da página inicial de apresentação (PagMenu) */
+  --cor-site-cobalto: #0A21C1;
+  --cor-site-eletrico: #0037FE;
+  --cor-site-coral: #E44665;
+  --cor-site-indigo: #140E75;
+  --cor-site-pessego: #FEAF73;
+  --cor-site-cinza-claro: #D9D9D9;
+  --cor-site-cinza-borda: #CCCCCC;
+  --cor-site-fundo: #ffffff;
+  --cor-site-superficie: #f5f6fa;
+  --cor-site-texto: #140E75;
+  --cor-site-texto-suave: #434766;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,6 +51,19 @@
     --cor-erro-fundo: #3a1a17;
     --cor-alerta: #f5c46b;
     --cor-alerta-fundo: #33260f;
+
+    /* Paleta da página inicial no tema escuro */
+    --cor-site-cobalto: #2b4eff;
+    --cor-site-eletrico: #5c7cff;
+    --cor-site-coral: #f06682;
+    --cor-site-indigo: #0d094d;
+    --cor-site-pessego: #FEAF73;
+    --cor-site-cinza-claro: #23263d;
+    --cor-site-cinza-borda: #343859;
+    --cor-site-fundo: #090b1a;
+    --cor-site-superficie: #11142c;
+    --cor-site-texto: #f1f3ff;
+    --cor-site-texto-suave: #b8bdd9;
   }
 }
 
@@ -54,6 +80,18 @@
   --color-erro-fundo: var(--cor-erro-fundo);
   --color-alerta: var(--cor-alerta);
   --color-alerta-fundo: var(--cor-alerta-fundo);
+
+  --color-site-cobalto: var(--cor-site-cobalto);
+  --color-site-eletrico: var(--cor-site-eletrico);
+  --color-site-coral: var(--cor-site-coral);
+  --color-site-indigo: var(--cor-site-indigo);
+  --color-site-pessego: var(--cor-site-pessego);
+  --color-site-cinza-claro: var(--cor-site-cinza-claro);
+  --color-site-cinza-borda: var(--cor-site-cinza-borda);
+  --color-site-fundo: var(--cor-site-fundo);
+  --color-site-superficie: var(--cor-site-superficie);
+  --color-site-texto: var(--cor-site-texto);
+  --color-site-texto-suave: var(--cor-site-texto-suave);
 
   /* Fontes do sistema: nenhum download antes do primeiro conteudo (RNF11). */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
