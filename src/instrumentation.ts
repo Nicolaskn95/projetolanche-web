@@ -1,6 +1,6 @@
 import type { Instrumentation } from "next";
 
-import { mascararCaminho, montarLinhaErro } from "@/utilitarios/registro-erro";
+import { mascararCaminho } from "@/utilitarios/registro-erro";
 import { opcoesRegistroErros } from "@/utilitarios/registro-erros-servico";
 
 type Sdk = typeof import("@sentry/node");
@@ -30,9 +30,11 @@ export async function register() {
  * Erro do servidor do Next.js no formato dos logs (RNF13, seção 11.42) e no GlitchTip. Só o
  * caminho da requisição é usado, já mascarado: cabeçalhos e cookies ficam de fora (RNF09).
  */
-export const onRequestError: Instrumentation.onRequestError = (erro, requisicao) => {
-  process.stdout.write(
-    `${montarLinhaErro({ instante: new Date(), caminho: requisicao.path, erro })}\n`,
-  );
+export const onRequestError: Instrumentation.onRequestError = async (erro, requisicao) => {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Import dinâmico: o analisador do Edge não enxerga `process.stdout` (sem aviso no build).
+    const { escreverLinhaErro } = await import("./instrumentacao-node");
+    escreverLinhaErro(requisicao.path, erro);
+  }
   sdk?.captureException(erro, { tags: { caminho: mascararCaminho(requisicao.path) } });
 };

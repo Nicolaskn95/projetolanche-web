@@ -3,14 +3,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { onRequestError } from "@/instrumentation";
 
 describe("onRequestError", () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 
-  it("escreve uma linha JSON na saída padrão, sem dado da requisição além do caminho mascarado", () => {
+  it("escreve uma linha JSON na saída padrão, sem dado da requisição além do caminho mascarado", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
     vi.useFakeTimers({ now: new Date("2026-11-29T12:00:00.000Z") });
     const escrever = vi
       .spyOn(process.stdout, "write")
       .mockImplementation(() => true);
-    onRequestError(
+    await onRequestError(
       new Error("API 500"),
       {
         path: "/loja-x/pedidos/SEGREDO?a=b",

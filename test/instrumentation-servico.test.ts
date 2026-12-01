@@ -47,7 +47,7 @@ describe("GlitchTip no servidor do Next.js", () => {
   it("onRequestError manda o erro uma vez, com o caminho mascarado", async () => {
     await register();
     const erro = new Error("API 500");
-    onRequestError(erro, requisicao, contexto);
+    await onRequestError(erro, requisicao, contexto);
     expect(sentry.captureException).toHaveBeenCalledTimes(1);
     const [enviado, extra] = sentry.captureException.mock.calls[0];
     expect(enviado).toBe(erro);
@@ -58,7 +58,7 @@ describe("GlitchTip no servidor do Next.js", () => {
   it("sem DSN, onRequestError não chama o SDK", async () => {
     vi.stubEnv("REGISTRO_ERROS_DSN", "");
     await register();
-    onRequestError(new Error("x"), requisicao, contexto);
+    await onRequestError(new Error("x"), requisicao, contexto);
     expect(sentry.captureException).not.toHaveBeenCalled();
   });
 });
