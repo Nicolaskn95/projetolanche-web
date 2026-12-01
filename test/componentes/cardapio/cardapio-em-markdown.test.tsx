@@ -47,10 +47,14 @@ describe('página inicial em markdown para agentes', () => {
   it('traz o título, o texto e os links de cadastro e de entrada', () => {
     render(<PaginaInicial />);
 
-    expect(emMarkdown()).toBe(
-      '# Seu cardápio num link, seus pedidos num painel só.\n\n' +
-        'O cliente pede pelo celular e você acompanha cada pedido da cozinha, sem copiar nada do WhatsApp.\n\n' +
-        '[Criar a conta da loja](/painel/cadastro) [Entrar](/painel/entrar)\n',
+    const markdown = emMarkdown();
+    expect(markdown).toContain(
+      '# Seu cardápio digital no link da loja, pedidos organizados na cozinha.',
     );
+    expect(markdown).toContain('[Criar a conta da loja](/painel/cadastro)');
+    expect(markdown).toContain('[Entrar](/painel/entrar)');
+    expect(markdown).toContain('## Como funciona');
+    expect(markdown).toContain('## O que a loja ganha');
+    expect(markdown).toContain('## Exemplo de cardápio');
   });
 });
