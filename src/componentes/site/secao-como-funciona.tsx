@@ -31,7 +31,6 @@ export function SecaoComoFunciona() {
           <h2 className="font-titulo text-2xl font-bold text-site-texto sm:text-4xl">
             Como funciona
           </h2>
-          {/* TEXTO PROVISÓRIO */}
           <p className="text-base text-site-texto-suave">
             Do link no WhatsApp até a saída do entregador, tudo acontece num lugar só.
           </p>
@@ -47,7 +46,6 @@ export function SecaoComoFunciona() {
                 {passo.numero}
               </span>
               <h3 className="font-titulo text-xl font-bold text-site-texto">{passo.titulo}</h3>
-              {/* TEXTO PROVISÓRIO */}
               <p className="text-sm leading-relaxed text-site-texto-suave">{passo.descricao}</p>
             </li>
           ))}

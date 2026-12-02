@@ -7,7 +7,6 @@ export function RodapeSite() {
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
         <div className="space-y-2">
           <p className="font-titulo text-xl font-bold">PagMenu</p>
-          {/* TEXTO PROVISÓRIO */}
           <p className="max-w-md text-sm text-white/80">
             Cardápio digital e painel de pedidos para lanchonetes de bairro.
           </p>

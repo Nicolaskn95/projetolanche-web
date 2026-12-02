@@ -9,17 +9,14 @@ export function SecaoTopo() {
     >
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 md:grid-cols-12 md:py-20">
         <div className="space-y-6 md:col-span-7">
-          {/* TEXTO PROVISÓRIO */}
           <p className="inline-flex items-center gap-2 rounded-full bg-site-pessego px-3.5 py-1 text-xs font-bold tracking-wide text-site-indigo uppercase">
             Cardápio digital para lanchonetes
           </p>
 
-          {/* TEXTO PROVISÓRIO */}
           <h1 className="font-titulo text-3xl leading-tight font-bold tracking-tight text-balance sm:text-5xl">
             Seu cardápio digital no link da loja, pedidos organizados na cozinha.
           </h1>
 
-          {/* TEXTO PROVISÓRIO */}
           <p className="max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">
             O cliente monta o pedido pelo celular e paga na hora ou na entrega. Você acompanha tudo
             no painel Kanban e avisa cada etapa pelo WhatsApp, sem copiar mensagens.

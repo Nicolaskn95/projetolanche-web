@@ -43,7 +43,6 @@ export function SecaoRecursos() {
           <h2 className="font-titulo text-2xl font-bold text-site-texto sm:text-4xl">
             O que a loja ganha
           </h2>
-          {/* TEXTO PROVISÓRIO */}
           <p className="text-base text-site-texto-suave">
             Recursos pensados para lanchonetes de bairro venderem direto, sem complicação.
           </p>
@@ -60,7 +59,6 @@ export function SecaoRecursos() {
                 className="mb-4 inline-block h-2 w-8 rounded-full bg-site-coral"
               />
               <h3 className="font-titulo text-lg font-bold text-site-texto">{recurso.titulo}</h3>
-              {/* TEXTO PROVISÓRIO */}
               <p className="mt-2 text-sm leading-relaxed text-site-texto-suave">
                 {recurso.descricao}
               </p>

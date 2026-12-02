@@ -13,7 +13,6 @@ export function SecaoDemonstracao() {
             <h2 className="font-titulo text-2xl font-bold text-site-texto sm:text-3xl">
               Exemplo de cardápio
             </h2>
-            {/* TEXTO PROVISÓRIO */}
             <p className="text-base leading-relaxed text-site-texto-suave">
               Veja na prática como o cliente navega pelas categorias, monta o lanche e finaliza o
               pedido pelo celular.
