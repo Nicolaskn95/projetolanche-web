@@ -56,5 +56,6 @@ describe('página inicial em markdown para agentes', () => {
     expect(markdown).toContain('## Como funciona');
     expect(markdown).toContain('## O que a loja ganha');
     expect(markdown).toContain('## Exemplo de cardápio');
+    expect(markdown).toContain('## Planos');
   });
 });

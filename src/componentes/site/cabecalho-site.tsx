@@ -6,6 +6,7 @@ const ANCORAS = [
   { href: '#como-funciona', rotulo: 'Como funciona' },
   { href: '#recursos', rotulo: 'O que a loja ganha' },
   { href: '#demonstracao', rotulo: 'Exemplo' },
+  { href: '#planos', rotulo: 'Planos' },
 ] as const;
 
 /** Barra superior do site de apresentação do PagMenu. */

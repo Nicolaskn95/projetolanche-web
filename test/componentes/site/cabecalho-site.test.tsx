@@ -22,6 +22,7 @@ describe('CabecalhoSite', () => {
       '#recursos',
     );
     expect(screen.getByRole('link', { name: 'Exemplo' })).toHaveAttribute('href', '#demonstracao');
+    expect(screen.getByRole('link', { name: 'Planos' })).toHaveAttribute('href', '#planos');
 
     expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/painel/entrar');
     expect(screen.getByRole('link', { name: 'Criar a conta da loja' })).toHaveAttribute(

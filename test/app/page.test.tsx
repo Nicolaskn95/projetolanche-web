@@ -8,6 +8,7 @@ const ROTAS_PERMITIDAS = new Set([
   '#como-funciona',
   '#recursos',
   '#demonstracao',
+  '#planos',
   '/painel/cadastro',
   '/painel/entrar',
   '/lanchonete-exemplo',
@@ -35,6 +36,7 @@ describe('PaginaInicial', () => {
     expect(container.querySelector('#como-funciona')).toBeInTheDocument();
     expect(container.querySelector('#recursos')).toBeInTheDocument();
     expect(container.querySelector('#demonstracao')).toBeInTheDocument();
+    expect(container.querySelector('#planos')).toBeInTheDocument();
 
     const links = screen.getAllByRole('link');
     for (const link of links) {

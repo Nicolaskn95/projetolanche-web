@@ -4,6 +4,7 @@ import { CabecalhoSite } from '@/componentes/site/cabecalho-site';
 import { RodapeSite } from '@/componentes/site/rodape-site';
 import { SecaoComoFunciona } from '@/componentes/site/secao-como-funciona';
 import { SecaoDemonstracao } from '@/componentes/site/secao-demonstracao';
+import { SecaoPlanos } from '@/componentes/site/secao-planos';
 import { SecaoRecursos } from '@/componentes/site/secao-recursos';
 import { SecaoTopo } from '@/componentes/site/secao-topo';
 
@@ -32,6 +33,7 @@ export default function PaginaInicial() {
         <SecaoComoFunciona />
         <SecaoRecursos />
         <SecaoDemonstracao />
+        <SecaoPlanos />
       </main>
       <RodapeSite />
     </div>
