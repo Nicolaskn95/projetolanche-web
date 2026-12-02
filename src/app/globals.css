@@ -164,3 +164,32 @@ body {
   padding-bottom: calc(var(--dente-comanda) + 1.25rem);
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--dente-comanda) 100%;
 }
+
+/*
+ * Cores predefinidas do simulador interativo de cardápio na página inicial.
+ * Sobrescrevem apenas --cor-principal e --cor-principal-contraste dentro do bloco.
+ */
+.previa-cor-cobalto {
+  --cor-principal: #0A21C1;
+  --cor-principal-contraste: #ffffff;
+}
+
+.previa-cor-coral {
+  --cor-principal: #E44665;
+  --cor-principal-contraste: #ffffff;
+}
+
+.previa-cor-terracota {
+  --cor-principal: #c2410c;
+  --cor-principal-contraste: #ffffff;
+}
+
+.previa-cor-indigo {
+  --cor-principal: #140E75;
+  --cor-principal-contraste: #ffffff;
+}
+
+.previa-cor-pessego {
+  --cor-principal: #FEAF73;
+  --cor-principal-contraste: #140E75;
+}
