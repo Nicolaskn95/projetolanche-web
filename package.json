@@ -2,6 +2,7 @@
   "name": "projetolanche-frontend",
   "version": "0.6.0",
   "private": true,
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
