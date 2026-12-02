@@ -21,5 +21,6 @@ describe('SecaoTopo', () => {
       '/painel/cadastro',
     );
     expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/painel/entrar');
+    expect(screen.getByLabelText('Nome da lanchonete')).toBeInTheDocument();
   });
 });

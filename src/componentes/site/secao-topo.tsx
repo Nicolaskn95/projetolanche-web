@@ -1,14 +1,13 @@
 import { LinkBotao } from '@/componentes/base/link-botao';
 
-/** Seção principal (topo) com proposta de valor, botões de ação e prévia do fluxo. */
+import { SimuladorCardapio } from './simulador-cardapio';
+
+/** Seção principal (topo) com proposta de valor, ações e simulador ao vivo do cardápio. */
 export function SecaoTopo() {
   return (
-    <section
-      id="topo"
-      className="relative overflow-hidden bg-site-indigo text-white"
-    >
-      <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 md:grid-cols-12 md:py-20">
-        <div className="space-y-6 md:col-span-7">
+    <section id="topo" className="relative overflow-hidden bg-site-indigo text-white">
+      <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
+        <div className="space-y-6 lg:col-span-5">
           <p className="inline-flex items-center gap-2 rounded-full bg-site-pessego px-3.5 py-1 text-xs font-bold tracking-wide text-site-indigo uppercase">
             Cardápio digital para lanchonetes
           </p>
@@ -39,45 +38,8 @@ export function SecaoTopo() {
           </div>
         </div>
 
-        <div className="md:col-span-5" aria-hidden="true">
-          <div className="rounded-3xl border border-white/15 bg-white/10 p-5 shadow-2xl backdrop-blur-xs">
-            <div className="flex items-center justify-between border-b border-white/15 pb-3">
-              <span className="text-xs font-semibold text-site-pessego">
-                pagmenu.com.br/sua-lanchonete
-              </span>
-              <span className="rounded-full bg-site-coral px-2.5 py-0.5 text-xs font-bold text-white">
-                Aberto
-              </span>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              <div className="rounded-2xl bg-white p-3.5 text-site-indigo">
-                <div className="flex items-center justify-between text-sm font-bold">
-                  <span>Pedido #104 · X-Bacon + Refri</span>
-                  <span className="text-site-cobalto">R$ 38,00</span>
-                </div>
-                <p className="mt-1 text-xs text-site-texto-suave">
-                  PIX aprovado · Entrega no bairro Centro
-                </p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 text-center text-xs font-semibold">
-                <div className="rounded-xl bg-site-cobalto px-2 py-2.5 text-white">
-                  Recebido
-                </div>
-                <div className="rounded-xl bg-site-pessego px-2 py-2.5 text-site-indigo">
-                  Em preparo
-                </div>
-                <div className="rounded-xl bg-white/15 px-2 py-2.5 text-white">
-                  Saiu para entrega
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/15 bg-site-cobalto/40 p-3 text-xs text-white/90">
-                WhatsApp da loja: &ldquo;Seu pedido #104 entrou em preparo!&rdquo;
-              </div>
-            </div>
-          </div>
+        <div className="lg:col-span-7">
+          <SimuladorCardapio />
         </div>
       </div>
     </section>
