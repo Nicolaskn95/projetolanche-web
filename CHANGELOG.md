@@ -6,6 +6,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.1] - 2026-12-01
+
+Candidata à 1.0.0 (etapa 7: LGPD, observabilidade e implantação). Publica as imagens para a implantação de produção; vira `1.0.0` depois das conferências de produção.
+
+### Adicionado
+
+- Política de privacidade: link no checkout e página `/<slug>/privacidade` com o nome e o telefone da loja (RNF09).
+- Exclusão dos dados do cliente pelo painel, e pedidos sem cliente mostrados sem quebrar (RNF09).
+- Erros do servidor do Next.js em linha JSON, com o token do link mascarado, e enviados ao GlitchTip sem dado pessoal (RNF13, RNF09).
+- Item "Erros" no menu do `/admin`, que abre o GlitchTip em outra aba.
+- Imagem Docker do front-end, publicada no GitHub Container Registry na tag `v*` (RNF12).
+- Script de medição do LCP do cardápio em Slow 4G (RNF11; a medição é feita na implantação).
+- Licença: todos os direitos reservados.
+
+### Corrigido
+
+- Aviso do build sobre `process.stdout` no runtime Edge.
+
 ## [0.6.0] - 2026-11-29
 
 Etapa 6: Super Admin, planos e assinaturas.
@@ -101,7 +119,9 @@ Etapa 0: fundação.
 - Vitest configurado para o mutator.
 - Cliente HTTP inicial, erro de API e serviço de saúde.
 
-[Não lançado]: v0.5.0...HEAD
+[Não lançado]: v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: v0.6.0...v1.0.0-rc.1
+[0.6.0]: v0.5.0...v0.6.0
 [0.5.0]: v0.4.0...v0.5.0
 [0.4.0]: v0.3.0...v0.4.0
 [0.3.0]: v0.2.0...v0.3.0
