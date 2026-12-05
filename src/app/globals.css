@@ -193,3 +193,88 @@ body {
   --cor-principal: #FEAF73;
   --cor-principal-contraste: #140E75;
 }
+
+/*
+ * Padroes de fundo do cardapio (RF35): so CSS, na cor da loja a ~10%, aplicados apenas ao fundo
+ * da pagina (cartoes continuam lisos). --cor-padrao nasce da --cor-principal do proprio elemento,
+ * entao vale no cardapio e nas miniaturas/previa do painel.
+ */
+[class*="fundo-padrao-"] {
+  --cor-padrao: color-mix(in srgb, var(--cor-principal) 10%, transparent);
+}
+
+.fundo-padrao-bolinhas {
+  background-image: radial-gradient(var(--cor-padrao) 1.5px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+
+/* From Uiverse.io by SouravBandyopadhyay - https://uiverse.io/SouravBandyopadhyay/nice-grasshopper-55
+   MIT License, Copyright (c) SouravBandyopadhyay (Sourav Bandyopadhyay) */
+.fundo-padrao-pontilhado {
+  background-image: radial-gradient(circle at 25% 25%, var(--cor-padrao) 15%, transparent 15%),
+    radial-gradient(circle at 75% 75%, var(--cor-padrao) 15%, transparent 15%);
+  background-size: 10px 10px;
+}
+
+.fundo-padrao-quadriculado {
+  background-image: linear-gradient(var(--cor-padrao) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cor-padrao) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.fundo-padrao-listras {
+  background-image: repeating-linear-gradient(45deg, var(--cor-padrao) 0 2px, transparent 2px 12px);
+}
+
+.fundo-padrao-xadrez {
+  background-image: repeating-linear-gradient(0deg, var(--cor-padrao) 0 12px, transparent 12px 24px),
+    repeating-linear-gradient(90deg, var(--cor-padrao) 0 12px, transparent 12px 24px);
+}
+
+.fundo-padrao-ondas {
+  background-image: radial-gradient(circle at 50% 0, transparent 8px, var(--cor-padrao) 8px 10px, transparent 10px);
+  background-size: 24px 12px;
+}
+
+.fundo-padrao-losangos {
+  background-image: repeating-linear-gradient(45deg, var(--cor-padrao) 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(-45deg, var(--cor-padrao) 0 1px, transparent 1px 14px);
+}
+
+/* From Uiverse.io by mohamed_3222 */
+.fundo-padrao-circulos {
+  /* A compilação junta estas propriedades na forma curta `background:`, que zera a cor de fundo:
+     por isso a cor vem declarada aqui (sem ela, o que está atrás aparece pelas linhas). */
+  background-color: var(--cor-fundo);
+  background-image:
+    radial-gradient(circle, transparent 20%, var(--cor-fundo) 20%, var(--cor-fundo) 80%, transparent 80%, transparent),
+    radial-gradient(circle, transparent 20%, var(--cor-fundo) 20%, var(--cor-fundo) 80%, transparent 80%, transparent),
+    linear-gradient(var(--cor-padrao) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cor-padrao) 1px, var(--cor-fundo) 1px);
+  background-position: 0 0, 12.5px 12.5px, 0 -0.5px, -0.5px 0;
+  background-size: 25px 25px, 25px 25px, 12.5px 12.5px, 12.5px 12.5px;
+}
+
+/*
+ * Cabecalho "hero com parallax" (RF36): a foto, mais alta que o quadro, sobe devagar enquanto a
+ * pagina rola (so CSS, sem biblioteca). Sem suporte a animacao ligada a rolagem, ou com
+ * prefers-reduced-motion, fica parada.
+ */
+@keyframes deslizar-capa {
+  from {
+    transform: translateY(-5rem);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .capa-parallax {
+      animation: deslizar-capa linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 18rem;
+    }
+  }
+}

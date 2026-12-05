@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import type { EstiloCabecalho, PadraoFundo } from '@/contratos';
+
 import {
   aplicarCorCustomizada,
   CONFIGURACAO_INICIAL,
@@ -52,6 +54,14 @@ export function SimuladorCardapio() {
     setConfig((atual) => ({ ...atual, itemEsgotado: !atual.itemEsgotado }));
   }
 
+  function escolherPadraoFundo(padraoFundo: PadraoFundo) {
+    setConfig((atual) => ({ ...atual, padraoFundo }));
+  }
+
+  function escolherEstiloCabecalho(estiloCabecalho: EstiloCabecalho) {
+    setConfig((atual) => ({ ...atual, estiloCabecalho }));
+  }
+
   function adicionarItem(item: ItemSimulador) {
     setCarrinho((atual) => ({
       quantidade: atual.quantidade + 1,
@@ -74,6 +84,8 @@ export function SimuladorCardapio() {
         aoAlterarTempo={alterarTempo}
         aoAlterarMinimo={alterarMinimo}
         aoAlternarEsgotado={alternarEsgotado}
+        aoEscolherPadraoFundo={escolherPadraoFundo}
+        aoEscolherEstiloCabecalho={escolherEstiloCabecalho}
       />
       <PreviaCelularSimulador
         config={config}

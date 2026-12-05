@@ -32,6 +32,24 @@ describe('SimuladorCardapio', () => {
     expect(quadro).toHaveClass('previa-cor-terracota');
 
     // Alterar tempo de entrega e pedido mínimo
+    // Escolher padrão de fundo (RF35) desenha o fundo do cardápio
+    expect(quadro!.querySelector('[class*="fundo-padrao-"]')).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: 'Padrão Círculos' }));
+    expect(quadro!.querySelector('.fundo-padrao-circulos')).not.toBeNull();
+    await usuario.click(screen.getByRole('button', { name: 'Padrão Nenhum' }));
+    expect(quadro!.querySelector('[class*="fundo-padrao-"]')).toBeNull();
+
+    // Estilo do cabeçalho (RF36): o simulador não tem foto, a capa usa só a cor da marca
+    const cabecalho = () => quadro!.querySelector('header')!;
+    expect(cabecalho()).toHaveAttribute('data-estilo-cabecalho', 'toldo');
+    await usuario.click(screen.getByRole('button', { name: 'Cartão flutuante' }));
+    expect(cabecalho()).toHaveAttribute('data-estilo-cabecalho', 'cartao');
+    expect(cabecalho().querySelector('img')).toBeNull();
+    expect(cabecalho().querySelector('.size-10')).not.toBeNull();
+    expect(previa.getByText('Aberta agora')).toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Toldo' }));
+    expect(cabecalho()).toHaveAttribute('data-estilo-cabecalho', 'toldo');
+
     await usuario.click(screen.getByRole('button', { name: '30 min' }));
     expect(previa.getByText('Entrega em 30 min')).toBeInTheDocument();
 

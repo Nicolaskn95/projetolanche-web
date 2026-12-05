@@ -2,6 +2,8 @@ import { AgentMain, AgentSkip } from '@affordances/md/react';
 
 import type { CardapioPublico, CategoriaPublica } from '@/contratos';
 import { CaixaMensagem } from '@/componentes/base/caixa-mensagem';
+import { classePadraoFundo } from '@/tema/padroes-fundo';
+import { juntarClasses } from '@/utilitarios/juntar-classes';
 
 import { AvisoLojaIndisponivel, type DisponibilidadeLoja } from './aviso-loja-indisponivel';
 import { CabecalhoLoja } from './cabecalho-loja';
@@ -23,11 +25,13 @@ function ancoraCategoria(categoria: CategoriaPublica): string {
 export function CardapioDaLoja({ cardapio }: { readonly cardapio: CardapioPublico }) {
   const { loja, categorias } = cardapio;
   return (
-    <>
+    <div className={juntarClasses('flex flex-1 flex-col', classePadraoFundo(loja.padraoFundo))}>
       <AgentMain>
         <CabecalhoLoja loja={loja} />
       </AgentMain>
-      {categorias.length > 0 && <AtalhosCategorias categorias={categorias} />}
+      {categorias.length > 0 && (
+        <AtalhosCategorias categorias={categorias} abaixoDoCabecalhoFixo={loja.estiloCabecalho === 'compacto'} />
+      )}
       <AgentMain>
         <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-4 pt-6 pb-16">
           <AvisoLojaIndisponivel disponibilidade={loja} />
@@ -53,16 +57,26 @@ export function CardapioDaLoja({ cardapio }: { readonly cardapio: CardapioPublic
       <AgentSkip>
         <CarrinhoDaLoja slug={loja.slug} />
       </AgentSkip>
-    </>
+    </div>
   );
 }
 
 /** Faixa fixa no topo com um atalho por categoria; rola de lado quando não cabe. */
-function AtalhosCategorias({ categorias }: { readonly categorias: readonly CategoriaPublica[] }) {
+function AtalhosCategorias({
+  categorias,
+  abaixoDoCabecalhoFixo,
+}: {
+  readonly categorias: readonly CategoriaPublica[];
+  /** No estilo compacto o cabeçalho fica fixo (`h-14`) e os atalhos grudam logo abaixo dele. */
+  readonly abaixoDoCabecalhoFixo: boolean;
+}) {
   return (
     <nav
       aria-label="Categorias"
-      className="sticky top-0 z-10 border-b border-borda bg-fundo/95 backdrop-blur-sm"
+      className={juntarClasses(
+        'sticky z-10 border-b border-borda bg-fundo/95 backdrop-blur-sm',
+        abaixoDoCabecalhoFixo ? 'top-14' : 'top-0',
+      )}
     >
       <ul className="mx-auto flex w-full max-w-xl gap-2 overflow-x-auto px-4 py-3">
         {categorias.map((categoria) => (

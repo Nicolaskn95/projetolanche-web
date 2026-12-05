@@ -1,4 +1,4 @@
-import { type CorHex, corHexSchema } from '@/contratos';
+import { type CorHex, corHexSchema, type EstiloCabecalho, type PadraoFundo } from '@/contratos';
 
 export type CorPreviaId = 'cobalto' | 'coral' | 'terracota' | 'indigo' | 'pessego';
 
@@ -66,6 +66,10 @@ export interface ConfiguracaoCardapioPrevia {
   readonly tempoEntregaMinutos: number;
   readonly pedidoMinimoCentavos: number;
   readonly itemEsgotado: boolean;
+  /** RF35: padrão decorativo do fundo, igual ao que o lojista escolhe no painel. */
+  readonly padraoFundo: PadraoFundo;
+  /** RF36: estilo do cabeçalho. Sem foto de capa no simulador: a capa usa só a cor da marca. */
+  readonly estiloCabecalho: EstiloCabecalho;
 }
 
 export const CONFIGURACAO_INICIAL: ConfiguracaoCardapioPrevia = {
@@ -76,6 +80,8 @@ export const CONFIGURACAO_INICIAL: ConfiguracaoCardapioPrevia = {
   tempoEntregaMinutos: 45,
   pedidoMinimoCentavos: 2000,
   itemEsgotado: false,
+  padraoFundo: 'nenhum',
+  estiloCabecalho: 'toldo',
 };
 
 /** Converte o nome digitado no simulador em slug de URL para prévia. */

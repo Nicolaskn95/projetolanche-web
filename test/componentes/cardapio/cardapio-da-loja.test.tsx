@@ -15,6 +15,28 @@ function produto(nome: string) {
   return screen.getByRole('article', { name: nome });
 }
 
+describe('CardapioDaLoja: padrão de fundo (RF35)', () => {
+  function comPadrao(padraoFundo: CardapioPublico['loja']['padraoFundo']): CardapioPublico {
+    return { ...cardapioLancheDoZe, loja: { ...cardapioLancheDoZe.loja, padraoFundo } };
+  }
+
+  it('aplica a classe do padrão da loja ao fundo da página, sem tocar nos cartões', () => {
+    const { container } = renderizarNaLoja(<CardapioDaLoja cardapio={comPadrao('bolinhas')} />);
+
+    const fundo = container.querySelector('.fundo-padrao-bolinhas');
+    expect(fundo).not.toBeNull();
+    expect(fundo).toContainElement(screen.getByRole('main'));
+    expect(screen.getAllByRole('article')[0].closest('[class*="fundo-padrao"]')).toBe(fundo);
+    expect(screen.getAllByRole('article')[0].className).not.toContain('fundo-padrao');
+  });
+
+  it('padrão nenhum deixa o fundo liso', () => {
+    const { container } = renderizarNaLoja(<CardapioDaLoja cardapio={comPadrao('nenhum')} />);
+
+    expect(container.querySelector('[class*="fundo-padrao"]')).toBeNull();
+  });
+});
+
 describe('CardapioDaLoja (RF01)', () => {
   it('mostra no cabeçalho o nome e o logo da loja', () => {
     renderizarNaLoja(<CardapioDaLoja cardapio={cardapioLancheDoZe} />);

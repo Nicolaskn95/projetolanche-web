@@ -15,6 +15,8 @@ describe('PainelControleSimulador', () => {
     const aoAlterarTempo = vi.fn();
     const aoAlterarMinimo = vi.fn();
     const aoAlternarEsgotado = vi.fn();
+    const aoEscolherPadraoFundo = vi.fn();
+    const aoEscolherEstiloCabecalho = vi.fn();
 
     render(
       <PainelControleSimulador
@@ -26,6 +28,8 @@ describe('PainelControleSimulador', () => {
         aoAlterarTempo={aoAlterarTempo}
         aoAlterarMinimo={aoAlterarMinimo}
         aoAlternarEsgotado={aoAlternarEsgotado}
+        aoEscolherPadraoFundo={aoEscolherPadraoFundo}
+        aoEscolherEstiloCabecalho={aoEscolherEstiloCabecalho}
       />,
     );
 
@@ -73,6 +77,23 @@ describe('PainelControleSimulador', () => {
 
     await usuario.click(screen.getByRole('button', { name: /Marcar batata esgotada/i }));
     expect(aoAlternarEsgotado).toHaveBeenCalledTimes(1);
+
+    const botaoNenhum = screen.getByRole('button', { name: 'Padrão Nenhum' });
+    expect(botaoNenhum).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Padrão Nenhum' }).parentElement).toHaveClass('previa-cor-cobalto');
+    const botaoListras = screen.getByRole('button', { name: 'Padrão Listras diagonais' });
+    expect(botaoListras).toHaveAttribute('aria-pressed', 'false');
+    expect(botaoListras).toHaveClass('fundo-padrao-listras');
+    await usuario.click(botaoListras);
+    expect(aoEscolherPadraoFundo).toHaveBeenCalledWith('listras');
+
+    expect(screen.getByRole('button', { name: 'Toldo' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Toldo' })).toHaveClass('bg-site-cobalto');
+    expect(screen.getByRole('button', { name: 'Compacto fixo' })).not.toHaveClass('bg-site-cobalto');
+    const botaoCompacto = screen.getByRole('button', { name: 'Compacto fixo' });
+    expect(botaoCompacto).toHaveAttribute('aria-pressed', 'false');
+    await usuario.click(botaoCompacto);
+    expect(aoEscolherEstiloCabecalho).toHaveBeenCalledWith('compacto');
   });
 
   it('reflete o estado pausado, cor customizada e item esgotado nos botões', () => {
@@ -91,6 +112,8 @@ describe('PainelControleSimulador', () => {
         aoAlterarTempo={vi.fn()}
         aoAlterarMinimo={vi.fn()}
         aoAlternarEsgotado={vi.fn()}
+        aoEscolherPadraoFundo={vi.fn()}
+        aoEscolherEstiloCabecalho={vi.fn()}
       />,
     );
 
@@ -99,6 +122,8 @@ describe('PainelControleSimulador', () => {
       'false',
     );
     expect(screen.getByLabelText('Escolher outra cor')).toHaveValue('#112233');
+    expect(screen.getByRole('button', { name: 'Padrão Nenhum' }).parentElement).not.toHaveClass('previa-cor-cobalto');
+    expect(screen.getByRole('button', { name: 'Padrão Nenhum' }).parentElement).toHaveStyle({ '--cor-principal': '#112233' });
     const botaoPausado = screen.getByRole('button', { name: /Pedidos pausados/i });
     expect(botaoPausado).toHaveAttribute('aria-pressed', 'true');
     expect(botaoPausado).toHaveClass('bg-site-cobalto');

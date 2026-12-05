@@ -1,7 +1,19 @@
-import { COR_PRINCIPAL_PADRAO } from '@/contratos';
+import type { CSSProperties } from 'react';
+
+import {
+  COR_PRINCIPAL_PADRAO,
+  ESTILOS_CABECALHO,
+  type EstiloCabecalho,
+  PADROES_FUNDO,
+  type PadraoFundo,
+} from '@/contratos';
+import { variaveisTema } from '@/tema/contraste';
+import { ROTULOS_ESTILO_CABECALHO } from '@/tema/estilos-cabecalho';
+import { classePadraoFundo, ROTULOS_PADRAO_FUNDO } from '@/tema/padroes-fundo';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 
 import {
+  CLASSE_POR_COR,
   type ConfiguracaoCardapioPrevia,
   CORES_PREVIA,
   type CorPreviaId,
@@ -18,6 +30,8 @@ interface PropriedadesPainelControle {
   readonly aoAlterarTempo: (minutos: number) => void;
   readonly aoAlterarMinimo: (centavos: number) => void;
   readonly aoAlternarEsgotado: () => void;
+  readonly aoEscolherPadraoFundo: (padrao: PadraoFundo) => void;
+  readonly aoEscolherEstiloCabecalho: (estilo: EstiloCabecalho) => void;
 }
 
 function classeBotaoOpcao(ativo: boolean): string {
@@ -40,7 +54,14 @@ export function PainelControleSimulador({
   aoAlterarTempo,
   aoAlterarMinimo,
   aoAlternarEsgotado,
+  aoEscolherPadraoFundo,
+  aoEscolherEstiloCabecalho,
 }: PropriedadesPainelControle) {
+  const classeCor = config.corCustomizada === null ? CLASSE_POR_COR[config.corId] : '';
+  const estiloCor =
+    config.corCustomizada === null
+      ? undefined
+      : (variaveisTema(config.corCustomizada) as CSSProperties);
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-site-cinza-borda bg-site-superficie p-4 text-site-texto sm:p-5">
       <div>
@@ -94,6 +115,47 @@ export function PainelControleSimulador({
             onChange={(evento) => aoEscolherCorCustomizada(evento.target.value)}
             className="size-8 cursor-pointer rounded-full border border-site-cinza-borda bg-site-fundo p-0.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-site-eletrico"
           />
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-semibold text-site-texto">Padrão de fundo</span>
+        <div className={`${classeCor} flex flex-wrap gap-2`} style={estiloCor}>
+          {PADROES_FUNDO.map((padrao) => {
+            const selecionado = config.padraoFundo === padrao;
+            return (
+              <button
+                key={padrao}
+                type="button"
+                title={ROTULOS_PADRAO_FUNDO[padrao]}
+                aria-label={`Padrão ${ROTULOS_PADRAO_FUNDO[padrao]}`}
+                aria-pressed={selecionado}
+                onClick={() => aoEscolherPadraoFundo(padrao)}
+                className={`${classePadraoFundo(padrao)} size-8 cursor-pointer rounded-lg border border-site-cinza-borda bg-fundo transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-site-eletrico ${
+                  selecionado ? 'ring-2 ring-site-texto ring-offset-2 ring-offset-site-superficie' : ''
+                }`}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-semibold text-site-texto">Estilo do cabeçalho</span>
+        <div className="flex flex-wrap gap-2">
+          {ESTILOS_CABECALHO.map((estilo) => (
+            <button
+              key={estilo}
+              type="button"
+              aria-pressed={config.estiloCabecalho === estilo}
+              onClick={() => aoEscolherEstiloCabecalho(estilo)}
+              className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-site-eletrico ${classeBotaoOpcao(
+                config.estiloCabecalho === estilo,
+              )}`}
+            >
+              {ROTULOS_ESTILO_CABECALHO[estilo]}
+            </button>
+          ))}
         </div>
       </div>
 

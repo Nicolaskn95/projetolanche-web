@@ -14,6 +14,8 @@ interface OpcoesEnvioImagem {
   readonly remover: () => Promise<void>;
   /** Confirmações mostradas depois de cada ação concluída. */
   readonly avisos: { readonly enviado: string; readonly removido: string };
+  /** Largura máxima após a compressão, em pixels; sem ela vale a do contrato (800 px). */
+  readonly larguraMaxima?: number;
 }
 
 /** A mensagem do erro: a da leitura da imagem no navegador, ou a da API. */
@@ -26,7 +28,7 @@ function mensagemDaFalha(erro: unknown): string {
  * conferido e comprimido no navegador antes de ir para a API. Uma ação de cada vez; enquanto
  * uma corre, `acao` diz qual, para a tela travar a outra.
  */
-export function useEnvioImagem({ enviar, remover, avisos }: OpcoesEnvioImagem) {
+export function useEnvioImagem({ enviar, remover, avisos, larguraMaxima }: OpcoesEnvioImagem) {
   const campo = useRef<HTMLInputElement>(null);
   const [acao, setAcao] = useState<AcaoImagem>();
   const [erro, setErro] = useState<string>();
@@ -63,7 +65,7 @@ export function useEnvioImagem({ enviar, remover, avisos }: OpcoesEnvioImagem) {
     void executar(
       'enviando',
       async () => {
-        await enviar(await comprimirImagem(arquivo as File));
+        await enviar(await comprimirImagem(arquivo as File, larguraMaxima));
         entrada.value = '';
       },
       avisos.enviado,

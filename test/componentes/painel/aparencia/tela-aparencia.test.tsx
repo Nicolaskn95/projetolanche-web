@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import imageCompression from 'browser-image-compression';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { LojaPainel } from '@/contratos';
+import { ESTILOS_CABECALHO, type LojaPainel, PADROES_FUNDO } from '@/contratos';
 import { TelaAparencia } from '@/componentes/painel/aparencia/tela-aparencia';
 import { CascaPainel } from '@/componentes/painel/casca-painel';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
@@ -176,6 +176,107 @@ describe('TelaAparencia: cor principal', () => {
   });
 });
 
+describe('TelaAparencia: estilo do cabeçalho e capa (RF36)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+    simularCompressao();
+  });
+
+  const URL_CAPA = 'http://imagens.teste/projetolanche/loja/capa/a.webp';
+  const lojaComCapa: LojaPainel = { ...lojaPreenchida, capaUrl: URL_CAPA };
+  const grupo = () => screen.getByRole('radiogroup', { name: 'Estilo do cabeçalho' });
+  const opcao = (rotulo: string) => within(grupo()).getByRole('radio', { name: rotulo });
+  const formularioCapa = () => screen.getByRole('form', { name: 'Foto de capa' });
+  const cabecalhoPrevia = () => previa().querySelector('header')!;
+
+  it('oferece os cinco estilos, marca o da loja e a prévia mostra o estilo salvo', async () => {
+    await abrirTela({ ...lojaPreenchida, estiloCabecalho: 'cartao' });
+
+    expect(within(grupo()).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(ESTILOS_CABECALHO);
+    expect(opcao('Cartão flutuante')).toBeChecked();
+    expect(cabecalhoPrevia()).toHaveAttribute('data-estilo-cabecalho', 'cartao');
+  });
+
+  it('a prévia acompanha a escolha antes de salvar, sem chamar a API', async () => {
+    const fetchSimulado = await abrirTela(lojaPreenchida);
+
+    await userEvent.click(opcao('Compacto fixo'));
+
+    expect(cabecalhoPrevia()).toHaveAttribute('data-estilo-cabecalho', 'compacto');
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('salva o estilo escolhido e confirma', async () => {
+    const fetchSimulado = await abrirTela(lojaPreenchida, [200, { ...lojaPreenchida, estiloCabecalho: 'parallax' }]);
+
+    await userEvent.click(opcao('Hero com parallax'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar estilo' }));
+
+    expect(await screen.findByText('Estilo salvo.')).toBeInTheDocument();
+    const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
+    expect(new URL(url).pathname).toBe('/api/painel/loja/estilo-cabecalho');
+    expect(opcoes.method).toBe('PUT');
+    expect(JSON.parse(String(opcoes.body))).toEqual({ estiloCabecalho: 'parallax' });
+  });
+
+  it('mostra o erro da API sem perder a escolha', async () => {
+    await abrirTela(lojaPreenchida, [403, respostaErro('ACESSO_NEGADO', 'Sem permissão.')]);
+
+    await userEvent.click(opcao('Capa com logo'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar estilo' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sem permissão.');
+    expect(opcao('Capa com logo')).toBeChecked();
+  });
+
+  it('sem capa mostra o estado vazio, sem o botão de remover', async () => {
+    await abrirTela(lojaPreenchida);
+
+    expect(within(formularioCapa()).getByText('Sua loja ainda não tem foto de capa.')).toBeInTheDocument();
+    expect(within(formularioCapa()).queryByRole('button', { name: 'Remover capa' })).toBeNull();
+  });
+
+  it('com capa mostra a foto no formulário e na prévia dos estilos com foto', async () => {
+    await abrirTela({ ...lojaComCapa, estiloCabecalho: 'capa' });
+
+    expect(within(formularioCapa()).getByRole('img', { name: 'Capa atual' })).toHaveAttribute('src', URL_CAPA);
+    expect(cabecalhoPrevia().querySelector(`img[src="${URL_CAPA}"]`)).not.toBeNull();
+  });
+
+  it('comprime e envia a capa, e a prévia passa a mostrá-la', async () => {
+    const fetchSimulado = await abrirTela({ ...lojaPreenchida, estiloCabecalho: 'capa' }, [200, { ...lojaComCapa, estiloCabecalho: 'capa' }]);
+
+    simularLeituraImagem(3200, 2400);
+    const original = imagem('capa.jpg', 'image/jpeg');
+    await userEvent.upload(within(formularioCapa()).getByLabelText('Imagem da capa'), original);
+    await userEvent.click(within(formularioCapa()).getByRole('button', { name: 'Enviar capa' }));
+
+    expect(await within(formularioCapa()).findByText('Capa enviada.')).toBeInTheDocument();
+    expect(imageCompression).toHaveBeenCalledWith(
+      original,
+      expect.objectContaining({ fileType: 'image/webp', maxWidthOrHeight: 1600 }),
+    );
+    const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
+    expect(new URL(url).pathname).toBe('/api/painel/loja/capa');
+    expect(opcoes.method).toBe('PUT');
+    expect(((opcoes.body as FormData).get('arquivo') as File).name).toBe('capa.webp');
+    expect(cabecalhoPrevia().querySelector(`img[src="${URL_CAPA}"]`)).not.toBeNull();
+  });
+
+  it('remover a capa volta ao estado sem capa', async () => {
+    const fetchSimulado = await abrirTela({ ...lojaComCapa, estiloCabecalho: 'capa' }, [204]);
+
+    await userEvent.click(within(formularioCapa()).getByRole('button', { name: 'Remover capa' }));
+
+    expect(await within(formularioCapa()).findByText('Capa removida.')).toBeInTheDocument();
+    expect(within(formularioCapa()).getByText('Sua loja ainda não tem foto de capa.')).toBeInTheDocument();
+    expect(cabecalhoPrevia().querySelector('img[src*="capa"]')).toBeNull();
+    const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
+    expect(new URL(url).pathname).toBe('/api/painel/loja/capa');
+    expect(opcoes.method).toBe('DELETE');
+  });
+});
+
 describe('TelaAparencia: logo', () => {
   beforeEach(() => {
     configurarBaseApi();
@@ -333,6 +434,68 @@ describe('TelaAparencia: logo', () => {
 
     expect(await within(formularioLogo()).findByRole('alert')).toHaveTextContent('Sem permissão.');
     expect(within(formularioLogo()).getByRole('img', { name: 'Logo atual' })).toBeInTheDocument();
+  });
+});
+
+describe('TelaAparencia: padrão de fundo (RF35)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  const grupo = () => screen.getByRole('radiogroup', { name: 'Padrão de fundo' });
+  const opcao = (rotulo: string) => within(grupo()).getByRole('radio', { name: rotulo });
+  const salvarPadrao = () => screen.getByRole('button', { name: 'Salvar padrão' });
+
+  it('oferece os oito padrões e marca o da loja', async () => {
+    await abrirTela({ ...lojaPreenchida, padraoFundo: 'xadrez' });
+
+    expect(within(grupo()).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(PADROES_FUNDO);
+    expect(opcao('Xadrez')).toBeChecked();
+    expect(opcao('Listras diagonais')).not.toBeChecked();
+  });
+
+  it('a prévia acompanha a escolha antes de salvar, e as miniaturas usam a cor da loja', async () => {
+    const fetchSimulado = await abrirTela(lojaPreenchida);
+    expect(previa().querySelector('.fundo-padrao-bolinhas')).toBeNull();
+
+    await userEvent.click(opcao('Bolinhas'));
+
+    expect(previa().querySelector('.fundo-padrao-bolinhas')).not.toBeNull();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(grupo()).toHaveStyle({ '--cor-principal': lojaPreenchida.corPrincipal });
+  });
+
+  it('salva o padrão escolhido e confirma', async () => {
+    const fetchSimulado = await abrirTela(lojaPreenchida, [200, { ...lojaPreenchida, padraoFundo: 'ondas' }]);
+
+    await userEvent.click(opcao('Ondas'));
+    await userEvent.click(salvarPadrao());
+
+    expect(await screen.findByText('Padrão salvo.')).toBeInTheDocument();
+    const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
+    expect(new URL(url).pathname).toBe('/api/painel/loja/padrao-fundo');
+    expect(opcoes.method).toBe('PUT');
+    expect(JSON.parse(String(opcoes.body))).toEqual({ padraoFundo: 'ondas' });
+  });
+
+  it('mostra o erro da API sem perder a escolha', async () => {
+    await abrirTela(lojaPreenchida, [403, respostaErro('ACESSO_NEGADO', 'Sem permissão.')]);
+
+    await userEvent.click(opcao('Losangos'));
+    await userEvent.click(salvarPadrao());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sem permissão.');
+    expect(opcao('Losangos')).toBeChecked();
+  });
+
+  it('mudar a escolha depois de salvar tira a confirmação', async () => {
+    await abrirTela(lojaPreenchida, [200, lojaPreenchida]);
+
+    await userEvent.click(salvarPadrao());
+    await screen.findByText('Padrão salvo.');
+    await userEvent.click(opcao('Listras diagonais'));
+
+    expect(screen.queryByText('Padrão salvo.')).toBeNull();
   });
 });
 

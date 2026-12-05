@@ -35,10 +35,15 @@ export function problemaDaImagem(arquivo: File): string | undefined {
 
 /**
  * A biblioteca só limita o lado maior; para limitar a largura, o lado maior é reduzido na
- * mesma proporção que leva a largura a 800 px. Imagem mais estreita fica como está.
+ * mesma proporção que leva a largura ao máximo (800 px; a capa usa 1600 px). Imagem mais estreita
+ * fica como está.
  */
-export function ladoMaximoParaLargura(largura: number, altura: number): number {
-  return Math.floor(Math.max(largura, altura) * Math.min(1, LARGURA_MAXIMA_IMAGEM_PX / largura));
+export function ladoMaximoParaLargura(
+  largura: number,
+  altura: number,
+  larguraMaxima: number = LARGURA_MAXIMA_IMAGEM_PX,
+): number {
+  return Math.floor(Math.max(largura, altura) * Math.min(1, larguraMaxima / largura));
 }
 
 /** O navegador não conseguiu ler ou converter a imagem (arquivo corrompido, por exemplo). */
@@ -71,11 +76,11 @@ function nomeWebp(nome: string): string {
   return `${nome.replace(/\.[^.]+$/, '')}.webp`;
 }
 
-async function converterParaWebp(arquivo: File): Promise<File> {
+async function converterParaWebp(arquivo: File, larguraMaxima: number): Promise<File> {
   const { largura, altura } = await lerDimensoes(arquivo);
   const comprimido = await imageCompression(arquivo, {
     fileType: TIPO_WEBP,
-    maxWidthOrHeight: ladoMaximoParaLargura(largura, altura),
+    maxWidthOrHeight: ladoMaximoParaLargura(largura, altura, larguraMaxima),
     initialQuality: QUALIDADE_WEBP,
     useWebWorker: false,
   });
@@ -83,13 +88,16 @@ async function converterParaWebp(arquivo: File): Promise<File> {
 }
 
 /**
- * Converte para WebP com no máximo 800 px de largura. Roda sem web worker: com ele a
+ * Converte para WebP com no máximo 800 px de largura (ou `larguraMaxima`). Roda sem web worker: com ele a
  * biblioteca baixaria o próprio código de um CDN externo. Qualquer falha do navegador vira
  * `ErroLeituraImagem`, com a mensagem para mostrar.
  */
-export async function comprimirImagem(arquivo: File): Promise<File> {
+export async function comprimirImagem(
+  arquivo: File,
+  larguraMaxima: number = LARGURA_MAXIMA_IMAGEM_PX,
+): Promise<File> {
   try {
-    return await converterParaWebp(arquivo);
+    return await converterParaWebp(arquivo, larguraMaxima);
   } catch (erro) {
     throw new ErroLeituraImagem(erro);
   }
