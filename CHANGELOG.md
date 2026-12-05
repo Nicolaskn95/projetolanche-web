@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.2] - 2026-12-05
+
+Segunda candidata à 1.0.0: acrescenta a personalização do cardápio pedida pelo dono depois da rc.1 (RF35, RF36). Publica as imagens para a implantação de produção.
+
 ### Adicionado
 
 - Padrão de fundo do cardápio (RF35): 8 padrões só em CSS na cor da loja (dois adaptados do Uiverse.io, com crédito), escolhidos em Aparência com prévia.
@@ -125,7 +129,8 @@ Etapa 0: fundação.
 - Vitest configurado para o mutator.
 - Cliente HTTP inicial, erro de API e serviço de saúde.
 
-[Não lançado]: v1.0.0-rc.1...HEAD
+[Não lançado]: v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: v0.6.0...v1.0.0-rc.1
 [0.6.0]: v0.5.0...v0.6.0
 [0.5.0]: v0.4.0...v0.5.0
