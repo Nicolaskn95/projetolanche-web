@@ -45,6 +45,11 @@ describe('ladoMaximoParaLargura', () => {
     expect(ladoMaximoParaLargura(500, 1200)).toBe(1200);
   });
 
+  it('aceita outra largura máxima, como os 1600 px da capa', () => {
+    expect(ladoMaximoParaLargura(3200, 2400, 1600)).toBe(1600);
+    expect(ladoMaximoParaLargura(1600, 900, 1600)).toBe(1600);
+  });
+
   it('reduz a imagem larga para 800 px de largura', () => {
     expect(ladoMaximoParaLargura(4000, 3000)).toBe(LARGURA_MAXIMA_IMAGEM_PX);
   });

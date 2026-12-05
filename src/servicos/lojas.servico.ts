@@ -1,17 +1,23 @@
 import {
   type AtualizarCorPrincipalEntrada,
   type AtualizarDadosLojaEntrada,
+  type AtualizarEstiloCabecalhoEntrada,
   type AtualizarHorariosLojaEntrada,
+  type AtualizarPadraoFundoEntrada,
   type AtualizarRegrasPedidoEntrada,
   type DefinirLojaPausadaEntrada,
   type LojaPainel,
   rotaAtualizarCorPrincipal,
   rotaAtualizarDadosLoja,
+  rotaAtualizarEstiloCabecalho,
   rotaAtualizarHorariosLoja,
+  rotaAtualizarPadraoFundo,
   rotaAtualizarRegrasPedido,
   rotaDefinirLojaPausada,
+  rotaEnviarCapa,
   rotaEnviarLogo,
   rotaObterLoja,
+  rotaRemoverCapa,
   rotaRemoverLogo,
 } from '@/contratos';
 
@@ -48,6 +54,14 @@ export const atualizarHorariosLoja =
 export const atualizarCorPrincipal =
   salvarParteDaLoja<AtualizarCorPrincipalEntrada>(rotaAtualizarCorPrincipal);
 
+/** `PUT /api/painel/loja/padrao-fundo`: o padrão decorativo do fundo do cardápio (RF35). */
+export const atualizarPadraoFundo =
+  salvarParteDaLoja<AtualizarPadraoFundoEntrada>(rotaAtualizarPadraoFundo);
+
+/** `PUT /api/painel/loja/estilo-cabecalho`: o estilo do topo do cardápio (RF36). */
+export const atualizarEstiloCabecalho =
+  salvarParteDaLoja<AtualizarEstiloCabecalhoEntrada>(rotaAtualizarEstiloCabecalho);
+
 /** `PATCH /api/painel/loja/pausada`: pausa ou retoma o recebimento de pedidos (RF24). */
 export const definirLojaPausada = salvarParteDaLoja<DefinirLojaPausadaEntrada>(rotaDefinirLojaPausada);
 
@@ -55,18 +69,27 @@ export const definirLojaPausada = salvarParteDaLoja<DefinirLojaPausadaEntrada>(r
 export const atualizarRegrasPedido =
   salvarParteDaLoja<AtualizarRegrasPedidoEntrada>(rotaAtualizarRegrasPedido);
 
-/**
- * `PUT /api/painel/loja/logo`: envia ou troca o logo, em `multipart/form-data` (RF12). O
- * arquivo já vai comprimido (`comprimirImagem`), no campo definido pelo contrato.
- */
-export function enviarLogo(tokenAcesso: string, logo: Blob): Promise<LojaPainel> {
-  return chamarRotaComCorpo(rotaEnviarLogo, {
-    tokenAcesso,
-    arquivo: { campo: rotaEnviarLogo.entrada.arquivo.campo, conteudo: logo },
-  });
+/** Rota que envia uma imagem em `multipart/form-data` e devolve a loja inteira. */
+type RotaImagemDaLoja = typeof rotaEnviarLogo | typeof rotaEnviarCapa;
+
+/** Função de serviço de uma rota de envio de imagem; o arquivo já vai comprimido (`comprimirImagem`). */
+function enviarImagemDaLoja(rota: RotaImagemDaLoja) {
+  return (tokenAcesso: string, imagem: Blob): Promise<LojaPainel> =>
+    chamarRotaComCorpo(rota, { tokenAcesso, arquivo: { campo: rota.entrada.arquivo.campo, conteudo: imagem } });
 }
+
+/** `PUT /api/painel/loja/logo`: envia ou troca o logo, em `multipart/form-data` (RF12). */
+export const enviarLogo = enviarImagemDaLoja(rotaEnviarLogo);
 
 /** `DELETE /api/painel/loja/logo`: tira o logo da loja. Responde 204, mesmo sem logo. */
 export function removerLogo(tokenAcesso: string): Promise<void> {
   return chamarRotaSemCorpo(rotaRemoverLogo, { tokenAcesso });
+}
+
+/** `PUT /api/painel/loja/capa`: envia ou troca a foto de capa, como o logo (RF36). */
+export const enviarCapa = enviarImagemDaLoja(rotaEnviarCapa);
+
+/** `DELETE /api/painel/loja/capa`: tira a foto de capa da loja. Responde 204, mesmo sem capa. */
+export function removerCapa(tokenAcesso: string): Promise<void> {
+  return chamarRotaSemCorpo(rotaRemoverCapa, { tokenAcesso });
 }

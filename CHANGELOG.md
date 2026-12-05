@@ -6,6 +6,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- Padrão de fundo do cardápio (RF35): 8 padrões só em CSS na cor da loja (dois adaptados do Uiverse.io, com crédito), escolhidos em Aparência com prévia.
+- Estilo do cabeçalho do cardápio (RF36): toldo, capa com logo, compacto fixo, cartão flutuante e hero com parallax; foto de capa enviada em Aparência (até 1600 px).
+- Simulador da página inicial: moldura de iPhone, seletor de padrão de fundo e de estilo do cabeçalho.
+
 ## [1.0.0-rc.1] - 2026-12-01
 
 Candidata à 1.0.0 (etapa 7: LGPD, observabilidade e implantação). Publica as imagens para a implantação de produção; vira `1.0.0` depois das conferências de produção.

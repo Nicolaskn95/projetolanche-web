@@ -25,6 +25,19 @@
   --cor-erro-fundo: #fdf0ee;
   --cor-alerta: #8a4b00;
   --cor-alerta-fundo: #fff4dc;
+
+  /* Paleta da página inicial de apresentação (PagMenu) */
+  --cor-site-cobalto: #0A21C1;
+  --cor-site-eletrico: #0037FE;
+  --cor-site-coral: #E44665;
+  --cor-site-indigo: #140E75;
+  --cor-site-pessego: #FEAF73;
+  --cor-site-cinza-claro: #D9D9D9;
+  --cor-site-cinza-borda: #CCCCCC;
+  --cor-site-fundo: #ffffff;
+  --cor-site-superficie: #f5f6fa;
+  --cor-site-texto: #140E75;
+  --cor-site-texto-suave: #434766;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,6 +51,19 @@
     --cor-erro-fundo: #3a1a17;
     --cor-alerta: #f5c46b;
     --cor-alerta-fundo: #33260f;
+
+    /* Paleta da página inicial no tema escuro */
+    --cor-site-cobalto: #2b4eff;
+    --cor-site-eletrico: #5c7cff;
+    --cor-site-coral: #f06682;
+    --cor-site-indigo: #0d094d;
+    --cor-site-pessego: #FEAF73;
+    --cor-site-cinza-claro: #23263d;
+    --cor-site-cinza-borda: #343859;
+    --cor-site-fundo: #090b1a;
+    --cor-site-superficie: #11142c;
+    --cor-site-texto: #f1f3ff;
+    --cor-site-texto-suave: #b8bdd9;
   }
 }
 
@@ -54,6 +80,18 @@
   --color-erro-fundo: var(--cor-erro-fundo);
   --color-alerta: var(--cor-alerta);
   --color-alerta-fundo: var(--cor-alerta-fundo);
+
+  --color-site-cobalto: var(--cor-site-cobalto);
+  --color-site-eletrico: var(--cor-site-eletrico);
+  --color-site-coral: var(--cor-site-coral);
+  --color-site-indigo: var(--cor-site-indigo);
+  --color-site-pessego: var(--cor-site-pessego);
+  --color-site-cinza-claro: var(--cor-site-cinza-claro);
+  --color-site-cinza-borda: var(--cor-site-cinza-borda);
+  --color-site-fundo: var(--cor-site-fundo);
+  --color-site-superficie: var(--cor-site-superficie);
+  --color-site-texto: var(--cor-site-texto);
+  --color-site-texto-suave: var(--cor-site-texto-suave);
 
   /* Fontes do sistema: nenhum download antes do primeiro conteudo (RNF11). */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -125,4 +163,118 @@ body {
   --dente-comanda: 1rem;
   padding-bottom: calc(var(--dente-comanda) + 1.25rem);
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--dente-comanda) 100%;
+}
+
+/*
+ * Cores predefinidas do simulador interativo de cardápio na página inicial.
+ * Sobrescrevem apenas --cor-principal e --cor-principal-contraste dentro do bloco.
+ */
+.previa-cor-cobalto {
+  --cor-principal: #0A21C1;
+  --cor-principal-contraste: #ffffff;
+}
+
+.previa-cor-coral {
+  --cor-principal: #E44665;
+  --cor-principal-contraste: #ffffff;
+}
+
+.previa-cor-terracota {
+  --cor-principal: #c2410c;
+  --cor-principal-contraste: #ffffff;
+}
+
+.previa-cor-indigo {
+  --cor-principal: #140E75;
+  --cor-principal-contraste: #ffffff;
+}
+
+.previa-cor-pessego {
+  --cor-principal: #FEAF73;
+  --cor-principal-contraste: #140E75;
+}
+
+/*
+ * Padroes de fundo do cardapio (RF35): so CSS, na cor da loja a ~10%, aplicados apenas ao fundo
+ * da pagina (cartoes continuam lisos). --cor-padrao nasce da --cor-principal do proprio elemento,
+ * entao vale no cardapio e nas miniaturas/previa do painel.
+ */
+[class*="fundo-padrao-"] {
+  --cor-padrao: color-mix(in srgb, var(--cor-principal) 10%, transparent);
+}
+
+.fundo-padrao-bolinhas {
+  background-image: radial-gradient(var(--cor-padrao) 1.5px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+
+/* From Uiverse.io by SouravBandyopadhyay - https://uiverse.io/SouravBandyopadhyay/nice-grasshopper-55
+   MIT License, Copyright (c) SouravBandyopadhyay (Sourav Bandyopadhyay) */
+.fundo-padrao-pontilhado {
+  background-image: radial-gradient(circle at 25% 25%, var(--cor-padrao) 15%, transparent 15%),
+    radial-gradient(circle at 75% 75%, var(--cor-padrao) 15%, transparent 15%);
+  background-size: 10px 10px;
+}
+
+.fundo-padrao-quadriculado {
+  background-image: linear-gradient(var(--cor-padrao) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cor-padrao) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.fundo-padrao-listras {
+  background-image: repeating-linear-gradient(45deg, var(--cor-padrao) 0 2px, transparent 2px 12px);
+}
+
+.fundo-padrao-xadrez {
+  background-image: repeating-linear-gradient(0deg, var(--cor-padrao) 0 12px, transparent 12px 24px),
+    repeating-linear-gradient(90deg, var(--cor-padrao) 0 12px, transparent 12px 24px);
+}
+
+.fundo-padrao-ondas {
+  background-image: radial-gradient(circle at 50% 0, transparent 8px, var(--cor-padrao) 8px 10px, transparent 10px);
+  background-size: 24px 12px;
+}
+
+.fundo-padrao-losangos {
+  background-image: repeating-linear-gradient(45deg, var(--cor-padrao) 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(-45deg, var(--cor-padrao) 0 1px, transparent 1px 14px);
+}
+
+/* From Uiverse.io by mohamed_3222 */
+.fundo-padrao-circulos {
+  /* A compilação junta estas propriedades na forma curta `background:`, que zera a cor de fundo:
+     por isso a cor vem declarada aqui (sem ela, o que está atrás aparece pelas linhas). */
+  background-color: var(--cor-fundo);
+  background-image:
+    radial-gradient(circle, transparent 20%, var(--cor-fundo) 20%, var(--cor-fundo) 80%, transparent 80%, transparent),
+    radial-gradient(circle, transparent 20%, var(--cor-fundo) 20%, var(--cor-fundo) 80%, transparent 80%, transparent),
+    linear-gradient(var(--cor-padrao) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cor-padrao) 1px, var(--cor-fundo) 1px);
+  background-position: 0 0, 12.5px 12.5px, 0 -0.5px, -0.5px 0;
+  background-size: 25px 25px, 25px 25px, 12.5px 12.5px, 12.5px 12.5px;
+}
+
+/*
+ * Cabecalho "hero com parallax" (RF36): a foto, mais alta que o quadro, sobe devagar enquanto a
+ * pagina rola (so CSS, sem biblioteca). Sem suporte a animacao ligada a rolagem, ou com
+ * prefers-reduced-motion, fica parada.
+ */
+@keyframes deslizar-capa {
+  from {
+    transform: translateY(-5rem);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .capa-parallax {
+      animation: deslizar-capa linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 18rem;
+    }
+  }
 }

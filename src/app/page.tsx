@@ -1,21 +1,41 @@
-import { LinkBotao } from '@/componentes/base/link-botao';
+import type { Metadata } from 'next';
 
+import { CabecalhoSite } from '@/componentes/site/cabecalho-site';
+import { RodapeSite } from '@/componentes/site/rodape-site';
+import { SecaoComoFunciona } from '@/componentes/site/secao-como-funciona';
+import { SecaoDemonstracao } from '@/componentes/site/secao-demonstracao';
+import { SecaoPlanos } from '@/componentes/site/secao-planos';
+import { SecaoRecursos } from '@/componentes/site/secao-recursos';
+import { SecaoTopo } from '@/componentes/site/secao-topo';
+
+const TITULO = 'PagMenu — Cardápio digital para lanchonetes';
+const DESCRICAO =
+  'Seu cardápio digital num link só. O cliente pede pelo celular e você acompanha tudo no painel Kanban com avisos pelo WhatsApp.';
+
+export const metadata: Metadata = {
+  title: TITULO,
+  description: DESCRICAO,
+  openGraph: {
+    title: TITULO,
+    description: DESCRICAO,
+    type: 'website',
+    locale: 'pt_BR',
+  },
+};
+
+/** Página inicial de apresentação do PagMenu. */
 export default function PaginaInicial() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-8 px-6 py-16 md:px-8">
-      <h1 className="font-titulo text-4xl leading-tight font-bold tracking-tight text-balance md:text-6xl">
-        Seu cardápio num link, seus pedidos num painel só.
-      </h1>
-      <p className="max-w-prose text-lg leading-relaxed text-texto-suave">
-        O cliente pede pelo celular e você acompanha cada pedido da cozinha, sem copiar nada do
-        WhatsApp.
-      </p>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <LinkBotao href="/painel/cadastro">Criar a conta da loja</LinkBotao>
-        <LinkBotao href="/painel/entrar" variante="secundario">
-          Entrar
-        </LinkBotao>
-      </div>
-    </main>
+    <div className="flex min-h-full flex-col bg-site-fundo text-site-texto">
+      <CabecalhoSite />
+      <main className="flex-1">
+        <SecaoTopo />
+        <SecaoComoFunciona />
+        <SecaoRecursos />
+        <SecaoDemonstracao />
+        <SecaoPlanos />
+      </main>
+      <RodapeSite />
+    </div>
   );
 }
