@@ -1,16 +1,19 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
-const CONSULTA_TABLET = '(min-width: 768px)';
+export const CONSULTA_TABLET = '(min-width: 768px)';
+export const CONSULTA_DESKTOP = '(min-width: 1024px)';
 
-function assinar(aoMudar: () => void) {
-  const consulta = window.matchMedia?.(CONSULTA_TABLET);
-  consulta?.addEventListener('change', aoMudar);
-  return () => consulta?.removeEventListener('change', aoMudar);
-}
-
-/** A tela tem largura de tablet ou mais (o ponto `md` do Tailwind). Sem `matchMedia`, vale como larga. Só roda no navegador: a casca só monta a navegação depois da sessão. */
-export function useTelaLarga(): boolean {
-  return useSyncExternalStore(assinar, () => window.matchMedia?.(CONSULTA_TABLET).matches ?? true);
+/** A tela atende à media query informada (padrão `md` do Tailwind). Sem `matchMedia`, vale como larga. */
+export function useTelaLarga(consulta: string = CONSULTA_TABLET): boolean {
+  const assinar = useCallback(
+    (aoMudar: () => void) => {
+      const midia = window.matchMedia?.(consulta);
+      midia?.addEventListener('change', aoMudar);
+      return () => midia?.removeEventListener('change', aoMudar);
+    },
+    [consulta],
+  );
+  return useSyncExternalStore(assinar, () => window.matchMedia?.(consulta).matches ?? true);
 }
