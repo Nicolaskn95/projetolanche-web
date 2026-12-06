@@ -4,12 +4,13 @@ import { useRouter } from 'next/navigation';
 import { createContext, type ReactNode, useEffect } from 'react';
 
 import type { SessaoLojista } from '@/contratos';
-import { LinkTexto } from '@/componentes/base/link-texto';
 import { useContextoObrigatorio } from '@/ganchos/use-contexto-obrigatorio';
 import { destinoForaDoPainel } from '@/sessao/destino-da-sessao';
+import { useTelaLarga } from '@/ganchos/use-tela-larga';
 import { useSessao } from '@/sessao/provedor-sessao';
 
-import { AvisoSemConexao, BotaoSair, EsperaDaCasca, NavegacaoDaCasca } from './casca-comum';
+import { BarraLateral, BarraSuperior } from './barra-lateral';
+import { AvisoSemConexao, EsperaDaCasca } from './casca-comum';
 import { FaixaAssinatura } from './faixa-assinatura';
 import { FaixaQuedaWhatsapp } from './faixa-queda-whatsapp';
 
@@ -36,36 +37,16 @@ export function useSessaoLojista(): SessaoLojista {
   return useContextoObrigatorio(ContextoSessaoLojista, 'useSessaoLojista', 'CascaPainel');
 }
 
-function Cabecalho({ sessao }: { readonly sessao: SessaoLojista }) {
-  return (
-    <header className="border-b border-borda bg-superficie">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:gap-8 md:px-8">
-        <div className="flex items-center justify-between gap-4 md:contents">
-          <div className="min-w-0">
-            <p className="truncate font-titulo text-lg font-bold">{sessao.loja.nome}</p>
-            <LinkTexto
-              href={`/${sessao.loja.slug}`}
-              target="_blank"
-              rel="noopener"
-              className="text-sm font-medium text-texto-suave"
-            >
-              Ver meu cardápio{' '}
-              <span className="sr-only">(abre em nova aba)</span>
-            </LinkTexto>
-          </div>
-          <div className="md:order-last md:ml-auto">
-            <BotaoSair />
-          </div>
-        </div>
-        <NavegacaoDaCasca itens={ITENS_NAVEGACAO} rotulo="Painel" />
-      </div>
-    </header>
-  );
+/** Barra lateral em tablet e desktop; barra de cima com gaveta no celular. */
+function Navegacao({ sessao }: { readonly sessao: SessaoLojista }) {
+  const larga = useTelaLarga();
+  const Barra = larga ? BarraLateral : BarraSuperior;
+  return <Barra destinos={ITENS_NAVEGACAO} nomeLoja={sessao.loja.nome} slugLoja={sessao.loja.slug} />;
 }
 
 /**
  * Casca do painel do lojista: espera a sessão, leva quem não tem sessão de lojista para o
- * lugar certo e mostra o cabeçalho com a loja, a navegação e a saída, e o aviso de sem conexão.
+ * lugar certo e mostra a navegação (barra lateral ou gaveta), a loja e a saída, e o aviso de sem conexão.
  */
 export function CascaPainel({ children }: { readonly children: ReactNode }) {
   const { estado } = useSessao();
@@ -86,13 +67,15 @@ export function CascaPainel({ children }: { readonly children: ReactNode }) {
 
   return (
     <ContextoSessaoLojista.Provider value={estado.sessao}>
-      <Cabecalho sessao={estado.sessao} />
-      {semConexao && <AvisoSemConexao continuaAberta="O painel continua aberto" />}
-      <FaixaAssinatura />
-      <FaixaQuedaWhatsapp />
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8 md:py-12">
-        {children}
-      </main>
+      <div className="flex min-h-dvh flex-col md:flex-row">
+        <Navegacao sessao={estado.sessao} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {semConexao && <AvisoSemConexao continuaAberta="O painel continua aberto" />}
+          <FaixaAssinatura />
+          <FaixaQuedaWhatsapp />
+          <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8 md:py-12">{children}</main>
+        </div>
+      </div>
     </ContextoSessaoLojista.Provider>
   );
 }

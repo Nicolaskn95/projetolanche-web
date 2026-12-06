@@ -38,7 +38,7 @@ describe('CascaPainel', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Abrindo o painel…');
     expect(await screen.findByRole('heading', { level: 1, name: 'Olá, Zé' })).toBeVisible();
-    expect(screen.getByText('Lanche do Zé', { selector: 'header p' })).toBeVisible();
+    expect(screen.getByText('Lanche do Zé', { selector: 'aside p' })).toBeVisible();
     expect(screen.queryByRole('status')).toBeNull();
     expect(roteadorSimulado.replace).not.toHaveBeenCalled();
   });
