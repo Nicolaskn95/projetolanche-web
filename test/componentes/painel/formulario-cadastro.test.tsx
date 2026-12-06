@@ -38,6 +38,18 @@ describe('FormularioCadastro', () => {
     expect(retirarSessaoRecemCriada()).toEqual(sessaoLojista);
   });
 
+  it('mostra o checklist de força e não envia com critério pendente', async () => {
+    const fetchSimulado = simularRespostasApi();
+    render(<FormularioCadastro />);
+
+    await preencherECadastrar({ ...entradaCadastro, senha: 'semnumero' });
+
+    expect(screen.getByText('Um número').closest('li')).toHaveTextContent('Pendente');
+    expect(screen.getByText('Uma letra minúscula').closest('li')).toHaveTextContent('Atendido');
+    expect(fetchSimulado).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Senha')).toHaveFocus();
+  });
+
   it.each([
     ['reservado', 'painel', 'Este endereço é reservado pelo sistema. Escolha outro.'],
     [

@@ -51,15 +51,16 @@ describe('FormularioRedefinirSenha', () => {
     expect(retirarSessaoRecemCriada()).toBeUndefined();
   });
 
-  it('com senha curta não envia e mostra o erro no campo, com o foco nele', async () => {
+  it('mostra o checklist de força e, com critério pendente, não envia e mostra o erro no campo, com o foco nele', async () => {
     const fetchSimulado = simularRespostasApi();
     render(<FormularioRedefinirSenha token="token-do-link" />);
 
     await salvar('curta');
 
     expect(fetchSimulado).not.toHaveBeenCalled();
+    expect(screen.getByText('Um número')).toBeInTheDocument();
     expect(screen.getByLabelText('Nova senha')).toHaveAccessibleDescription(
-      'Pelo menos 8 caracteres. A senha deve ter pelo menos 8 caracteres.',
+      'A senha deve ter pelo menos 8 caracteres.',
     );
     expect(screen.getByLabelText('Nova senha')).toHaveFocus();
   });

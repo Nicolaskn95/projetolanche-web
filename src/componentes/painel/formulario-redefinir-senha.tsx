@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { type RedefinirSenhaEntrada, redefinirSenhaEntradaSchema } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
-import { CampoSenha } from '@/componentes/base/campo-senha';
+import { CampoSenhaNova } from '@/componentes/base/campo-senha-nova';
 import { LinkBotao } from '@/componentes/base/link-botao';
 import { QuadroAviso } from '@/componentes/base/quadro-aviso';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
@@ -70,12 +70,9 @@ export function FormularioRedefinirSenha({ token }: PropriedadesFormularioRedefi
     <form noValidate onSubmit={(evento) => void aoEnviar(evento)} className="flex flex-col gap-5">
       <AvisoErro mensagem={erros.geral} />
       <input type="hidden" name="token" value={token} />
-      <CampoSenha
+      <CampoSenhaNova
         rotulo="Nova senha"
         nome="novaSenha"
-        autoComplete="new-password"
-        required
-        dica="Pelo menos 8 caracteres."
         erro={erros.campos.novaSenha}
       />
       <Botao type="submit" textoCarregando={enviando ? 'Salvando…' : undefined} className="mt-1">
