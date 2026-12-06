@@ -35,7 +35,7 @@ interface CasoServico {
 
 const entradaEntrar = { email: 'ze@lanche.com', senha: 'senha' };
 const entradaRecuperacao = { email: 'ze@lanche.com' };
-const entradaRedefinicao = { token: 'token-do-link', novaSenha: 'senha-nova-forte' };
+const entradaRedefinicao = { token: 'token-do-link', novaSenha: 'Senha-nova-forte1' };
 
 const servicosComSessao = [
   {

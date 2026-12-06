@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { entrarEntradaSchema } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
+import { CampoSenha } from '@/componentes/base/campo-senha';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { LinkTexto } from '@/componentes/base/link-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
@@ -36,10 +37,9 @@ export function FormularioEntrar() {
         erro={erros.campos.email}
       />
       <div className="flex flex-col gap-3">
-        <CampoTexto
+        <CampoSenha
           rotulo="Senha"
           nome="senha"
-          type="password"
           autoComplete="current-password"
           required
           erro={erros.campos.senha}

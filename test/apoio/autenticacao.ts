@@ -25,7 +25,7 @@ export const sessaoSuperAdmin: SessaoSuperAdmin = {
 export const entradaCadastro: CadastrarLojistaEntrada = {
   nome: 'Zé',
   email: 'ze@lanche.com',
-  senha: 'senha-bem-forte',
+  senha: 'Senha-bem-forte1',
   nomeLoja: 'Lanche do Zé',
   slug: 'lanche-do-ze',
 };

@@ -38,7 +38,7 @@ describe('FormularioRedefinirSenha', () => {
     const fetchSimulado = simularRespostasApi([204]);
     render(<FormularioRedefinirSenha token="token-do-link" />);
 
-    await salvar(' senha nova forte ');
+    await salvar(' Senha nova forte 1 ');
 
     await vi.waitFor(() => expect(roteadorSimulado.replace).toHaveBeenCalledWith('/painel/entrar'));
     expect(fetchSimulado).toHaveBeenCalledTimes(1);
@@ -46,7 +46,7 @@ describe('FormularioRedefinirSenha', () => {
     expect(url).toBe(`${URL_API_TESTE}/api/autenticacao/redefinicao-senha`);
     expect(JSON.parse(String(opcoes.body))).toEqual({
       token: 'token-do-link',
-      novaSenha: ' senha nova forte ',
+      novaSenha: ' Senha nova forte 1 ',
     });
     expect(retirarSessaoRecemCriada()).toBeUndefined();
   });
@@ -68,7 +68,7 @@ describe('FormularioRedefinirSenha', () => {
     simularRespostasApi([422, respostaErro('TOKEN_REDEFINICAO_INVALIDO', 'O link expirou ou já foi usado.')]);
     render(<FormularioRedefinirSenha token="token-vencido" />);
 
-    await salvar('senha nova forte');
+    await salvar('Senha nova forte 1');
 
     await screen.findByRole('region', { name: 'Este link não vale mais' });
     esperarLinkInvalido('O link expirou ou já foi usado.');
@@ -79,7 +79,7 @@ describe('FormularioRedefinirSenha', () => {
     simularRespostasApi([429, respostaErro('LIMITE_REQUISICOES', 'Muitas tentativas.')]);
     render(<FormularioRedefinirSenha token="token-do-link" />);
 
-    await salvar('senha nova forte');
+    await salvar('Senha nova forte 1');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Muitas tentativas.');
     expect(screen.getByRole('button', { name: 'Salvar nova senha' })).toBeEnabled();
@@ -91,7 +91,7 @@ describe('FormularioRedefinirSenha', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (responder = r))));
     render(<FormularioRedefinirSenha token="token-do-link" />);
 
-    await userEvent.type(screen.getByLabelText('Nova senha'), 'senha nova forte{Enter}');
+    await userEvent.type(screen.getByLabelText('Nova senha'), 'Senha nova forte 1{Enter}');
 
     expect(await screen.findByRole('button', { name: 'Salvando…' })).toBeDisabled();
     responder(new Response(null, { status: 204 }));

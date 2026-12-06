@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { cadastrarLojistaEntradaSchema } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
+import { CampoSenha } from '@/componentes/base/campo-senha';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { LinkTexto } from '@/componentes/base/link-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
@@ -50,10 +51,9 @@ export function FormularioCadastro() {
           required
           erro={erros.campos.email}
         />
-        <CampoTexto
+        <CampoSenha
           rotulo="Senha"
           nome="senha"
-          type="password"
           autoComplete="new-password"
           required
           dica="Pelo menos 8 caracteres."
