@@ -81,6 +81,28 @@ export function rotuloDoLimite({ limiteUsos, usosRealizados }: Cupom): string {
   return limiteUsos === null ? 'Sem limite' : `${usosRealizados} de ${limiteUsos} usos`;
 }
 
+export type SituacaoCupom = 'ativo' | 'inativo' | 'vencido';
+
+export const ROTULOS_SITUACAO_CUPOM: Record<SituacaoCupom, string> = {
+  ativo: 'Ativo',
+  inativo: 'Inativo',
+  vencido: 'Vencido',
+};
+
+/**
+ * Situação do cupom na data civil `hoje` (`AAAA-MM-DD`, no fuso da loja): desativado é `inativo`;
+ * ativo com validade anterior a `hoje` é `vencido`; nos demais casos, `ativo`.
+ */
+export function situacaoDoCupom({ ativo, validoAte }: Pick<Cupom, 'ativo' | 'validoAte'>, hoje: string): SituacaoCupom {
+  if (!ativo) {
+    return 'inativo';
+  }
+  if (validoAte !== null && validoAte < hoje) {
+    return 'vencido';
+  }
+  return 'ativo';
+}
+
 /** O cupom devolvido pela API: troca no lugar o que já existe, ou entra no fim se é novo. */
 export function comCupomSalvo(lista: ListaCupons, salvo: Cupom): ListaCupons {
   return { cupons: comItemSalvo(lista.cupons, salvo) };

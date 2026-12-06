@@ -3,11 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   comCupomSalvo,
   entradaDoCupom,
+  ROTULOS_SITUACAO_CUPOM,
   rotuloDoDesconto,
   rotuloDoLimite,
   rotuloDoMinimo,
   rotuloDaValidade,
   semCupom,
+  situacaoDoCupom,
   textosDoCupom,
 } from '@/utilitarios/cupons';
 import { salvarCupomEntradaSchema } from '@/contratos';
@@ -140,6 +142,31 @@ describe('rótulos do cupom', () => {
   it('o limite mostra os usos reservados sobre o total', () => {
     expect(rotuloDoLimite(cupomBemvindo)).toBe('3 de 10 usos');
     expect(rotuloDoLimite(cupomFrete)).toBe('Sem limite');
+  });
+});
+
+describe('situacaoDoCupom', () => {
+  it('cupom ativo sem validade ou até o próprio dia de vencimento fica ativo', () => {
+    expect(situacaoDoCupom(cupomQuinzePorCento, '2026-12-06')).toBe('ativo');
+    expect(situacaoDoCupom(cupomBemvindo, '2026-11-29')).toBe('ativo');
+    expect(situacaoDoCupom(cupomBemvindo, '2026-11-30')).toBe('ativo');
+  });
+
+  it('cupom ativo com validade anterior a hoje fica vencido', () => {
+    expect(situacaoDoCupom(cupomBemvindo, '2026-12-01')).toBe('vencido');
+  });
+
+  it('cupom desativado fica inativo mesmo se estiver vencido', () => {
+    expect(situacaoDoCupom(cupomFrete, '2026-11-28')).toBe('inativo');
+    expect(situacaoDoCupom({ ...cupomBemvindo, ativo: false }, '2026-12-01')).toBe('inativo');
+  });
+
+  it('cada situação tem seu rótulo em texto', () => {
+    expect(ROTULOS_SITUACAO_CUPOM).toEqual({
+      ativo: 'Ativo',
+      inativo: 'Inativo',
+      vencido: 'Vencido',
+    });
   });
 });
 

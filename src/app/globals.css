@@ -278,3 +278,104 @@ body {
     }
   }
 }
+
+/*
+ * Cartao de cupom como voucher (/painel/cupons, F68): recortes semicirculares nas laterais
+ * alinhados a linha tracejada que separa o codigo do restante dos dados. Usa somente as
+ * variaveis do tema para manter contraste nos modos claro e escuro.
+ */
+.voucher-cupom {
+  --voucher-recorte: 0.75rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  border: 1px solid var(--cor-borda);
+  border-top: 3px solid var(--cor-texto);
+  background: var(--cor-fundo);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--cor-texto) 6%, transparent);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.voucher-cupom:hover {
+  border-inline-color: var(--cor-texto-suave);
+  border-bottom-color: var(--cor-texto-suave);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--cor-texto) 8%, transparent);
+}
+
+.voucher-codigo {
+  border: 1.5px dashed var(--cor-texto-suave);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.voucher-desconto,
+.voucher-valor {
+  color: var(--cor-texto);
+}
+
+.voucher-divisoria {
+  position: relative;
+  height: calc(var(--voucher-recorte) * 2);
+  background: repeating-linear-gradient(
+      to right,
+      var(--cor-borda) 0 6px,
+      transparent 6px 12px
+    )
+    center / calc(100% - (var(--voucher-recorte) * 2 + 0.5rem)) 2px no-repeat;
+}
+
+.voucher-divisoria::before,
+.voucher-divisoria::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: calc(var(--voucher-recorte) * 2);
+  height: calc(var(--voucher-recorte) * 2);
+  border-radius: 9999px;
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-superficie);
+  transform: translateY(-50%);
+  pointer-events: none;
+  transition: border-color 150ms ease;
+}
+
+.voucher-divisoria::before {
+  left: calc(-1 * var(--voucher-recorte) - 1px);
+  clip-path: inset(0 0 0 50%);
+}
+
+.voucher-divisoria::after {
+  right: calc(-1 * var(--voucher-recorte) - 1px);
+  clip-path: inset(0 50% 0 0);
+}
+
+.voucher-cupom:hover .voucher-divisoria::before,
+.voucher-cupom:hover .voucher-divisoria::after {
+  border-color: var(--cor-texto-suave);
+}
+
+.voucher-cupom.voucher-esmaecido {
+  border-style: dashed;
+  border-color: var(--cor-borda);
+  border-top: 3px solid var(--cor-borda);
+  background: color-mix(in srgb, var(--cor-fundo) 55%, var(--cor-superficie));
+  box-shadow: none;
+}
+
+.voucher-cupom.voucher-esmaecido:hover {
+  border-inline-color: var(--cor-texto-suave);
+  border-bottom-color: var(--cor-texto-suave);
+  box-shadow: none;
+}
+
+.voucher-esmaecido .voucher-codigo {
+  border-color: var(--cor-borda);
+  background: color-mix(in srgb, var(--cor-superficie) 70%, var(--cor-fundo));
+  color: var(--cor-texto-suave);
+}
+
+.voucher-esmaecido .voucher-desconto,
+.voucher-esmaecido .voucher-valor {
+  color: var(--cor-texto-suave);
+}

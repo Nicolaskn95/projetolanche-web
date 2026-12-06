@@ -21,12 +21,14 @@ vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')
 
 /* Cupons em /painel/cupons (RF27). */
 
+const AGORA = new Date('2026-11-28T15:00:00.000Z');
+
 async function abrirTela(cupons: readonly Cupom[], ...depois: RespostaSimulada[]) {
   const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { cupons }], ...depois);
   render(
     <ProvedorSessao>
       <CascaPainel>
-        <TelaCupons />
+        <TelaCupons agora={() => AGORA} />
       </CascaPainel>
     </ProvedorSessao>,
   );
@@ -60,12 +62,26 @@ describe('TelaCupons: lista', () => {
     configurarBaseApi();
   });
 
-  it('mostra cada cupom com desconto, validade, mínimo, limite, usos e situação', async () => {
-    await abrirTela([cupomBemvindo, cupomFrete]);
+  it('mostra cada cupom como voucher em grade com desconto, validade, mínimo, limite, usos e situação', async () => {
+    const vencido: Cupom = {
+      ...cupomBemvindo,
+      id: 'c4b2c3d4e5f6a7b8c9d0e1f2',
+      codigo: 'ANTIGO',
+      validoAte: '2026-11-27',
+    };
+    await abrirTela([cupomBemvindo, cupomFrete, vencido]);
 
-    const itens = within(screen.getByRole('list', { name: 'Cupons da loja' })).getAllByRole('listitem');
-    expect(itens.map((item) => item.getAttribute('aria-label'))).toEqual(['BEMVINDO', 'FRETE2']);
+    const lista = screen.getByRole('list', { name: 'Cupons da loja' });
+    expect(lista.className).toContain('grid');
+    expect(lista.className).toContain('grid-cols-1');
+    const itens = within(lista).getAllByRole('listitem');
+    expect(itens.map((item) => item.getAttribute('aria-label'))).toEqual(['BEMVINDO', 'FRETE2', 'ANTIGO']);
+
     const bemvindo = within(linha('BEMVINDO'));
+    expect(linha('BEMVINDO')).toHaveClass('voucher-cupom');
+    expect(linha('BEMVINDO')).not.toHaveClass('voucher-esmaecido');
+    expect(linha('BEMVINDO').querySelector('.voucher-divisoria')).not.toBeNull();
+    expect(bemvindo.getByText('BEMVINDO')).toHaveClass('voucher-codigo');
     expect(linha('BEMVINDO')).toHaveTextContent(/R\$.5,00/);
     expect(bemvindo.getByText('Até 30/11/2026')).toBeInTheDocument();
     expect(bemvindo.getByText(/R\$.30,00/)).toBeInTheDocument();
@@ -73,15 +89,44 @@ describe('TelaCupons: lista', () => {
     expect(bemvindo.getByText('Usos realizados').nextSibling).toHaveTextContent('3');
     expect(bemvindo.getByText('Um uso por cliente')).toBeInTheDocument();
     expect(bemvindo.getByText('Ativo')).toBeInTheDocument();
+
     const frete = within(linha('FRETE2'));
+    expect(linha('FRETE2')).toHaveClass('voucher-cupom', 'voucher-esmaecido');
     expect(frete.getByText('Sem validade')).toBeInTheDocument();
     expect(frete.getByText('Sem mínimo')).toBeInTheDocument();
     expect(frete.getByText('Sem limite')).toBeInTheDocument();
     expect(frete.queryByText('Um uso por cliente')).toBeNull();
     expect(frete.getByText('Inativo')).toBeInTheDocument();
-    expect(within(linha('FRETE2')).getByText('FRETE2').className).toContain('text-texto-suave');
-    expect(within(linha('BEMVINDO')).getByText('BEMVINDO').className).not.toContain('text-texto-suave');
+
+    const antigo = within(linha('ANTIGO'));
+    expect(linha('ANTIGO')).toHaveClass('voucher-cupom', 'voucher-esmaecido');
+    expect(antigo.getByText('Vencido')).toBeInTheDocument();
+    expect(antigo.getByRole('button', { name: 'Editar ANTIGO' })).toBeInTheDocument();
+    expect(antigo.getByRole('button', { name: 'Desativar ANTIGO' })).toBeInTheDocument();
+    expect(antigo.getByRole('button', { name: 'Excluir ANTIGO' })).toBeInTheDocument();
+
     expect(campo('Código')).not.toHaveFocus();
+  });
+
+  it('sem relógio injetado, reconhece cupom vencido pela data atual', async () => {
+    const expirado: Cupom = {
+      ...cupomBemvindo,
+      id: 'c5b2c3d4e5f6a7b8c9d0e1f2',
+      codigo: 'PASSADO',
+      validoAte: '2020-01-01',
+    };
+    simularRespostasApi([200, sessaoLojista], [200, { cupons: [expirado] }]);
+    render(
+      <ProvedorSessao>
+        <CascaPainel>
+          <TelaCupons />
+        </CascaPainel>
+      </ProvedorSessao>,
+    );
+
+    const cartao = await screen.findByRole('listitem', { name: 'PASSADO' });
+    expect(cartao).toHaveClass('voucher-cupom', 'voucher-esmaecido');
+    expect(within(cartao).getByText('Vencido')).toBeInTheDocument();
   });
 
   it('oferece os tipos Valor fixo e Percentual', async () => {
@@ -193,7 +238,8 @@ describe('TelaCupons: cadastro', () => {
         umUsoPorCliente: false,
       },
     });
-    expect(await screen.findByRole('listitem', { name: 'FRETE2' })).toBeInTheDocument();
+    const novoVoucher = await screen.findByRole('listitem', { name: 'FRETE2' });
+    expect(novoVoucher).toHaveClass('voucher-cupom');
     expect(screen.getByText('FRETE2 foi cadastrado.')).toHaveAttribute('role', 'status');
     expect(campo('Código')).toHaveValue('');
     expect(campo('Código')).toHaveFocus();
