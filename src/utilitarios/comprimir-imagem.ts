@@ -58,7 +58,7 @@ export class ErroLeituraImagem extends Error {
  * Mede a imagem e a libera. As medidas são lidas antes do `close()`: depois dele o navegador
  * passa a medir o bitmap como 0 x 0. Medida zerada é imagem que não dá para converter.
  */
-async function lerDimensoes(arquivo: File): Promise<{ largura: number; altura: number }> {
+export async function lerDimensoes(arquivo: File): Promise<{ largura: number; altura: number }> {
   const imagem = await createImageBitmap(arquivo);
   try {
     const { width: largura, height: altura } = imagem;

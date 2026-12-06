@@ -53,10 +53,7 @@ function MiniaturaProduto({ nome, fotoUrl }: Pick<Produto, 'nome' | 'fotoUrl'>) 
   return (
     <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-borda bg-fundo">
       {fotoUrl === null ? (
-        <>
-          <IconeImagem className="size-6" />
-          <span className="sr-only">Sem foto</span>
-        </>
+        <IconeImagem className="size-6" />
       ) : (
         <ImagemArmazenada url={fotoUrl} descricao={`Foto de ${nome}`} lado={64} ajuste="cortada" />
       )}

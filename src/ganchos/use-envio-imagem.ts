@@ -39,6 +39,11 @@ export function useEnvioImagem({ enviar, remover, avisos, larguraMaxima }: Opcoe
     setAviso(undefined);
   }
 
+  function mostrarErro(mensagem: string) {
+    setAviso(undefined);
+    setErro(mensagem);
+  }
+
   async function executar(qual: AcaoImagem, tarefa: () => Promise<void>, avisoConcluido: string) {
     limparAvisos();
     setAcao(qual);
@@ -51,32 +56,42 @@ export function useEnvioImagem({ enviar, remover, avisos, larguraMaxima }: Opcoe
     setAcao(undefined);
   }
 
+  /** Comprime e envia um arquivo já conferido (ex.: saída do recorte do logo). */
+  function enviarArquivo(arquivo: File) {
+    void executar(
+      'enviando',
+      async () => {
+        await enviar(await comprimirImagem(arquivo, larguraMaxima));
+        (campo.current as HTMLInputElement).value = '';
+      },
+      avisos.enviado,
+    );
+  }
+
   /** Confere, comprime e envia o arquivo escolhido no campo; com problema, só mostra o aviso. */
   function enviarEscolhida() {
     const entrada = campo.current as HTMLInputElement;
     const arquivo = entrada.files![0];
     const problema = arquivo === undefined ? 'Escolha uma imagem.' : problemaDaImagem(arquivo);
     if (problema !== undefined) {
-      setAviso(undefined);
-      setErro(problema);
+      mostrarErro(problema);
       entrada.focus();
       return;
     }
-    void executar(
-      'enviando',
-      async () => {
-        await enviar(await comprimirImagem(arquivo as File, larguraMaxima));
-        entrada.value = '';
-      },
-      avisos.enviado,
-    );
+    enviarArquivo(arquivo as File);
+  }
+
+  function limparCampo() {
+    const entrada = campo.current as HTMLInputElement;
+    entrada.value = '';
+    entrada.focus();
   }
 
   function removerAtual() {
     void executar('removendo', remover, avisos.removido);
   }
 
-  return { campo, acao, erro, aviso, limparAvisos, enviarEscolhida, removerAtual };
+  return { campo, acao, erro, aviso, limparAvisos, mostrarErro, limparCampo, enviarArquivo, enviarEscolhida, removerAtual };
 }
 
 export type EnvioImagem = ReturnType<typeof useEnvioImagem>;

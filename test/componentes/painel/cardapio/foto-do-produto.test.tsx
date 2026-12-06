@@ -98,10 +98,12 @@ describe('TelaCardapio: enviar e remover a foto do produto', () => {
     simularCompressao();
   });
 
-  it('sem foto mostra o estado vazio, sem o botão de remover, e aceita só JPEG, PNG e WebP', async () => {
+  it('sem foto mostra o estado vazio com ícone de foto, sem o botão de remover, e aceita só JPEG, PNG e WebP', async () => {
     await editarXSalada(cardapioPreenchido);
 
     expect(foto().getByText('Este produto ainda não tem foto.')).toBeInTheDocument();
+    expect(foto().getByText('Sem foto')).toBeInTheDocument();
+    expect(secao().getByRole('group', { name: 'Foto do produto' }).querySelector('svg')).not.toBeNull();
     expect(foto().queryByRole('button', { name: 'Remover foto' })).toBeNull();
     expect(campoFoto()).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
   });
@@ -110,6 +112,7 @@ describe('TelaCardapio: enviar e remover a foto do produto', () => {
     await editarXSalada(cardapioComFoto);
 
     expect(foto().getByRole('img', { name: 'Foto atual de X-Salada' })).toHaveAttribute('src', URL_FOTO);
+    expect(foto().queryByText('Sem foto')).toBeNull();
   });
 
   it('comprime para WebP com até 800 px de largura, envia para o produto e passa a mostrar a foto', async () => {
@@ -117,6 +120,7 @@ describe('TelaCardapio: enviar e remover a foto do produto', () => {
 
     const original = imagem('camera.jpg', 'image/jpeg');
     await userEvent.upload(campoFoto(), original);
+    expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(enviarFotoBotao());
 
     expect(await foto().findByText('Foto enviada.')).toBeInTheDocument();

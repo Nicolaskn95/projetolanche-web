@@ -16,3 +16,23 @@ export function simularLeituraImagem(largura: number, altura: number) {
   );
   return fechar;
 }
+
+/** Simula o `<canvas>` usado no recorte do logo (2D + `toBlob`). */
+export function simularCanvasRecorte(
+  blob: Blob | null = new Blob(['png'], { type: 'image/png' }),
+  comContexto = true,
+) {
+  const drawImage = vi.fn();
+  const toBlob = vi.fn((callback: BlobCallback) => callback(blob));
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: vi.fn(() => (comContexto ? { drawImage } : null)),
+    toBlob,
+  } as unknown as HTMLCanvasElement;
+  const criarOriginal = document.createElement.bind(document);
+  vi.spyOn(document, 'createElement').mockImplementation((tag: string) =>
+    tag === 'canvas' ? canvas : criarOriginal(tag),
+  );
+  return { canvas, drawImage, toBlob };
+}

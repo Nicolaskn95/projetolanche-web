@@ -19,6 +19,8 @@ interface PropriedadesCampoImagem {
   readonly rotuloCampo: string;
   readonly textoSemImagem: string;
   readonly rotuloRemover: string;
+  /** Chamado quando um arquivo é escolhido no campo (usado para abrir o recorte do logo). */
+  readonly aoEscolherArquivo?: (arquivo: File) => void;
 }
 
 /** O logo ganha respiro no quadro; a foto o cobre até a borda. */
@@ -38,7 +40,7 @@ function QuadroImagem({ url, descricao, ajuste }: PropriedadesQuadroImagem) {
   return (
     <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl border border-dashed border-borda bg-fundo">
       {url === null ? (
-        <IconeImagem className="size-8" />
+        <IconeImagem className="size-10" />
       ) : (
         <ImagemArmazenada url={url} descricao={descricao} lado={96} ajuste={ajuste} className={RESPIRO_DO_AJUSTE[ajuste]} />
       )}
@@ -58,6 +60,7 @@ export function CampoImagem({
   rotuloCampo,
   textoSemImagem,
   rotuloRemover,
+  aoEscolherArquivo,
 }: PropriedadesCampoImagem) {
   const idCampo = useId();
   const idDica = `${idCampo}-dica`;
@@ -78,7 +81,13 @@ export function CampoImagem({
             type="file"
             accept={TIPOS_ACEITOS_NO_CAMPO}
             aria-describedby={idDica}
-            onChange={limparAvisos}
+            onChange={(evento) => {
+              limparAvisos();
+              const arquivo = evento.currentTarget.files![0];
+              if (arquivo !== undefined) {
+                aoEscolherArquivo?.(arquivo);
+              }
+            }}
             disabled={ocupado}
             className="w-full max-w-full text-sm text-texto-suave file:mr-4 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-borda file:bg-superficie file:px-5 file:text-sm file:font-semibold file:text-texto file:transition-colors hover:file:bg-fundo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto disabled:cursor-not-allowed disabled:opacity-60"
           />

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import imageCompression from 'browser-image-compression';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +15,7 @@ import {
   simularRespostasApi,
 } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
-import { simularLeituraImagem } from '../../../apoio/imagem';
+import { simularCanvasRecorte, simularLeituraImagem } from '../../../apoio/imagem';
 import { lojaPreenchida } from '../../../apoio/lojas';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
@@ -229,10 +229,12 @@ describe('TelaAparencia: estilo do cabeçalho e capa (RF36)', () => {
     expect(opcao('Capa com logo')).toBeChecked();
   });
 
-  it('sem capa mostra o estado vazio, sem o botão de remover', async () => {
+  it('sem capa mostra o estado vazio com ícone de foto, sem o botão de remover', async () => {
     await abrirTela(lojaPreenchida);
 
     expect(within(formularioCapa()).getByText('Sua loja ainda não tem foto de capa.')).toBeInTheDocument();
+    expect(within(formularioCapa()).getByText('Sem foto')).toBeInTheDocument();
+    expect(formularioCapa().querySelector('svg')).not.toBeNull();
     expect(within(formularioCapa()).queryByRole('button', { name: 'Remover capa' })).toBeNull();
   });
 
@@ -240,6 +242,7 @@ describe('TelaAparencia: estilo do cabeçalho e capa (RF36)', () => {
     await abrirTela({ ...lojaComCapa, estiloCabecalho: 'capa' });
 
     expect(within(formularioCapa()).getByRole('img', { name: 'Capa atual' })).toHaveAttribute('src', URL_CAPA);
+    expect(within(formularioCapa()).queryByText('Sem foto')).toBeNull();
     expect(cabecalhoPrevia().querySelector(`img[src="${URL_CAPA}"]`)).not.toBeNull();
   });
 
@@ -249,6 +252,7 @@ describe('TelaAparencia: estilo do cabeçalho e capa (RF36)', () => {
     simularLeituraImagem(3200, 2400);
     const original = imagem('capa.jpg', 'image/jpeg');
     await userEvent.upload(within(formularioCapa()).getByLabelText('Imagem da capa'), original);
+    expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(within(formularioCapa()).getByRole('button', { name: 'Enviar capa' }));
 
     expect(await within(formularioCapa()).findByText('Capa enviada.')).toBeInTheDocument();
@@ -281,12 +285,22 @@ describe('TelaAparencia: logo', () => {
   beforeEach(() => {
     configurarBaseApi();
     simularCompressao();
+    simularCanvasRecorte();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:logo-previa');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
   });
 
-  it('sem logo mostra o estado vazio, sem o botão de remover', async () => {
+  async function confirmarRecorte() {
+    const dialogo = await screen.findByRole('dialog', { name: 'Recortar logo' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Usar recorte' }));
+  }
+
+  it('sem logo mostra o estado vazio com ícone de foto, sem o botão de remover', async () => {
     await abrirTela(lojaPreenchida);
 
     expect(within(formularioLogo()).getByText('Sua loja ainda não tem logo.')).toBeInTheDocument();
+    expect(within(formularioLogo()).getByText('Sem foto')).toBeInTheDocument();
+    expect(formularioLogo().querySelector('svg')).not.toBeNull();
     expect(within(formularioLogo()).queryByRole('button', { name: 'Remover logo' })).toBeNull();
     expect(within(previa()).queryByRole('img')).toBeNull();
     expect(within(previa()).getByText('L')).toBeInTheDocument();
@@ -299,6 +313,7 @@ describe('TelaAparencia: logo', () => {
       'src',
       URL_LOGO,
     );
+    expect(within(formularioLogo()).queryByText('Sem foto')).toBeNull();
     expect(within(previa()).getByRole('img', { name: 'Logo de Lanche do Zé' })).toHaveAttribute(
       'src',
       URL_LOGO,
@@ -314,18 +329,21 @@ describe('TelaAparencia: logo', () => {
     );
   });
 
-  it('comprime e envia a imagem no campo do contrato, e passa a mostrar o logo', async () => {
+  it('abre o recorte ao escolher o logo, comprime o arquivo recortado e envia no campo do contrato', async () => {
     const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaComLogo]);
 
     const original = imagem('foto.jpg', 'image/jpeg');
     await escolherImagem(original);
-    await userEvent.click(enviarLogoBotao());
+    await confirmarRecorte();
 
     expect(await within(formularioLogo()).findByText('Logo enviado.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:logo-previa');
     expect(imageCompression).toHaveBeenCalledWith(
-      original,
+      expect.objectContaining({ name: 'foto.jpg', type: 'image/png' }),
       expect.objectContaining({ fileType: 'image/webp', maxWidthOrHeight: 800 }),
     );
+    expect(vi.mocked(imageCompression).mock.calls[0][0]).not.toBe(original);
     const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
     expect(new URL(url).pathname).toBe('/api/painel/loja/logo');
     const enviado = (opcoes.body as FormData).get('arquivo') as File;
@@ -338,6 +356,22 @@ describe('TelaAparencia: logo', () => {
     expect(within(formularioLogo()).getByLabelText('Imagem do logo')).toHaveValue('');
   });
 
+  it('cancelar o recorte do logo fecha o diálogo, limpa o campo e não comprime nem envia', async () => {
+    const fetchSimulado = await abrirTela(lojaPreenchida);
+
+    await escolherImagem(imagem('foto.jpg', 'image/jpeg'));
+    const dialogo = await screen.findByRole('dialog', { name: 'Recortar logo' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:logo-previa');
+    const campoLogo = within(formularioLogo()).getByLabelText('Imagem do logo');
+    expect(campoLogo).toHaveValue('');
+    expect(campoLogo).toHaveFocus();
+    expect(imageCompression).not.toHaveBeenCalled();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
   it('enviar sem escolher a imagem pede a imagem, sem chamar a API', async () => {
     const fetchSimulado = await abrirTela(lojaPreenchida);
 
@@ -347,14 +381,14 @@ describe('TelaAparencia: logo', () => {
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
   });
 
-  it('recusa no navegador o formato não aceito, sem comprimir nem enviar', async () => {
+  it('recusa no navegador o formato não aceito, sem abrir recorte, comprimir nem enviar', async () => {
     const fetchSimulado = await abrirTela(lojaPreenchida);
 
     await userEvent.upload(within(formularioLogo()).getByLabelText('Imagem do logo'), imagem('a.gif', 'image/gif'), {
       applyAccept: false,
     });
-    await userEvent.click(enviarLogoBotao());
 
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(formularioLogo()).getByRole('alert')).toHaveTextContent(
       'Use uma imagem JPEG, PNG ou WebP.',
     );
@@ -369,18 +403,31 @@ describe('TelaAparencia: logo', () => {
     await abrirTela(lojaPreenchida, [status, respostaErro(codigo, mensagem)]);
 
     await escolherImagem(imagem('foto.png', 'image/png'));
-    await userEvent.click(enviarLogoBotao());
+    await confirmarRecorte();
 
     expect(await within(formularioLogo()).findByRole('alert')).toHaveTextContent(mensagem);
     expect(enviarLogoBotao()).toBeEnabled();
   });
 
-  it('imagem que o navegador não consegue ler mostra o aviso, sem enviar', async () => {
+  it('imagem que o navegador não consegue ler antes do recorte mostra o aviso, sem abrir recorte nem enviar', async () => {
+    const fetchSimulado = await abrirTela(lojaPreenchida);
+    vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('imagem corrompida')));
+
+    await escolherImagem(imagem('foto.png', 'image/png'));
+
+    expect(await within(formularioLogo()).findByRole('alert')).toHaveTextContent(
+      'Não foi possível ler esta imagem. Escolha outra.',
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('imagem que o navegador não consegue comprimir depois do recorte mostra o aviso, sem enviar', async () => {
     const fetchSimulado = await abrirTela(lojaPreenchida);
     vi.mocked(imageCompression).mockRejectedValue(new Error('imagem corrompida'));
 
     await escolherImagem(imagem('foto.png', 'image/png'));
-    await userEvent.click(enviarLogoBotao());
+    await confirmarRecorte();
 
     expect(await within(formularioLogo()).findByRole('alert')).toHaveTextContent(
       'Não foi possível ler esta imagem. Escolha outra.',
@@ -496,6 +543,74 @@ describe('TelaAparencia: padrão de fundo (RF35)', () => {
     await userEvent.click(opcao('Listras diagonais'));
 
     expect(screen.queryByText('Padrão salvo.')).toBeNull();
+  });
+});
+
+describe('TelaAparencia: prévia no desktop e no celular', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  function simularLargura(desktop: boolean) {
+    vi.stubGlobal('matchMedia', (consulta: string) => ({
+      matches: desktop,
+      media: consulta,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  }
+
+  it('no desktop mostra a prévia fixa na coluna e não mostra o botão flutuante', async () => {
+    simularLargura(true);
+    await abrirTela(lojaPreenchida);
+
+    expect(previa()).toHaveClass('lg:sticky');
+    expect(screen.queryByRole('button', { name: 'Ver prévia' })).toBeNull();
+  });
+
+  it('no celular esconde a prévia da página e abre o modal refletindo escolhas ainda não salvas', async () => {
+    simularLargura(false);
+    await abrirTela(lojaPreenchida);
+
+    expect(screen.queryByRole('region', { name: 'Prévia do cardápio' })).toBeNull();
+    const botaoPrevia = screen.getByRole('button', { name: 'Ver prévia' });
+    expect(botaoPrevia).toHaveAttribute('aria-expanded', 'false');
+    expect(botaoPrevia).not.toHaveFocus();
+
+    await digitarCor('#FFD600');
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Estilo do cabeçalho' })).getByRole('radio', { name: 'Compacto fixo' }));
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Padrão de fundo' })).getByRole('radio', { name: 'Bolinhas' }));
+
+    await userEvent.click(botaoPrevia);
+
+    expect(botaoPrevia).toHaveAttribute('aria-expanded', 'true');
+    const dialogo = screen.getByRole('dialog', { name: 'Prévia do cardápio' });
+    expect(dialogo.querySelector('header')).toHaveAttribute('data-estilo-cabecalho', 'compacto');
+    expect(dialogo.querySelector('.fundo-padrao-bolinhas')).not.toBeNull();
+    expect(dialogo.querySelector('[style*="--cor-principal"]')).toHaveStyle({
+      '--cor-principal': '#FFD600',
+      '--cor-principal-contraste': '#000000',
+    });
+
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Fechar' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(botaoPrevia).toHaveAttribute('aria-expanded', 'false');
+    expect(botaoPrevia).toHaveFocus();
+  });
+
+  it('no celular o modal fecha com Esc e devolve o foco ao botão', async () => {
+    simularLargura(false);
+    await abrirTela(lojaPreenchida);
+    const botaoPrevia = screen.getByRole('button', { name: 'Ver prévia' });
+
+    await userEvent.click(botaoPrevia);
+    const dialogo = screen.getByRole('dialog', { name: 'Prévia do cardápio' }) as HTMLDialogElement;
+
+    act(() => dialogo.close());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(botaoPrevia).toHaveFocus();
   });
 });
 
