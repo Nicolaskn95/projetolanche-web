@@ -26,10 +26,11 @@ const CAMPO_POR_CODIGO: Partial<Record<CodigoErro, string>> = {
   EMAIL_JA_CADASTRADO: 'email',
   ZONA_ENTREGA_DUPLICADA: 'bairro',
   CUPOM_CODIGO_DUPLICADO: 'codigo',
+  SENHA_ATUAL_INCORRETA: 'senhaAtual',
 };
 
 /** Campos que chegam como foram digitados: a senha pode ter espaço nas pontas. */
-const CAMPOS_SEM_APARAR = new Set(['senha', 'novaSenha']);
+const CAMPOS_SEM_APARAR = new Set(['senha', 'senhaAtual', 'novaSenha']);
 
 /** Uma mensagem por campo, a primeira de cada um, só dos campos que o formulário tem. */
 function mensagensPorCampo(

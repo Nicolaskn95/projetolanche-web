@@ -10,6 +10,7 @@ import { ProvedorTempoRealPainel } from '@/tempo-real/provedor-tempo-real-painel
 
 import { configurarBaseApi } from '../apoio/api';
 import { sessaoLojista } from '../apoio/autenticacao';
+import { roteadorSimulado } from '../apoio/navegacao';
 import { pedidoPainelNovo } from '../apoio/pedidos';
 import { socketsCriados, ultimoSocket } from '../apoio/tempo-real';
 import { cargaWhatsapp, whatsappCaido, whatsappConectado, whatsappDesconectado } from '../apoio/whatsapp';
@@ -49,12 +50,15 @@ async function abrir(whatsapp: { atual: ConexaoWhatsapp }, tela: React.ReactNode
   return renderizado;
 }
 
+const sessaoEncerrada = { valor: false };
 const faixa = () => screen.queryByRole('alert');
 
 describe('faixa de queda do WhatsApp', () => {
   beforeEach(() => {
     configurarBaseApi();
     socketsCriados.length = 0;
+    sessaoEncerrada.valor = false;
+    roteadorSimulado.replace.mockReset();
   });
 
   it('ao abrir com caiuEm preenchido mostra data e hora da loja e o link para conectar', async () => {
@@ -151,6 +155,29 @@ describe('conexão única do canal /painel', () => {
     expect(await screen.findByRole('listitem', { name: /^Pedido #21/ })).toBeInTheDocument();
     const caminhos = fetchSimulado.mock.calls.slice(antes).map(([url]) => new URL(String(url)).pathname);
     expect(caminhos.some((c) => c.endsWith('/whatsapp'))).toBe(false);
+  });
+
+  it('derrubada pelo servidor porque a sessão foi encerrada em outro aparelho (RF39), leva ao login e não reconecta', async () => {
+    const fetchSimulado = simularApi({ atual: whatsappConectado });
+    fetchSimulado.mockImplementation(async (url: URL) => {
+      const caminho = new URL(String(url)).pathname;
+      if (caminho === '/api/autenticacao/renovar' && sessaoEncerrada.valor) {
+        return Response.json({ codigo: 'SESSAO_INVALIDA', mensagem: 'Sessão encerrada.', detalhes: [] }, { status: 401 });
+      }
+      return Response.json(caminho.endsWith('/whatsapp') ? whatsappConectado : sessaoLojista);
+    });
+    render(arvore(<p>Conteúdo da tela</p>));
+    await screen.findByRole('navigation');
+    const socket = await vi.waitFor(() => ultimoSocket());
+    const conexoes = socket.pedidosDeConexao;
+
+    sessaoEncerrada.valor = true;
+    socket.simularDesconexao('io server disconnect');
+
+    await vi.waitFor(() => expect(roteadorSimulado.replace).toHaveBeenCalledWith('/painel/entrar'));
+    expect(socket.fechado).toBe(true);
+    expect(socket.pedidosDeConexao).toBe(conexoes);
+    expect(socketsCriados).toHaveLength(1);
   });
 
   it('a conexão é encerrada ao sair do painel', async () => {

@@ -46,6 +46,12 @@ describe('errosDaValidacao', () => {
 });
 
 describe('errosDoEnvio', () => {
+  it('põe SENHA_ATUAL_INCORRETA no campo da senha atual', () => {
+    const erro = erroApi('SENHA_ATUAL_INCORRETA', 'Senha atual incorreta.');
+
+    expect(errosDoEnvio(erro, ['senhaAtual', 'novaSenha'])).toEqual({ campos: { senhaAtual: 'Senha atual incorreta.' } });
+  });
+
   it('põe SLUG_INDISPONIVEL no campo do endereço', () => {
     const erro = erroApi('SLUG_INDISPONIVEL', 'Endereço em uso.');
 
@@ -126,11 +132,13 @@ describe('lerCamposFormulario', () => {
     const formulario = document.createElement('form');
     formulario.innerHTML = `
       <input name="email" value="  ze@lanche.com " />
-      <input name="senha" type="password" value=" com espaço " />`;
+      <input name="senha" type="password" value=" com espaço " />
+      <input name="senhaAtual" type="password" value=" antiga " />`;
 
     expect(lerCamposFormulario(formulario)).toEqual({
       email: 'ze@lanche.com',
       senha: ' com espaço ',
+      senhaAtual: ' antiga ',
     });
   });
 });

@@ -37,6 +37,7 @@ describe('AreaAdmin', () => {
     expect(screen.getByRole('link', { name: 'Lojas' })).toHaveAttribute('href', '/admin/lojas');
     expect(screen.getByRole('link', { name: 'Planos' })).toHaveAttribute('href', '/admin/planos');
     expect(screen.getByRole('link', { name: 'PIX' })).toHaveAttribute('href', '/admin/pix');
+    expect(screen.getByRole('link', { name: 'Perfil' })).toHaveAttribute('href', '/admin/perfil');
     expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('href', '/admin');
     expect(roteadorSimulado.replace).not.toHaveBeenCalled();
   });

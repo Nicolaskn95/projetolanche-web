@@ -14,6 +14,7 @@ const ITENS_NAVEGACAO = [
   { href: '/admin/lojas', rotulo: 'Lojas' },
   { href: '/admin/planos', rotulo: 'Planos' },
   { href: '/admin/pix', rotulo: 'PIX' },
+  { href: '/admin/perfil', rotulo: 'Perfil' },
 ] as const;
 
 /** Itens da navegação; "Erros" só existe com o endereço do GlitchTip configurado (F55). */

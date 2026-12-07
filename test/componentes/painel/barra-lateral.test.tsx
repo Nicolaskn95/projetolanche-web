@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const CHAVE = 'projetolanche:painel:menu-recolhido';
-const DESTINOS = ['Início', 'Pedidos', 'Cardápio', 'Loja', 'Entrega', 'Pagamentos', 'Entregadores', 'Cupons', 'Clientes', 'WhatsApp', 'Assinatura', 'Aparência'];
+const DESTINOS = ['Início', 'Pedidos', 'Cardápio', 'Loja', 'Entrega', 'Pagamentos', 'Entregadores', 'Cupons', 'Clientes', 'WhatsApp', 'Assinatura', 'Aparência', 'Perfil'];
 
 function simularTela(larga: boolean) {
   vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: larga, media: consulta, addEventListener: () => undefined, removeEventListener: () => undefined }));

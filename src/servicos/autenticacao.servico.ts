@@ -8,9 +8,12 @@ import {
   rotaRenovarSessao,
   rotaSair,
   rotaSolicitarRecuperacaoSenha,
+  rotaTrocarSenhaLojista,
+  rotaTrocarSenhaSuperAdmin,
   type Sessao,
   type SessaoLojista,
   type SolicitarRecuperacaoSenhaEntrada,
+  type TrocarSenhaEntrada,
 } from '@/contratos';
 
 import { chamarRotaComCorpo, chamarRotaSemCorpo } from './api/cliente-http';
@@ -45,4 +48,14 @@ export function solicitarRecuperacaoSenha(
 /** `POST /api/autenticacao/redefinicao-senha`: define a nova senha pelo token do link (RF22). */
 export function redefinirSenha(entrada: RedefinirSenhaEntrada): Promise<void> {
   return chamarRotaSemCorpo(rotaRedefinirSenha, { corpo: entrada });
+}
+
+/** `PUT /api/painel/senha`: o lojista troca a própria senha; os outros aparelhos saem na hora (RF39). */
+export function trocarSenhaLojista(tokenAcesso: string, entrada: TrocarSenhaEntrada): Promise<void> {
+  return chamarRotaSemCorpo(rotaTrocarSenhaLojista, { tokenAcesso, corpo: entrada });
+}
+
+/** `PUT /api/admin/senha`: o Super Admin troca a própria senha, com as mesmas regras (RF14). */
+export function trocarSenhaSuperAdmin(tokenAcesso: string, entrada: TrocarSenhaEntrada): Promise<void> {
+  return chamarRotaSemCorpo(rotaTrocarSenhaSuperAdmin, { tokenAcesso, corpo: entrada });
 }
