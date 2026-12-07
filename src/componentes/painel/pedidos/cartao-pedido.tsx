@@ -165,7 +165,7 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
       aria-label={nome}
       className="flex flex-col gap-3 rounded-xl border border-borda bg-superficie p-4 shadow-xs focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
     >
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="flex items-baseline gap-2">
           <span className="font-titulo text-2xl font-extrabold tabular-nums">#{pedido.numero}</span>
           <time dateTime={pedido.criadoEm} className="text-sm font-semibold text-texto-suave tabular-nums">

@@ -81,6 +81,14 @@ describe('TelaPedidos: colunas e cartões', () => {
     expect(within(coluna('Em Preparo')).getByText('1 pedido')).toBeInTheDocument();
   });
 
+  it('a fileira das colunas fica dentro da área do conteúdo, ao lado da barra lateral (sem esticar até a borda da janela)', async () => {
+    await abrirTela([pedidoPainelNovo]);
+
+    const fileira = coluna('Novo').parentElement as HTMLElement;
+
+    expect(fileira.className).not.toMatch(/vw/u);
+  });
+
   it('coluna sem pedido diz que está vazia, com a contagem zero', async () => {
     await abrirTela([pedidoPainelNovo, { ...pedidoPainelNovo, id: '65f1a2b3c4d5e6f708193c0b', numero: 14 }]);
 

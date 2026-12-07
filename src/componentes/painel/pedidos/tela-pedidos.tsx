@@ -163,7 +163,7 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
         {aviso.anuncio}
       </p>
       {larga ? (
-        <div className="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8 xl:mx-[calc(50%-50vw+2rem)] xl:grid xl:grid-cols-5 xl:overflow-visible xl:px-0">
+        <div className="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8 xl:mx-0 xl:grid xl:grid-cols-[repeat(5,minmax(0,1fr))] xl:overflow-visible xl:px-0">
           {colunas.map((coluna) => (
             <Coluna key={coluna.id} coluna={coluna} foco={foco} acoesDoKanban={acoesDoKanban} />
           ))}
