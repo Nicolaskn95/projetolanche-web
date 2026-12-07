@@ -7,6 +7,7 @@ import {
   type CargaWhatsappAtualizado,
   type ConexaoWhatsapp,
   eventoPedidoAtualizadoPainel,
+  eventoPedidoCanceladoAutomaticamente,
   eventoPedidoRecebido,
   eventoWhatsappAtualizado,
 } from '@/contratos';
@@ -35,7 +36,11 @@ export interface CanalPainelCompartilhado {
 
 const ContextoCanalPainel = createContext<CanalPainelCompartilhado | null>(null);
 
-const EVENTOS_PEDIDOS = [eventoPedidoRecebido, eventoPedidoAtualizadoPainel] as const;
+const EVENTOS_PEDIDOS = [
+  eventoPedidoRecebido,
+  eventoPedidoAtualizadoPainel,
+  eventoPedidoCanceladoAutomaticamente,
+] as const;
 
 function notificarAssinantes(
   assinantes: ReadonlySet<AssinantePainel>,

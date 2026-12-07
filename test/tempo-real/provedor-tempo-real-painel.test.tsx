@@ -25,6 +25,7 @@ function simularApi(whatsapp: { atual: ConexaoWhatsapp }, pedidos: PedidoPainel[
     const caminho = new URL(String(url)).pathname;
     if (caminho.endsWith('/whatsapp')) return Response.json(whatsapp.atual);
     if (caminho.includes('/estornos')) return Response.json({ pedidos: [] });
+    if (caminho.endsWith('/cancelados-automaticamente')) return Response.json({ pedidos: [] });
     if (caminho.endsWith('/pedidos')) return Response.json({ pedidos });
     return Response.json(sessaoLojista);
   });
@@ -139,6 +140,23 @@ describe('conexão única do canal /painel', () => {
       pedido: { ...pedidoPainelNovo, id: '65f1a2b3c4d5e6f708193c20', numero: 20 },
     });
     expect(await screen.findByRole('listitem', { name: /^Pedido #20/ })).toBeInTheDocument();
+  });
+
+  it('pedido:cancelado_automaticamente chega ao Kanban pela conexão única e mostra o aviso (RF38)', async () => {
+    await abrir({ atual: whatsappDesconectado }, <TelaPedidos />);
+    await screen.findByRole('region', { name: 'Novo' });
+
+    ultimoSocket().simularEvento('pedido:cancelado_automaticamente', {
+      pedido: {
+        ...pedidoPainelNovo,
+        status: 'cancelado',
+        acoes: { proximoStatus: null, podeRecusar: false, podeCancelar: false },
+      },
+    });
+
+    expect(
+      await screen.findByText(new RegExp(`Pedido #${pedidoPainelNovo.numero} cancelado automaticamente`)),
+    ).toBeInTheDocument();
   });
 
   it('pedido fora do contrato é descartado e só a tela que o ouve relê os pedidos', async () => {
