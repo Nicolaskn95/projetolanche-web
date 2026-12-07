@@ -6,6 +6,29 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.3] - 2026-12-07
+
+Terceira candidata à 1.0.0: pedidos do dono de 06/12 e as lacunas fechadas no levantamento (RF37, RF38, RF39, RF28 ampliado).
+
+### Adicionado
+
+- Perfil do lojista e do Super Admin com troca de senha; os outros aparelhos saem da conta na hora (RF39).
+- Campo de senha com botão de mostrar e checklist da força (8+, maiúscula, minúscula, número) em toda senha nova.
+- Coluna Novo do Kanban com faixas amarela e vermelha pelo prazo de aceite, aviso e som próprios do cancelamento automático e modal "Cancelados automaticamente" de hoje (RF37, RF38).
+- Cartões "Prazo de aceite" e "Alertas da coluna Novo" na tela Loja.
+- Pedidos no celular em abas com ação rápida em cada cartão; botão para ligar e desligar o som; estornos em modal.
+- Barra lateral do painel recolhível, em gaveta no celular.
+- Máscaras de telefone, CEP e dinheiro; "Sem número" (`S/N`); endereço da loja preenchido pelo CEP.
+- Aparência com prévia fixa no desktop e em modal no celular, e recorte quadrado do logo.
+- Cupons em grade, com visual de voucher.
+- Logo do PagMenu na página inicial e no painel; favicon, ícone de app e manifesto; a aba do cardápio usa o logo da loja.
+
+### Corrigido
+
+- O aviso, o som e a lista do cancelamento automático não reagiam ao evento: a conexão única do painel não repassava `pedido:cancelado_automaticamente`.
+- O ícone do botão do som sumia (largura zero).
+- `apple-icon.png` e `manifest.webmanifest` respondiam 404 pela regra de slug do proxy.
+
 ## [1.0.0-rc.2] - 2026-12-05
 
 Segunda candidata à 1.0.0: acrescenta a personalização do cardápio pedida pelo dono depois da rc.1 (RF35, RF36). Publica as imagens para a implantação de produção.
