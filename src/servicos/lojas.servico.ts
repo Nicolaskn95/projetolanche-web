@@ -1,5 +1,6 @@
 import {
   type AtualizarCorPrincipalEntrada,
+  type ConsultaCepPainel,
   type AtualizarDadosLojaEntrada,
   type AtualizarFaixasAceiteEntrada,
   type AtualizarEstiloCabecalhoEntrada,
@@ -17,6 +18,7 @@ import {
   rotaAtualizarPadraoFundo,
   rotaAtualizarPrazoAceite,
   rotaAtualizarRegrasPedido,
+  rotaConsultarCepPainel,
   rotaDefinirLojaPausada,
   rotaEnviarCapa,
   rotaEnviarLogo,
@@ -45,6 +47,14 @@ function salvarParteDaLoja<E>(rota: RotaParteDaLoja) {
 /** `GET /api/painel/loja`: os dados da loja da sessão. */
 export function obterLoja(tokenAcesso: string): Promise<LojaPainel> {
   return chamarRotaComCorpo(rotaObterLoja, { tokenAcesso });
+}
+
+/**
+ * `GET /api/painel/loja/cep/:cep`: o endereço do CEP para preencher o da loja (RF23, item 12). Serviço de
+ * CEP fora do ar volta como `indisponivel`, nunca como erro.
+ */
+export function consultarCepPainel(tokenAcesso: string, cep: string): Promise<ConsultaCepPainel> {
+  return chamarRotaComCorpo(rotaConsultarCepPainel, { tokenAcesso, parametros: { cep } });
 }
 
 /** `PUT /api/painel/loja/dados`: substitui nome, telefone e endereço (RF23). */

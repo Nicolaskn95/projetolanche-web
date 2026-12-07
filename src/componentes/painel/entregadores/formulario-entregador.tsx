@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { type Entregador, type SalvarEntregadorEntrada, salvarEntregadorEntradaSchema } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
+import { CampoTelefone } from '@/componentes/base/campo-mascarado';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
 import { useSessao } from '@/sessao/provedor-sessao';
@@ -70,15 +71,12 @@ export function FormularioEntregador({
         autoFocus={focarAoAbrir}
         erro={erros.campos.nome}
       />
-      <CampoTexto
+      <CampoTelefone
         rotulo="WhatsApp"
         nome="whatsapp"
         required
-        type="tel"
-        inputMode="tel"
         autoComplete="off"
-        defaultValue={entregador === undefined ? undefined : formatarTelefone(entregador.whatsapp)}
-        placeholder="(11) 98765-4321"
+        valorInicial={entregador === undefined ? undefined : formatarTelefone(entregador.whatsapp)}
         dica="Com DDD. É para este número que vai a mensagem do despacho."
         erro={erros.campos.whatsapp}
       />

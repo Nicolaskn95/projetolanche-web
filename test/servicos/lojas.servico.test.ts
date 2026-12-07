@@ -8,6 +8,7 @@ import {
   atualizarHorariosLoja,
   atualizarPrazoAceite,
   atualizarRegrasPedido,
+  consultarCepPainel,
   definirLojaPausada,
   enviarLogo,
   obterLoja,
@@ -176,5 +177,46 @@ describe('serviços do logo', () => {
     simularRespostasApi([403, respostaErro('ACESSO_NEGADO', 'Mensagem da API.')]);
 
     await expect(removerLogo('token-acesso')).rejects.toBeInstanceOf(ErroApi);
+  });
+});
+
+describe('consultarCepPainel', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  const encontrado = {
+    situacao: 'encontrado',
+    endereco: { cep: '01310100', logradouro: null, bairro: null, cidade: 'São Paulo', uf: 'SP' },
+  };
+
+  it('chama GET no CEP com o token, sem corpo e sem identificador de loja', async () => {
+    const fetchSimulado = simularRespostasApi([200, encontrado]);
+
+    await expect(consultarCepPainel('token-acesso', '01310100')).resolves.toEqual(encontrado);
+
+    const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado);
+    expect(url).toBe(`${URL_API_TESTE}/api/painel/loja/cep/01310100`);
+    expect(opcoes.method).toBe('GET');
+    expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso');
+    expect(url).not.toContain('tenantId');
+  });
+
+  it.each([{ situacao: 'nao_encontrado' }, { situacao: 'indisponivel' }])('devolve %j', async (resposta) => {
+    simularRespostasApi([200, resposta]);
+
+    await expect(consultarCepPainel('token-acesso', '01310100')).resolves.toEqual(resposta);
+  });
+
+  it('recusa resposta fora do contrato', async () => {
+    simularRespostasApi([200, { situacao: 'encontrado' }]);
+
+    await expect(consultarCepPainel('token-acesso', '01310100')).rejects.toBeInstanceOf(ErroRespostaForaDoContrato);
+  });
+
+  it('converte o erro da API em ErroApi', async () => {
+    simularRespostasApi([401, respostaErro('NAO_AUTENTICADO', 'Mensagem da API.')]);
+
+    await expect(consultarCepPainel('token-acesso', '01310100')).rejects.toBeInstanceOf(ErroApi);
   });
 });

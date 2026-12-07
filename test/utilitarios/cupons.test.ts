@@ -19,9 +19,9 @@ import { cupomBemvindo, cupomFrete, cupomQuinzePorCento } from '../apoio/cupons'
 describe('entradaDoCupom', () => {
   const campos = {
     codigo: 'bemvindo',
-    'desconto.valor': '5,50',
+    'desconto.valor': 'R$ 5,50',
     validoAte: '2026-11-30',
-    subtotalMinimo: '30',
+    subtotalMinimo: 'R$ 30,00',
     limiteUsos: '10',
     umUsoPorCliente: 'on',
   };
@@ -40,7 +40,7 @@ describe('entradaDoCupom', () => {
   it('validade e limite vazios vão como null, mínimo vazio como zero e a caixa desmarcada como false', () => {
     const entrada = entradaDoCupom({
       codigo: 'FRETE2',
-      'desconto.valor': '2,5',
+      'desconto.valor': 'R$ 2,50',
       validoAte: '',
       subtotalMinimo: '',
       limiteUsos: '',

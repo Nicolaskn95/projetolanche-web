@@ -5,10 +5,10 @@ import { type ReactNode, useState } from 'react';
 import type { SalvarZonaEntregaEntrada, ZonaEntrega } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
+import { CampoDinheiro } from '@/componentes/base/campo-mascarado';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
 import { useSessao } from '@/sessao/provedor-sessao';
-import { limparTextoReais } from '@/utilitarios/dinheiro';
 import { entradaDaZona, esquemaFormularioZona, textosDaZona } from '@/utilitarios/zonas-entrega';
 
 /** Os campos, na ordem da tela (o foco vai para o primeiro com erro). */
@@ -83,18 +83,15 @@ export function FormularioZona({
           defaultValue={inicial.bairro}
           erro={erros.campos.bairro}
         />
-        <CampoTexto
+        <CampoDinheiro
           rotulo="Taxa de entrega"
           nome="taxa"
           required
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0,00"
-          dica="Em reais. Zero é entrega grátis."
-          value={taxa}
-          onChange={(evento) => {
+          dica="Zero é entrega grátis."
+          valor={taxa}
+          aoMudar={(texto) => {
             limparAvisos();
-            setTaxa(limparTextoReais(evento.target.value));
+            setTaxa(texto);
           }}
           erro={erros.campos.taxa}
         />

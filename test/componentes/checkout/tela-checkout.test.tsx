@@ -253,7 +253,7 @@ describe('checkout: entrega (RF05, RF16, RF20)', () => {
     await digitarCep(usuario);
 
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(screen.getByLabelText('Número')).toHaveAccessibleDescription('Informe o número.');
+    expect(screen.getByLabelText('Número')).toHaveAccessibleDescription('Informe o número só com dígitos, ou marque "Sem número".');
 
     await usuario.type(screen.getByLabelText('Número'), '10');
     await usuario.type(screen.getByLabelText(/Complemento/u), 'apto 3');
@@ -264,6 +264,20 @@ describe('checkout: entrega (RF05, RF16, RF20)', () => {
     expect(screen.getByText('Centro, São Paulo')).toBeVisible();
     expect(screen.queryByLabelText('CEP')).toBeNull();
     expect(total()).toHaveTextContent('R$ 17,00');
+  });
+
+  it('só aceita dígitos no número e, com "Sem número" marcado, conclui o endereço com S/N', async () => {
+    const { usuario } = await ateAEntrega([200, consultaCentroAtendido]);
+    await escolherDelivery(usuario);
+    await digitarCep(usuario);
+
+    await usuario.type(screen.getByLabelText('Número'), '1a2');
+    expect(screen.getByLabelText('Número')).toHaveValue('12');
+    await usuario.click(screen.getByRole('checkbox', { name: 'Sem número' }));
+    expect(screen.getByLabelText('Número')).toBeDisabled();
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    expect(screen.getByText('Praça da Sé, S/N')).toBeVisible();
   });
 
   it('conclui a Retirada e permite alterar a entrega depois', async () => {
@@ -398,6 +412,19 @@ describe('checkout: endereços lembrados (RF16, E2-1 revista)', () => {
     expect(screen.queryByRole('radio', { name: /Rua da Mooca/u })).toBeNull();
     expect(screen.queryByRole('radio', { name: 'Outro endereço' })).toBeNull();
     expect(screen.getByLabelText('CEP')).toBeVisible();
+  });
+
+  it('endereço guardado com número fora do formato volta com o número vazio para corrigir', async () => {
+    guardarCliente('lanche-do-ze', [{ ...enderecoLembrado, numero: '250-B' }]);
+    simularRespostasApi([200, consultaCentroAtendido]);
+    const usuario = abrirCheckout();
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    await escolherDelivery(usuario);
+
+    await usuario.click(screen.getByRole('radio', { name: /Rua da Mooca, 250-B, fundos/u }));
+
+    expect(screen.getByLabelText('Número')).toHaveValue('');
+    expect(screen.getByRole('checkbox', { name: 'Sem número' })).not.toBeChecked();
   });
 
   it('escolher um preenche o formulário e consulta o CEP guardado; a taxa é a do servidor', async () => {

@@ -30,7 +30,7 @@ describe("zonas de entrega no painel", () => {
 
   it("monta a entrada da rota com a taxa em centavos, sem mexer nos nomes", () => {
     expect(
-      entradaDaZona({ cidade: "são paulo", bairro: " Centro ", taxa: "4,5" }),
+      entradaDaZona({ cidade: "são paulo", bairro: " Centro ", taxa: "R$ 4,50" }),
     ).toEqual({
       cidade: "são paulo",
       bairro: " Centro ",
@@ -41,7 +41,7 @@ describe("zonas de entrega no painel", () => {
   it("taxa zero digitada é entrega grátis; em branco não vale", () => {
     expect(
       esquemaFormularioZona.safeParse(
-        entradaDaZona({ cidade: "a", bairro: "b", taxa: "0,00" }),
+        entradaDaZona({ cidade: "a", bairro: "b", taxa: "R$ 0,00" }),
       ).data,
     ).toMatchObject({ taxa: 0 });
     const branco = esquemaFormularioZona.safeParse(

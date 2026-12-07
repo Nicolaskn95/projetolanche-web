@@ -2,9 +2,8 @@
 
 import type { EstadoPagamento } from '@/checkout/pagamento';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
-import { CampoTexto } from '@/componentes/base/campo-texto';
+import { CampoDinheiro } from '@/componentes/base/campo-mascarado';
 import type { FormaPagamento } from '@/contratos';
-import { limparTextoReais } from '@/utilitarios/dinheiro';
 
 import { OpcaoEscolha } from './opcao-escolha';
 
@@ -40,14 +39,12 @@ export function PagamentoPedido({ estado, aoMudar, pixDisponivel, erroForma, avi
       <AvisoErro mensagem={erroForma} />
       <AvisoErro mensagem={avisoPix} />
       {estado.forma === 'dinheiro' && (
-        <CampoTexto
+        <CampoDinheiro
           rotulo="Troco para (opcional)"
           nome="trocoPara"
-          inputMode="decimal"
-          placeholder="0,00"
-          dica="Em reais. Deixe em branco se não precisar de troco."
-          value={estado.trocoPara}
-          onChange={(evento) => aoMudar({ ...estado, trocoPara: limparTextoReais(evento.target.value) })}
+          dica="Deixe em branco se não precisar de troco."
+          valor={estado.trocoPara}
+          aoMudar={(texto) => aoMudar({ ...estado, trocoPara: texto })}
           erro={erroTroco}
         />
       )}

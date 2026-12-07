@@ -1,13 +1,17 @@
 'use client';
 
-import type { InputHTMLAttributes } from 'react';
+import { type InputHTMLAttributes, useRef, useState } from 'react';
 
 import { atualizarDadosLojaEntradaSchema, type EnderecoLoja, type LojaPainel } from '@/contratos';
+import { CampoCep, CampoTelefone } from '@/componentes/base/campo-mascarado';
+import { CampoNumeroEndereco } from '@/componentes/base/campo-numero-endereco';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
+import { AVISOS_CEP, useConsultaCepLoja } from '@/ganchos/use-consulta-cep-loja';
 import { atualizarDadosLoja } from '@/servicos/lojas.servico';
 import { useSessao } from '@/sessao/provedor-sessao';
 import { formatarCep, formatarTelefone, somenteDigitos } from '@/utilitarios/formatar-contato';
+import { numeroEnderecoGravado } from '@/utilitarios/mascaras';
 
 import { CartaoFormulario } from './cartao-formulario';
 
@@ -20,26 +24,8 @@ interface DefinicaoCampo extends InputHTMLAttributes<HTMLInputElement> {
   readonly className: string;
 }
 
-/** Os campos, na ordem da tela (o foco vai para o primeiro com erro). */
-const DEFINICAO_CAMPOS: readonly DefinicaoCampo[] = [
-  { nome: 'nome', rotulo: 'Nome da loja', autoComplete: 'organization', className: 'sm:col-span-6' },
-  {
-    nome: 'telefone',
-    rotulo: 'Telefone',
-    dica: 'Com DDD. É o número que o cliente vê.',
-    type: 'tel',
-    inputMode: 'tel',
-    autoComplete: 'tel-national',
-    className: 'sm:col-span-6',
-  },
-  {
-    nome: 'endereco.cep',
-    rotulo: 'CEP',
-    inputMode: 'numeric',
-    autoComplete: 'postal-code',
-    className: 'sm:col-span-3',
-  },
-  { nome: 'endereco.numero', rotulo: 'Número', className: 'sm:col-span-3' },
+/** Os campos que não têm máscara, em ordem de tela. Telefone, CEP e número têm componente próprio. */
+const CAMPOS_DE_TEXTO: readonly DefinicaoCampo[] = [
   {
     nome: 'endereco.logradouro',
     rotulo: 'Rua',
@@ -76,7 +62,14 @@ const DEFINICAO_CAMPOS: readonly DefinicaoCampo[] = [
   },
 ];
 
-const CAMPOS = DEFINICAO_CAMPOS.map((campo) => campo.nome);
+/** Os campos, na ordem da tela (o foco vai para o primeiro com erro). */
+const CAMPOS = [
+  'nome',
+  'telefone',
+  'endereco.cep',
+  'endereco.numero',
+  ...CAMPOS_DE_TEXTO.map((campo) => campo.nome),
+];
 
 /** Loja que ainda não preencheu o endereço: os campos começam em branco. */
 const ENDERECO_EM_BRANCO: Record<Exclude<keyof EnderecoLoja, 'complemento'>, string> & {
@@ -100,7 +93,7 @@ function valoresIniciais({ nome, telefone, endereco }: LojaPainel): Record<strin
     telefone: telefone === null ? '' : formatarTelefone(telefone),
     'endereco.cep': formatarCep(cep),
     'endereco.logradouro': logradouro,
-    'endereco.numero': numero,
+    'endereco.numero': numeroEnderecoGravado(numero),
     'endereco.complemento': complemento === null ? '' : complemento,
     'endereco.bairro': bairro,
     'endereco.cidade': cidade,
@@ -134,7 +127,9 @@ interface PropriedadesFormularioDadosLoja {
 /** Nome, telefone e endereço da loja (RF23). Começa preenchido com o que a loja já tem. */
 export function FormularioDadosLoja({ loja, aoSalvar }: PropriedadesFormularioDadosLoja) {
   const { chamarAutenticado } = useSessao();
-  const { erros, enviando, concluido, aoEnviar } = useEnvioFormulario({
+  const [valores, setValores] = useState(() => valoresIniciais(loja));
+  const campoNumero = useRef<HTMLInputElement>(null);
+  const { erros, enviando, concluido, aoEnviar, limparAvisos } = useEnvioFormulario({
     esquema: atualizarDadosLojaEntradaSchema,
     campos: CAMPOS,
     montarEntrada: montarDadosLoja,
@@ -142,7 +137,21 @@ export function FormularioDadosLoja({ loja, aoSalvar }: PropriedadesFormularioDa
     aoConcluir: aoSalvar,
     continuaNaTela: true,
   });
-  const iniciais = valoresIniciais(loja);
+  const consulta = useConsultaCepLoja(({ logradouro, bairro, cidade, uf }) => {
+    setValores((atuais) => ({
+      ...atuais,
+      'endereco.logradouro': logradouro === null ? atuais['endereco.logradouro'] : logradouro,
+      'endereco.bairro': bairro === null ? atuais['endereco.bairro'] : bairro,
+      'endereco.cidade': cidade,
+      'endereco.uf': uf,
+    }));
+    (campoNumero.current as HTMLInputElement).focus();
+  });
+
+  function mudar(nome: string, valor: string) {
+    limparAvisos();
+    setValores((atuais) => ({ ...atuais, [nome]: valor }));
+  }
 
   return (
     <CartaoFormulario
@@ -156,13 +165,58 @@ export function FormularioDadosLoja({ loja, aoSalvar }: PropriedadesFormularioDa
       aoEnviar={(evento) => void aoEnviar(evento)}
     >
       <div className="grid gap-5 sm:grid-cols-6">
-        {DEFINICAO_CAMPOS.map(({ nome, ...campo }) => (
+        <CampoTexto
+          rotulo="Nome da loja"
+          nome="nome"
+          required
+          autoComplete="organization"
+          className="sm:col-span-6"
+          value={valores.nome}
+          onChange={(evento) => mudar('nome', evento.target.value)}
+          erro={erros.campos.nome}
+        />
+        <CampoTelefone
+          rotulo="Telefone"
+          nome="telefone"
+          required
+          dica="Com DDD. É o número que o cliente vê."
+          className="sm:col-span-6"
+          valor={valores.telefone}
+          aoMudar={(texto) => mudar('telefone', texto)}
+          erro={erros.campos.telefone}
+        />
+        <CampoCep
+          rotulo="CEP"
+          nome="endereco.cep"
+          required
+          className="sm:col-span-3"
+          valor={valores['endereco.cep']}
+          aoMudar={(texto) => {
+            mudar('endereco.cep', texto);
+            consulta.aoMudarCep(texto);
+          }}
+          erro={erros.campos['endereco.cep']}
+        />
+        <CampoNumeroEndereco
+          rotulo="Número"
+          nome="endereco.numero"
+          className="sm:col-span-3"
+          valor={valores['endereco.numero']}
+          aoMudar={(valor) => mudar('endereco.numero', valor)}
+          referencia={campoNumero}
+          erro={erros.campos['endereco.numero']}
+        />
+        <p aria-live="polite" className="text-sm text-texto-suave sm:col-span-6 empty:hidden">
+          {AVISOS_CEP[consulta.situacao]}
+        </p>
+        {CAMPOS_DE_TEXTO.map(({ nome, ...campo }) => (
           <CampoTexto
             key={nome}
             nome={nome}
             required
             {...campo}
-            defaultValue={iniciais[nome]}
+            value={valores[nome]}
+            onChange={(evento) => mudar(nome, evento.target.value)}
             erro={erros.campos[nome]}
           />
         ))}

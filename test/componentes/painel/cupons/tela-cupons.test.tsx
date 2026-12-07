@@ -179,7 +179,7 @@ describe('TelaCupons: cadastro', () => {
 
     await userEvent.selectOptions(campo('Tipo de desconto'), 'valor_fixo');
     expect(campo('Valor do desconto')).toHaveValue('');
-    await preencher({ Código: 'frete2', 'Valor do desconto': '2,50' });
+    await preencher({ Código: 'frete2', 'Valor do desconto': '250' });
     await userEvent.click(botao('Cadastrar cupom'));
     await screen.findByRole('listitem', { name: 'FRETE2' });
 
@@ -223,7 +223,7 @@ describe('TelaCupons: cadastro', () => {
   it('envia o valor em centavos, validade e limite vazios como null, e põe o cupom na lista', async () => {
     const fetchSimulado = await abrirTela([], [201, cupomFrete]);
 
-    await preencher({ Código: 'frete2', 'Valor do desconto': '2,50' });
+    await preencher({ Código: 'frete2', 'Valor do desconto': '250' });
     await userEvent.click(botao('Cadastrar cupom'));
 
     expect(envio(fetchSimulado, 2)).toEqual({
@@ -250,8 +250,8 @@ describe('TelaCupons: cadastro', () => {
 
     await preencher({
       Código: 'BEMVINDO',
-      'Valor do desconto': '5',
-      'Subtotal mínimo': '30',
+      'Valor do desconto': '500',
+      'Subtotal mínimo': '3000',
       'Válido até': '2026-11-30',
       'Limite de usos': '10',
     });
@@ -335,14 +335,14 @@ describe('TelaCupons: editar', () => {
 
     await userEvent.click(botao('Editar BEMVINDO'));
     const edicao = within(screen.getByRole('form', { name: 'Editar BEMVINDO' }));
-    expect(edicao.getByLabelText('Valor do desconto')).toHaveValue('5,00');
-    expect(edicao.getByLabelText('Subtotal mínimo')).toHaveValue('30,00');
+    expect(edicao.getByLabelText('Valor do desconto')).toHaveValue('R$ 5,00');
+    expect(edicao.getByLabelText('Subtotal mínimo')).toHaveValue('R$ 30,00');
     expect(edicao.getByLabelText('Válido até')).toHaveValue('2026-11-30');
     expect(edicao.getByLabelText('Limite de usos')).toHaveValue(10);
     expect(edicao.getByRole('checkbox', { name: 'Um uso por cliente' })).toBeChecked();
     expect(edicao.getByLabelText('Código')).toHaveFocus();
     await userEvent.clear(edicao.getByLabelText('Valor do desconto'));
-    await userEvent.type(edicao.getByLabelText('Valor do desconto'), '7');
+    await userEvent.type(edicao.getByLabelText('Valor do desconto'), '700');
     await userEvent.click(edicao.getByRole('button', { name: 'Salvar cupom' }));
 
     expect(envio(fetchSimulado, 2)).toMatchObject({

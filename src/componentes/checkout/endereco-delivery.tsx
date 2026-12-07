@@ -4,13 +4,14 @@ import type { ReactNode } from 'react';
 
 import { enderecoNaArea, type BuscaEndereco } from '@/checkout/entrega';
 import type { Entrega } from '@/checkout/use-entrega';
+import { CampoCep } from '@/componentes/base/campo-mascarado';
+import { CampoNumeroEndereco } from '@/componentes/base/campo-numero-endereco';
 import { CampoSelecao } from '@/componentes/base/campo-selecao';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { Girador } from '@/componentes/base/girador';
 import { FOCO_LOJA } from '@/componentes/cardapio/estilos-loja';
 import type { EnderecoEntrega } from '@/contratos';
 import type { ErrosFormulario } from '@/utilitarios/erros-formulario';
-import { formatarCep } from '@/utilitarios/formatar-contato';
 import { textoDaTaxa } from '@/utilitarios/taxa-entrega';
 
 interface PropriedadesEnderecoDelivery {
@@ -34,16 +35,7 @@ export function EnderecoDelivery({ entrega, enderecos, erros, aoRetirar }: Propr
       )}
       {estado.origem !== null && (
         <>
-          <CampoTexto
-            rotulo="CEP"
-            nome="cep"
-            inputMode="numeric"
-            autoComplete="postal-code"
-            placeholder="00000-000"
-            maxLength={9}
-            value={formatarCep(estado.cep)}
-            onChange={(evento) => entrega.digitarCep(evento.target.value)}
-          />
+          <CampoCep rotulo="CEP" nome="cep" valor={estado.cep} aoMudar={entrega.digitarCep} />
           <SituacaoDaBusca busca={estado.busca} aoTentarDeNovo={entrega.tentarDeNovo} aoRetirar={aoRetirar} />
           <CamposDoEndereco entrega={entrega} erros={erros} />
         </>
@@ -208,12 +200,11 @@ function CamposDoEndereco({ entrega, erros }: { readonly entrega: Entrega; reado
         erro={erros.campos.logradouro}
       />
       <div className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-3">
-        <CampoTexto
+        <CampoNumeroEndereco
           rotulo="Número"
           nome="numero"
-          inputMode="text"
-          value={campos.numero}
-          onChange={(evento) => entrega.mudarCampo('numero', evento.target.value)}
+          valor={campos.numero}
+          aoMudar={(valor) => entrega.mudarCampo('numero', valor)}
           erro={erros.campos.numero}
         />
         <CampoTexto

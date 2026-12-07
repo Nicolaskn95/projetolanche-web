@@ -1,7 +1,8 @@
 import type { ListaPlanos, Plano } from '@/contratos';
 
-import { centavosEmTextoReais, reaisParaCentavos } from './dinheiro';
+import { centavosEmTextoReais } from './dinheiro';
 import { comItemSalvo } from './lista';
+import { centavosDaMascara } from './mascaras';
 
 /*
  * Planos do Super Admin (RF31). O valor mensal é digitado em reais e vai em centavos, pela mesma
@@ -22,7 +23,7 @@ export function textosDoPlano(plano: Plano | undefined): TextosPlano {
 
 /** Dos campos do formulário (valor em reais já limpo) para a entrada da rota; valor em branco vira zero. */
 export function entradaDoPlano({ nome, valorMensal }: Record<string, string>): unknown {
-  return { nome, valorMensal: reaisParaCentavos(valorMensal) };
+  return { nome, valorMensal: centavosDaMascara(valorMensal) };
 }
 
 /** O plano devolvido pela API: troca no lugar o que já existe, ou entra no fim se é novo. */

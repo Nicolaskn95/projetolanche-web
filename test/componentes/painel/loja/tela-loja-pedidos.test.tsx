@@ -79,7 +79,7 @@ describe('TelaLoja: loja sem endereço (E2-9)', () => {
   });
 
   it('avisa que a loja não recebe pedidos e o aviso some depois de salvar os dados com endereço', async () => {
-    await abrirTela(lojaRecemCriada, [200, { ...lojaRecemCriada, ...entradaDadosLoja }]);
+    await abrirTela(lojaRecemCriada, [200, { situacao: 'indisponivel' }], [200, { ...lojaRecemCriada, ...entradaDadosLoja }]);
     expect(screen.getByText(AVISO_SEM_ENDERECO)).toBeVisible();
 
     await salvarDadosComEndereco();
@@ -95,7 +95,7 @@ describe('TelaLoja: loja sem endereço (E2-9)', () => {
   });
 
   it('o aviso continua quando o salvamento dos dados falha', async () => {
-    await abrirTela(lojaRecemCriada, [500, respostaErro('ERRO_INTERNO', 'Mensagem da API.')]);
+    await abrirTela(lojaRecemCriada, [200, { situacao: 'indisponivel' }], [500, respostaErro('ERRO_INTERNO', 'Mensagem da API.')]);
 
     await salvarDadosComEndereco();
 
@@ -176,7 +176,7 @@ describe('TelaLoja: regras de pedido (RF25)', () => {
   it('mostra o mínimo em reais, só para entrega, e os tempos em minutos', async () => {
     await abrirTela(lojaPreenchida);
 
-    expect(campoRegra('Pedido mínimo para entrega')).toHaveValue('20,00');
+    expect(campoRegra('Pedido mínimo para entrega')).toHaveValue('R$ 20,00');
     expect(campoRegra('Pedido mínimo para entrega')).toHaveAccessibleDescription(
       expect.stringContaining('A retirada não tem mínimo.'),
     );
@@ -187,7 +187,7 @@ describe('TelaLoja: regras de pedido (RF25)', () => {
   it('tempo vazio aparece como não informado', async () => {
     await abrirTela(lojaRecemCriada);
 
-    expect(campoRegra('Pedido mínimo para entrega')).toHaveValue('0,00');
+    expect(campoRegra('Pedido mínimo para entrega')).toHaveValue('R$ 0,00');
     for (const rotulo of ['Tempo estimado de entrega', 'Tempo estimado de retirada']) {
       expect(campoRegra(rotulo)).toHaveValue('');
       expect(campoRegra(rotulo)).toHaveAttribute('placeholder', 'Não informado');
@@ -203,7 +203,7 @@ describe('TelaLoja: regras de pedido (RF25)', () => {
     };
     const fetchSimulado = await abrirTela(lojaPreenchida, [200, salva]);
 
-    await trocarTexto(campoRegra('Pedido mínimo para entrega'), 'R$ 30,5');
+    await trocarTexto(campoRegra('Pedido mínimo para entrega'), '3050');
     await trocarTexto(campoRegra('Tempo estimado de entrega'), '1h40');
     await trocarTexto(campoRegra('Tempo estimado de retirada'), '');
     await salvarRegras();
@@ -214,7 +214,7 @@ describe('TelaLoja: regras de pedido (RF25)', () => {
       metodo: 'PUT',
       corpo: { pedidoMinimo: 3050, tempoEstimadoEntregaMinutos: 140, tempoEstimadoRetiradaMinutos: null },
     });
-    expect(campoRegra('Pedido mínimo para entrega')).toHaveValue('30,50');
+    expect(campoRegra('Pedido mínimo para entrega')).toHaveValue('R$ 30,50');
     expect(campoRegra('Tempo estimado de retirada')).toHaveAttribute('placeholder', 'Não informado');
   });
 

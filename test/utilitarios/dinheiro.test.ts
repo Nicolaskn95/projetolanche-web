@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   centavosEmTextoReais,
   formatarCentavos,
-  limparTextoReais,
   reaisParaCentavos,
 } from '@/utilitarios/dinheiro';
 
@@ -25,20 +24,6 @@ describe('centavosEmTextoReais', () => {
     [1000000, '10000,00'],
   ])('%i vira o texto %s, pronto para editar', (centavos, texto) => {
     expect(centavosEmTextoReais(centavos)).toBe(texto);
-  });
-});
-
-describe('limparTextoReais', () => {
-  it.each([
-    ['4,50', '4,50'],
-    ['4.5', '4,5'],
-    ['R$ 12', '12'],
-    ['1,2,3', '1,23'],
-    ['3,999', '3,99'],
-    ['abc', ''],
-    [',5', ',5'],
-  ])('"%s" fica "%s": só dígitos e uma vírgula com até dois decimais', (digitado, limpo) => {
-    expect(limparTextoReais(digitado)).toBe(limpo);
   });
 });
 

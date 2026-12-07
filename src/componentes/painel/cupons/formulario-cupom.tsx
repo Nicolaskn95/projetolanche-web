@@ -5,11 +5,11 @@ import { type ChangeEvent, type ReactNode, useState } from 'react';
 import { type Cupom, ROTULOS_TIPO_CUPOM, TIPOS_CUPOM, type SalvarCupomEntrada, salvarCupomEntradaSchema } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
+import { CampoDinheiro } from '@/componentes/base/campo-mascarado';
 import { CampoSelecao } from '@/componentes/base/campo-selecao';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
 import { useSessao } from '@/sessao/provedor-sessao';
-import { limparTextoReais } from '@/utilitarios/dinheiro';
 import { entradaDoCupom, textosDoCupom } from '@/utilitarios/cupons';
 
 /** Os campos, na ordem da tela (o foco vai para o primeiro com erro). O valor tem o nome do caminho no contrato. */
@@ -59,16 +59,15 @@ export function FormularioCupom({
   });
 
   function digitarReais(definir: (texto: string) => void) {
-    return (evento: { target: { value: string } }) => {
+    return (texto: string) => {
       limparAvisos();
-      definir(limparTextoReais(evento.target.value));
+      definir(texto);
     };
   }
 
-  function digitarValor(evento: { target: { value: string } }) {
+  function digitarPercentual(evento: ChangeEvent<HTMLInputElement>) {
     limparAvisos();
-    const digitado = evento.target.value;
-    setValor(percentual ? digitado.replace(/[^\d,]/gu, '') : limparTextoReais(digitado));
+    setValor(evento.target.value.replace(/[^\d,]/gu, ''));
   }
 
   /** Reais e percentual não se misturam: ao trocar o tipo o campo do valor recomeça vazio. */
@@ -106,31 +105,36 @@ export function FormularioCupom({
             </option>
           ))}
         </CampoSelecao>
-        <CampoTexto
-          rotulo={percentual ? 'Percentual do desconto' : 'Valor do desconto'}
-          nome="desconto.valor"
-          required
-          inputMode={percentual ? 'numeric' : 'decimal'}
-          autoComplete="off"
-          placeholder={percentual ? '10' : '5,00'}
-          dica={
-            percentual
-              ? 'Inteiro de 1 a 100, em %. Incide só sobre o subtotal e arredonda para baixo ao centavo.'
-              : 'Em reais. Nunca passa do subtotal do pedido.'
-          }
-          value={valor}
-          onChange={digitarValor}
-          erro={erros.campos['desconto.valor']}
-        />
-        <CampoTexto
+        {percentual ? (
+          <CampoTexto
+            rotulo="Percentual do desconto"
+            nome="desconto.valor"
+            required
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="10"
+            dica="Inteiro de 1 a 100, em %. Incide só sobre o subtotal e arredonda para baixo ao centavo."
+            value={valor}
+            onChange={digitarPercentual}
+            erro={erros.campos['desconto.valor']}
+          />
+        ) : (
+          <CampoDinheiro
+            rotulo="Valor do desconto"
+            nome="desconto.valor"
+            required
+            dica="Nunca passa do subtotal do pedido."
+            valor={valor}
+            aoMudar={digitarReais(setValor)}
+            erro={erros.campos['desconto.valor']}
+          />
+        )}
+        <CampoDinheiro
           rotulo="Subtotal mínimo"
           nome="subtotalMinimo"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0,00"
-          dica="Em reais, sem a taxa de entrega. Vazio é sem mínimo."
-          value={subtotalMinimo}
-          onChange={digitarReais(setSubtotalMinimo)}
+          dica="Sem a taxa de entrega. Vazio é sem mínimo."
+          valor={subtotalMinimo}
+          aoMudar={digitarReais(setSubtotalMinimo)}
           erro={erros.campos.subtotalMinimo}
         />
         <CampoTexto

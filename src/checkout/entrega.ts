@@ -4,12 +4,13 @@
  * do CEP ou pela lista de bairros atendidos; nunca um valor do aparelho (RF11, RNF08).
  */
 import {
-  enderecoEntregaSchema,
+  enderecoEntregaEntradaSchema,
   type BairroAtendido,
   type EnderecoCep,
   type EnderecoEntrega,
   type EntregaPedidoEntrada,
 } from '@/contratos';
+import { numeroEnderecoGravado } from '@/utilitarios/mascaras';
 import { errosDaValidacao, type ErrosFormulario } from '@/utilitarios/erros-formulario';
 
 export type TipoEntrega = EntregaPedidoEntrada['tipo'];
@@ -71,7 +72,7 @@ export function comEnderecoGuardado(estado: EstadoEntrega, endereco: EnderecoEnt
     cep: endereco.cep,
     campos: {
       logradouro: endereco.logradouro,
-      numero: endereco.numero,
+      numero: numeroEnderecoGravado(endereco.numero),
       complemento: textoDoOpcional(endereco.complemento),
       pontoReferencia: textoDoOpcional(endereco.pontoReferencia),
     },
@@ -176,7 +177,7 @@ export function entregaEscolhida(estado: EstadoEntrega): EntregaValidada {
     return { sucesso: true, entrega: { tipo: 'retirada' } };
   }
   const definido = lugarDaBusca(estado.busca);
-  const resultado = enderecoEntregaSchema.safeParse({
+  const resultado = enderecoEntregaEntradaSchema.safeParse({
     cep: estado.cep,
     logradouro: estado.campos.logradouro,
     numero: estado.campos.numero,

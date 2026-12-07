@@ -147,16 +147,16 @@ describe('TelaLoja: contato e endereço', () => {
   });
 
   it('envia telefone e CEP só com dígitos, UF em maiúsculas e complemento vazio como nulo', async () => {
-    const fetchSimulado = await abrirTela(lojaRecemCriada, [200, { ...lojaRecemCriada, ...entradaDadosLoja }]);
+    const fetchSimulado = await abrirTela(lojaRecemCriada, [200, { situacao: 'indisponivel' }], [200, { ...lojaRecemCriada, ...entradaDadosLoja }]);
 
     await preencherDados();
     await userEvent.click(within(formularioDados()).getByRole('button', { name: 'Salvar dados' }));
 
     expect(await within(formularioDados()).findByText('Dados salvos.')).toHaveAttribute('role', 'status');
-    const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
+    const { url, opcoes } = chamadaFeita(fetchSimulado, 3);
     expect(new URL(url).pathname).toBe('/api/painel/loja/dados');
     expect(opcoes.method).toBe('PUT');
-    expect(corpoEnviado(fetchSimulado, 2)).toEqual(entradaDadosLoja);
+    expect(corpoEnviado(fetchSimulado, 3)).toEqual(entradaDadosLoja);
     expect(within(formularioDados()).getByRole('button', { name: 'Salvar dados' })).toBeEnabled();
   });
 

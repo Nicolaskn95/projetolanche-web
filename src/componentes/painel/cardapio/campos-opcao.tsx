@@ -1,8 +1,8 @@
 'use client';
 
+import { CampoDinheiro } from '@/componentes/base/campo-mascarado';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import type { ErrosFormulario } from '@/utilitarios/erros-formulario';
-import { limparTextoReais } from '@/utilitarios/dinheiro';
 import type { MudancaOpcao, OpcaoRascunho } from '@/utilitarios/rascunho-grupo-opcoes';
 
 import { BotaoLinha } from './botao-linha';
@@ -53,14 +53,11 @@ export function CamposOpcao({
         erro={erros[`${caminho}.nome`]}
         className="col-span-2 md:col-span-1"
       />
-      <CampoTexto
+      <CampoDinheiro
         rotulo="Preço adicional (R$)"
         nome={`${caminho}.precoAdicional`}
-        inputMode="decimal"
-        autoComplete="off"
-        placeholder="0,00"
-        value={opcao.preco}
-        onChange={(evento) => aoMudar({ preco: limparTextoReais(evento.target.value) })}
+        valor={opcao.preco}
+        aoMudar={(texto) => aoMudar({ preco: texto })}
         erro={erros[`${caminho}.precoAdicional`]}
       />
       <label className="flex min-h-12 cursor-pointer items-center gap-2 self-end text-sm font-semibold md:mt-7 md:self-start">

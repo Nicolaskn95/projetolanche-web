@@ -215,8 +215,8 @@ describe('TelaCardapio: criar grupo', () => {
     await userEvent.clear(formulario().getByLabelText('Máximo de escolhas'));
     await userEvent.type(formulario().getByLabelText('Máximo de escolhas'), '2');
     await userEvent.type(opcaoDoFormulario(1).getByLabelText('Nome da opção'), 'Barbecue');
-    await userEvent.type(opcaoDoFormulario(1).getByLabelText('Preço adicional (R$)'), 'R$ 2.5x');
-    expect(opcaoDoFormulario(1).getByLabelText('Preço adicional (R$)')).toHaveValue('2,5');
+    await userEvent.type(opcaoDoFormulario(1).getByLabelText('Preço adicional (R$)'), '250');
+    expect(opcaoDoFormulario(1).getByLabelText('Preço adicional (R$)')).toHaveValue('R$ 2,50');
     await userEvent.click(botao('Adicionar opção'));
     expect(opcaoDoFormulario(2).getByLabelText('Nome da opção')).toHaveFocus();
     await userEvent.type(opcaoDoFormulario(2).getByLabelText('Nome da opção'), 'Alho');
@@ -290,7 +290,7 @@ describe('TelaCardapio: editar grupo', () => {
 
     await userEvent.click(botao('Editar Adicionais'));
     expect(formulario().getByLabelText('Nome do grupo')).toHaveValue('Adicionais');
-    expect(opcaoDoFormulario(2).getByLabelText('Preço adicional (R$)')).toHaveValue('3,50');
+    expect(opcaoDoFormulario(2).getByLabelText('Preço adicional (R$)')).toHaveValue('R$ 3,50');
     expect(opcaoDoFormulario(2).getByLabelText('Esgotada')).toBeChecked();
 
     await userEvent.type(formulario().getByLabelText('Nome do grupo'), ' da casa');
@@ -298,13 +298,13 @@ describe('TelaCardapio: editar grupo', () => {
     expect(opcaoDoFormulario(1).getByRole('button', { name: 'Descer Cheddar' })).toBeInTheDocument();
     expect(formulario().getByRole('button', { name: 'Subir Cheddar' })).toHaveFocus();
     await userEvent.clear(opcaoDoFormulario(1).getByLabelText('Preço adicional (R$)'));
-    await userEvent.type(opcaoDoFormulario(1).getByLabelText('Preço adicional (R$)'), '3');
+    await userEvent.type(opcaoDoFormulario(1).getByLabelText('Preço adicional (R$)'), '300');
     await userEvent.click(opcaoDoFormulario(1).getByLabelText('Esgotada'));
     await userEvent.click(formulario().getByRole('button', { name: 'Remover Bacon' }));
     expect(formulario().getByRole('group', { name: 'Opções' })).toHaveFocus();
     await userEvent.click(botao('Adicionar opção'));
     await userEvent.type(opcaoDoFormulario(2).getByLabelText('Nome da opção'), 'Ovo');
-    await userEvent.type(opcaoDoFormulario(2).getByLabelText('Preço adicional (R$)'), '2');
+    await userEvent.type(opcaoDoFormulario(2).getByLabelText('Preço adicional (R$)'), '200');
     await userEvent.click(botao('Salvar grupo'));
 
     expect(await secao().findByRole('listitem', { name: 'Adicionais da casa' })).toBeInTheDocument();

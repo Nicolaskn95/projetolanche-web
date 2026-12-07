@@ -112,7 +112,7 @@ describe('TelaEntrega: novo bairro', () => {
     const devolvida = { ...zonaCentro, cidade: 'São Paulo', bairro: 'Centro', taxa: 450 };
     const fetchSimulado = await abrirTela([], [201, devolvida], [200, { zonas: [devolvida] }]);
 
-    await preencher(formularioNovo(), { cidade: '  são paulo ', bairro: 'centro', taxa: 'R$ 4.5' });
+    await preencher(formularioNovo(), { cidade: '  são paulo ', bairro: 'centro', taxa: '450' });
     await userEvent.click(botao('Adicionar bairro'));
 
     expect(envio(fetchSimulado, 2)).toEqual({
@@ -143,7 +143,7 @@ describe('TelaEntrega: novo bairro', () => {
     expect(nomes).toEqual(['Mooca, São Paulo', 'Centro, São Paulo']);
   });
 
-  it.each(['0', '0,00'])('aceita a taxa "%s" como entrega grátis, enviando zero', async (taxa) => {
+  it.each(['0', '000'])('aceita a taxa "%s" como entrega grátis, enviando zero', async (taxa) => {
     const fetchSimulado = await abrirTela([], [201, zonaMooca], [200, { zonas: [zonaMooca] }]);
 
     await preencher(formularioNovo(), { cidade: 'São Paulo', bairro: 'Mooca', taxa });
@@ -171,7 +171,7 @@ describe('TelaEntrega: novo bairro', () => {
       [409, respostaErro('ZONA_ENTREGA_DUPLICADA', 'Este bairro já está cadastrado nesta cidade.')],
     );
 
-    await preencher(formularioNovo(), { cidade: 'sao paulo', bairro: 'CENTRO', taxa: '3' });
+    await preencher(formularioNovo(), { cidade: 'sao paulo', bairro: 'CENTRO', taxa: '300' });
     await userEvent.click(botao('Adicionar bairro'));
 
     const bairro = within(formularioNovo()).getByLabelText('Bairro');
@@ -192,12 +192,12 @@ describe('TelaEntrega: novo bairro', () => {
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
   });
 
-  it('o campo da taxa só aceita reais com até dois decimais', async () => {
+  it('o campo da taxa mostra o que se digita como dinheiro, da direita para a esquerda', async () => {
     await abrirTela([]);
 
-    await userEvent.type(within(formularioNovo()).getByLabelText('Taxa de entrega'), 'a7,509');
+    await userEvent.type(within(formularioNovo()).getByLabelText('Taxa de entrega'), 'a750');
 
-    expect(within(formularioNovo()).getByLabelText('Taxa de entrega')).toHaveValue('7,50');
+    expect(within(formularioNovo()).getByLabelText('Taxa de entrega')).toHaveValue('R$ 7,50');
   });
 });
 
@@ -219,10 +219,10 @@ describe('TelaEntrega: editar', () => {
     const campos = within(formulario);
     expect(campos.getByLabelText('Cidade')).toHaveValue('São Paulo');
     expect(campos.getByLabelText('Bairro')).toHaveValue('Centro');
-    expect(campos.getByLabelText('Taxa de entrega')).toHaveValue('5,00');
+    expect(campos.getByLabelText('Taxa de entrega')).toHaveValue('R$ 5,00');
     expect(campos.getByLabelText('Cidade')).toHaveFocus();
 
-    await preencher(formulario, { cidade: 'São Paulo', bairro: 'centro histórico', taxa: '7' });
+    await preencher(formulario, { cidade: 'São Paulo', bairro: 'centro histórico', taxa: '700' });
     await userEvent.click(campos.getByRole('button', { name: 'Salvar bairro' }));
 
     expect(envio(fetchSimulado, 2)).toEqual({
@@ -255,7 +255,7 @@ describe('TelaEntrega: editar', () => {
 
     await userEvent.click(botao('Editar Centro, São Paulo'));
     const formulario = screen.getByRole('form', { name: 'Editar Centro, São Paulo' });
-    await preencher(formulario, { cidade: 'São Paulo', bairro: 'mooca', taxa: '5' });
+    await preencher(formulario, { cidade: 'São Paulo', bairro: 'mooca', taxa: '500' });
     await userEvent.click(within(formulario).getByRole('button', { name: 'Salvar bairro' }));
 
     expect(within(formulario).getByLabelText('Bairro')).toHaveAccessibleDescription(

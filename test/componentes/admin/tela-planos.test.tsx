@@ -105,7 +105,7 @@ describe('TelaPlanos: criar', () => {
   it('envia o valor digitado em reais como centavos, acrescenta o plano e deixa o formulário pronto para outro', async () => {
     const fetchSimulado = await abrirTela([], [201, planoBasico]);
 
-    await preencher({ 'Nome do plano': 'Básico', 'Valor mensal': '49,90' });
+    await preencher({ 'Nome do plano': 'Básico', 'Valor mensal': '4990' });
     await userEvent.click(botao('Cadastrar plano'));
 
     await screen.findByRole('listitem', { name: 'Básico' });
@@ -143,7 +143,7 @@ describe('TelaPlanos: criar', () => {
       ],
     );
 
-    await preencher({ 'Nome do plano': 'Básico', 'Valor mensal': '10' });
+    await preencher({ 'Nome do plano': 'Básico', 'Valor mensal': '1000' });
     await userEvent.click(botao('Cadastrar plano'));
 
     expect(await within(formulario()).findByText('O servidor não aceitou o nome.')).toBeInTheDocument();
@@ -161,8 +161,8 @@ describe('TelaPlanos: editar e alterar situação', () => {
 
     await userEvent.click(botao('Editar Básico'));
     const edicao = screen.getByRole('form', { name: 'Editar Básico' });
-    expect(campo('Valor mensal', edicao)).toHaveValue('49,90');
-    await preencher({ 'Nome do plano': 'Básico Plus', 'Valor mensal': '59,90' }, edicao);
+    expect(campo('Valor mensal', edicao)).toHaveValue('R$ 49,90');
+    await preencher({ 'Nome do plano': 'Básico Plus', 'Valor mensal': '5990' }, edicao);
     await userEvent.click(within(edicao).getByRole('button', { name: 'Salvar plano' }));
 
     await screen.findByRole('listitem', { name: 'Básico Plus' });

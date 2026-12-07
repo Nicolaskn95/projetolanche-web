@@ -8,8 +8,9 @@ import {
   type ZonaEntrega,
 } from "@/contratos";
 
-import { centavosEmTextoReais, reaisParaCentavos } from "./dinheiro";
+import { centavosEmTextoReais } from "./dinheiro";
 import { comItemSalvo } from "./lista";
+import { centavosDaMascara } from "./mascaras";
 
 /*
  * Zonas de entrega (RF11) na tela do painel. A taxa é digitada em reais e vai em centavos.
@@ -35,7 +36,7 @@ export function textosDaZona(zona: ZonaEntrega | undefined): TextosZona {
  * fica de fora (o esquema do formulário cobra), mas "0" e "0,00" valem como grátis.
  */
 export function entradaDaZona(campos: Record<string, string>): unknown {
-  const taxa = campos.taxa === "" ? undefined : reaisParaCentavos(campos.taxa);
+  const taxa = campos.taxa === "" ? undefined : centavosDaMascara(campos.taxa);
   return { cidade: campos.cidade, bairro: campos.bairro, taxa };
 }
 

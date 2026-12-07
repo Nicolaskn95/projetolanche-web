@@ -190,8 +190,8 @@ describe('TelaCardapio: criar produto', () => {
     expect(formulario().getByRole('textbox', { name: 'Nome do produto' })).toHaveFocus();
     await userEvent.type(formulario().getByRole('textbox', { name: 'Nome do produto' }), 'X-Tudo');
     await userEvent.type(formulario().getByRole('textbox', { name: 'Descrição' }), 'Tudo o que tem.');
-    await userEvent.type(formulario().getByRole('textbox', { name: 'Preço (R$)' }), 'R$ 32.5');
-    expect(formulario().getByRole('textbox', { name: 'Preço (R$)' })).toHaveValue('32,5');
+    await userEvent.type(formulario().getByRole('textbox', { name: 'Preço (R$)' }), '3250');
+    expect(formulario().getByRole('textbox', { name: 'Preço (R$)' })).toHaveValue('R$ 32,50');
     await adicionarGrupo('Ponto da carne');
     await adicionarGrupo('Adicionais');
     expect(gruposEscolhidos()).toEqual(['Ponto da carne', 'Adicionais']);
@@ -382,7 +382,7 @@ describe('TelaCardapio: editar produto', () => {
 
     await userEvent.click(botao('Editar X-Bacon'));
     expect(formulario().getByRole('textbox', { name: 'Nome do produto' })).toHaveValue('X-Bacon');
-    expect(formulario().getByRole('textbox', { name: 'Preço (R$)' })).toHaveValue('29,90');
+    expect(formulario().getByRole('textbox', { name: 'Preço (R$)' })).toHaveValue('R$ 29,90');
     expect(gruposEscolhidos()).toEqual(['Ponto da carne', 'Adicionais']);
     await userEvent.click(formulario().getByRole('button', { name: 'Descer Ponto da carne' }));
     expect(gruposEscolhidos()).toEqual(['Adicionais', 'Ponto da carne']);

@@ -3,11 +3,11 @@
 import { useState } from 'react';
 
 import { atualizarRegrasPedidoEntradaSchema, type LojaPainel } from '@/contratos';
+import { CampoDinheiro } from '@/componentes/base/campo-mascarado';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
 import { atualizarRegrasPedido } from '@/servicos/lojas.servico';
 import { useSessao } from '@/sessao/provedor-sessao';
-import { limparTextoReais } from '@/utilitarios/dinheiro';
 import { somenteDigitos } from '@/utilitarios/formatar-contato';
 import { entradaDasRegras, textosDasRegras, type TextosRegrasPedido } from '@/utilitarios/regras-pedido';
 
@@ -32,15 +32,6 @@ const DICA_TEMPO = 'Em minutos, de 1 a 240. Deixe em branco para não informar.'
 /** Os campos, na ordem da tela (o foco vai para o primeiro com erro). */
 const DEFINICAO_CAMPOS: readonly DefinicaoCampoRegra[] = [
   {
-    nome: 'pedidoMinimo',
-    rotulo: 'Pedido mínimo para entrega',
-    dica: 'Em reais, sobre o valor dos itens, sem a taxa. A retirada não tem mínimo. Zero deixa a entrega sem mínimo.',
-    inputMode: 'decimal',
-    placeholder: '0,00',
-    limpar: limparTextoReais,
-    className: 'sm:col-span-2',
-  },
-  {
     nome: 'tempoEstimadoEntregaMinutos',
     rotulo: 'Tempo estimado de entrega',
     dica: DICA_TEMPO,
@@ -58,7 +49,7 @@ const DEFINICAO_CAMPOS: readonly DefinicaoCampoRegra[] = [
   },
 ];
 
-const CAMPOS = DEFINICAO_CAMPOS.map((campo) => campo.nome);
+const CAMPOS = ['pedidoMinimo', ...DEFINICAO_CAMPOS.map((campo) => campo.nome)];
 
 interface PropriedadesFormularioRegrasPedido {
   readonly loja: LojaPainel;
@@ -103,6 +94,15 @@ export function FormularioRegrasPedido({ loja, aoSalvar }: PropriedadesFormulari
       aoEnviar={(evento) => void aoEnviar(evento)}
     >
       <div className="grid gap-5 sm:grid-cols-2">
+        <CampoDinheiro
+          rotulo="Pedido mínimo para entrega"
+          nome="pedidoMinimo"
+          dica="Sobre o valor dos itens, sem a taxa. A retirada não tem mínimo. Zero deixa a entrega sem mínimo."
+          className="sm:col-span-2"
+          valor={textos.pedidoMinimo}
+          aoMudar={(texto) => mudar('pedidoMinimo', texto)}
+          erro={erros.campos.pedidoMinimo}
+        />
         {DEFINICAO_CAMPOS.map(({ nome, limpar, ...campo }) => (
           <CampoTexto
             key={nome}

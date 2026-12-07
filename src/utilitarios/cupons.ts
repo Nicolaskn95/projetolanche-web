@@ -1,7 +1,8 @@
 import type { Cupom, ListaCupons } from '@/contratos';
 
-import { centavosEmTextoReais, formatarCentavos, reaisParaCentavos } from './dinheiro';
+import { centavosEmTextoReais, formatarCentavos } from './dinheiro';
 import { comItemSalvo } from './lista';
+import { centavosDaMascara } from './mascaras';
 
 /*
  * Cupons do painel (RF27). O valor é digitado em reais e vai em centavos; a validade é uma data
@@ -40,7 +41,7 @@ export function textosDoCupom(cupom: Cupom | undefined): TextosCupom {
 function descontoDoCampo(tipo: string, texto: string) {
   return tipo === 'percentual'
     ? { tipo, valor: Number(texto.replace(',', '.')) }
-    : { tipo: 'valor_fixo', valor: reaisParaCentavos(texto) };
+    : { tipo: 'valor_fixo', valor: centavosDaMascara(texto) };
 }
 
 /**
@@ -54,7 +55,7 @@ export function entradaDoCupom(campos: Record<string, string>): unknown {
     codigo,
     desconto: descontoDoCampo(campos.tipo, campos['desconto.valor']),
     validoAte: validoAte === '' ? null : validoAte,
-    subtotalMinimo: reaisParaCentavos(campos.subtotalMinimo),
+    subtotalMinimo: centavosDaMascara(campos.subtotalMinimo),
     limiteUsos: limiteUsos === '' ? null : Number(limiteUsos),
     umUsoPorCliente: umUsoPorCliente !== undefined,
   };

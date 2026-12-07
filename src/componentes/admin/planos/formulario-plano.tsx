@@ -5,10 +5,10 @@ import { type ReactNode, useState } from 'react';
 import { type Plano, type SalvarPlanoEntrada, salvarPlanoEntradaSchema } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
+import { CampoDinheiro } from '@/componentes/base/campo-mascarado';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
 import { useSessao } from '@/sessao/provedor-sessao';
-import { limparTextoReais } from '@/utilitarios/dinheiro';
 import { entradaDoPlano, textosDoPlano } from '@/utilitarios/planos';
 
 /** Os campos, na ordem da tela (o foco vai para o primeiro com erro). */
@@ -66,18 +66,15 @@ export function FormularioPlano({
         autoFocus={focarAoAbrir}
         erro={erros.campos.nome}
       />
-      <CampoTexto
+      <CampoDinheiro
         rotulo="Valor mensal"
         nome="valorMensal"
         required
-        inputMode="decimal"
-        autoComplete="off"
-        placeholder="49,90"
-        dica="Em reais, cobrado por mês."
-        value={valor}
-        onChange={(evento) => {
+        dica="Cobrado por mês."
+        valor={valor}
+        aoMudar={(texto) => {
           limparAvisos();
-          setValor(limparTextoReais(evento.target.value));
+          setValor(texto);
         }}
         erro={erros.campos.valorMensal}
       />

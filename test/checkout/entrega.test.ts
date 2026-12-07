@@ -105,6 +105,11 @@ describe('comEnderecoGuardado', () => {
 
     expect(estado.campos).toMatchObject({ complemento: '', pontoReferencia: '' });
   });
+
+  it('número gravado fora do formato volta vazio para corrigir; S/N e dígitos ficam', () => {
+    expect(comEnderecoGuardado(delivery, { ...guardado, numero: '12-B' }, 0).campos.numero).toBe('');
+    expect(comEnderecoGuardado(delivery, { ...guardado, numero: 'S/N' }, 0).campos.numero).toBe('S/N');
+  });
 });
 
 describe('taxaDaEntrega', () => {
@@ -176,8 +181,16 @@ describe('entregaEscolhida', () => {
 
     expect(resultado).toEqual({
       sucesso: false,
-      erros: { campos: expect.objectContaining({ numero: 'Informe o número.', bairro: 'Informe o bairro.' }) },
+      erros: { campos: expect.objectContaining({ numero: 'Informe o número só com dígitos, ou marque "Sem número".', bairro: 'Informe o bairro.' }) },
     });
+  });
+
+  it('"Sem número" vai como S/N e número com letras é recusado', () => {
+    const semNumero = { ...completo, campos: { ...completo.campos, numero: 'S/N' } };
+    const comLetras = { ...completo, campos: { ...completo.campos, numero: '12-B' } };
+
+    expect(entregaEscolhida(semNumero)).toMatchObject({ sucesso: true, entrega: { endereco: { numero: 'S/N' } } });
+    expect(entregaEscolhida(comLetras)).toMatchObject({ sucesso: false });
   });
 
   it('sem tipo escolhido pede a escolha', () => {

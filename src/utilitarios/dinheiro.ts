@@ -15,15 +15,6 @@ export function centavosEmTextoReais(centavos: number): string {
   return `${Math.trunc(centavos / 100)},${String(centavos % 100).padStart(2, '0')}`;
 }
 
-/**
- * O que foi digitado no campo de preço, reduzido ao que ele aceita: dígitos e uma vírgula
- * com até dois decimais. O ponto vale como vírgula. Assim todo texto do campo vira centavos.
- */
-export function limparTextoReais(digitado: string): string {
-  const [inteiro, ...decimais] = digitado.replaceAll('.', ',').replace(/[^\d,]/gu, '').split(',');
-  return decimais.length === 0 ? inteiro : `${inteiro},${decimais.join('').slice(0, 2)}`;
-}
-
 /** Texto do campo de preço (já limpo) em centavos inteiros; vazio é zero. */
 export function reaisParaCentavos(texto: string): number {
   const [inteiro, decimais = ''] = texto.split(',');

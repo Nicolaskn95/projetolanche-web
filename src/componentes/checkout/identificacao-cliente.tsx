@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { RegistroCliente } from '@/checkout/registro-cliente';
 import { ESTILO_ACAO_LOJA } from '@/componentes/cardapio/estilos-loja';
+import { CampoTelefone } from '@/componentes/base/campo-mascarado';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { clientePedidoEntradaSchema, type ClientePedidoEntrada } from '@/contratos';
 import { errosDaValidacao, SEM_ERROS } from '@/utilitarios/erros-formulario';
@@ -72,15 +73,11 @@ export function IdentificacaoCliente({ registro, aoMudar }: PropriedadesIdentifi
         onChange={(evento) => setNome(evento.target.value)}
         erro={erros.campos.nome}
       />
-      <CampoTexto
+      <CampoTelefone
         rotulo="WhatsApp"
         nome="whatsapp"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel-national"
-        placeholder="(11) 98765-4321"
-        value={whatsapp}
-        onChange={(evento) => setWhatsapp(evento.target.value)}
+        valor={whatsapp}
+        aoMudar={setWhatsapp}
         erro={erros.campos.whatsapp}
       />
       <button type="submit" className={`${ESTILO_ACAO_LOJA} self-stretch md:self-start`}>

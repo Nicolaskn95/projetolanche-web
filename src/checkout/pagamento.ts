@@ -9,7 +9,7 @@ import { errosDaValidacao, type ErrosFormulario } from '@/utilitarios/erros-form
 
 export interface EstadoPagamento {
   readonly forma: FormaPagamento | null;
-  /** "Troco para" como o campo mostra (já limpo por `limparTextoReais`); vazio é sem troco. */
+  /** "Troco para" como o campo mostra (texto de reais, ex. `12,34`); vazio é sem troco. */
   readonly trocoPara: string;
 }
 

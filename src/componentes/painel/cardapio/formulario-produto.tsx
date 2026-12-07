@@ -6,11 +6,11 @@ import type { Categoria, GrupoOpcoes, Produto, SalvarProdutoEntrada } from '@/co
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
 import { CampoSelecao } from '@/componentes/base/campo-selecao';
+import { CampoDinheiro } from '@/componentes/base/campo-mascarado';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { CampoTextoLongo } from '@/componentes/base/campo-texto-longo';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
 import { useSessao } from '@/sessao/provedor-sessao';
-import { limparTextoReais } from '@/utilitarios/dinheiro';
 import {
   CAMPOS_DO_PRODUTO,
   entradaDoProduto,
@@ -87,15 +87,12 @@ export function FormularioProduto({
           onChange={(evento) => mudar({ ...rascunho, nome: evento.target.value })}
           erro={erros.campos.nome}
         />
-        <CampoTexto
+        <CampoDinheiro
           rotulo="Preço (R$)"
           nome="preco"
           required
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0,00"
-          value={rascunho.preco}
-          onChange={(evento) => mudar({ ...rascunho, preco: limparTextoReais(evento.target.value) })}
+          valor={rascunho.preco}
+          aoMudar={(texto) => mudar({ ...rascunho, preco: texto })}
           erro={erros.campos.preco}
         />
       </div>
