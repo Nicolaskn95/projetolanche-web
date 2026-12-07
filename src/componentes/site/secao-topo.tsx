@@ -24,13 +24,13 @@ export function SecaoTopo() {
           <div className="flex flex-col gap-3 pt-2 sm:flex-row">
             <LinkBotao
               href="/painel/cadastro"
-              className="bg-site-cobalto text-white hover:bg-site-eletrico"
+              variante="site"
             >
               Criar a conta da loja
             </LinkBotao>
             <LinkBotao
               href="/painel/entrar"
-              variante="secundario"
+              variante="siteContorno"
               className="border-white/30 bg-transparent text-white hover:border-site-pessego hover:bg-white/10"
             >
               Entrar

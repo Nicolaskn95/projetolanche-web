@@ -28,6 +28,7 @@ Terceira candidata à 1.0.0: pedidos do dono de 06/12 e as lacunas fechadas no l
 - O aviso, o som e a lista do cancelamento automático não reagiam ao evento: a conexão única do painel não repassava `pedido:cancelado_automaticamente`.
 - O ícone do botão do som sumia (largura zero).
 - `apple-icon.png` e `manifest.webmanifest` respondiam 404 pela regra de slug do proxy.
+- Botões da página inicial sem o cobalto do site: as cores do botão do tema venciam, e no tema escuro "Criar a conta da loja" ficava ilegível no cabeçalho. Agora usam variantes próprias (`site`, `siteContorno`).
 
 ## [1.0.0-rc.2] - 2026-12-05
 

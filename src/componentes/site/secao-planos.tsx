@@ -51,7 +51,8 @@ export function SecaoPlanos() {
           <div className="mt-8">
             <LinkBotao
               href="/painel/cadastro"
-              className="w-full bg-site-cobalto text-white hover:bg-site-eletrico sm:w-auto"
+              variante="site"
+              className="w-full sm:w-auto"
             >
               Criar a conta da loja
             </LinkBotao>

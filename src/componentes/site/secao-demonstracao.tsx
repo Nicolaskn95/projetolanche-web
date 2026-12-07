@@ -23,14 +23,14 @@ export function SecaoDemonstracao() {
             {/* TEXTO PROVISÓRIO: substituir slug quando a loja de demonstração existir */}
             <LinkBotao
               href="/lanchonete-exemplo"
-              variante="secundario"
+              variante="siteContorno"
               className="border-site-cinza-borda bg-site-fundo text-site-texto hover:border-site-cobalto hover:bg-site-cinza-claro/40"
             >
               Ver cardápio de exemplo
             </LinkBotao>
             <LinkBotao
               href="/painel/cadastro"
-              className="bg-site-cobalto text-white hover:bg-site-eletrico"
+              variante="site"
             >
               Criar a conta da loja
             </LinkBotao>

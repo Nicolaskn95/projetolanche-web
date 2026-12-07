@@ -39,4 +39,22 @@ describe('Botao', () => {
     expect(screen.getByRole('button', { name: 'Primário' })).toHaveClass('bg-texto');
     expect(screen.getByRole('button', { name: 'Secundário' })).not.toHaveClass('bg-texto');
   });
+
+  it('as variantes da página inicial não levam as cores do tema da plataforma', () => {
+    render(
+      <>
+        <Botao variante="site">Site</Botao>
+        <Botao variante="siteContorno" className="bg-site-fundo text-site-texto">
+          Contorno
+        </Botao>
+      </>,
+    );
+
+    const site = screen.getByRole('button', { name: 'Site' });
+    expect(site).toHaveClass('bg-site-cobalto', 'text-white');
+    for (const classe of ['bg-texto', 'text-fundo']) expect(site).not.toHaveClass(classe);
+    const contorno = screen.getByRole('button', { name: 'Contorno' });
+    expect(contorno).toHaveClass('border', 'bg-site-fundo', 'text-site-texto');
+    for (const classe of ['bg-superficie', 'text-texto', 'border-borda']) expect(contorno).not.toHaveClass(classe);
+  });
 });

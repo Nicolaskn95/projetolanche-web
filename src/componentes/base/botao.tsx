@@ -13,6 +13,13 @@ const ESTILO_POR_VARIANTE = {
     'border border-borda bg-superficie text-texto hover:border-texto-suave hover:bg-fundo active:bg-borda/40',
   /** Ação que não se desfaz, como confirmar uma exclusão. */
   perigo: 'bg-erro text-fundo hover:opacity-85 active:opacity-75',
+  /** Ação principal da página inicial: cobalto do site, igual nos temas claro e escuro. */
+  site: 'bg-site-cobalto text-white hover:bg-site-eletrico active:opacity-75',
+  /**
+   * Botão de contorno da página inicial: só a borda; as cores vêm do `className` de cada seção,
+   * sem disputar com as cores do tema da plataforma.
+   */
+  siteContorno: 'border',
 } as const;
 
 type VarianteBotao = keyof typeof ESTILO_POR_VARIANTE;

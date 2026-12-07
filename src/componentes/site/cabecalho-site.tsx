@@ -37,14 +37,15 @@ export function CabecalhoSite() {
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <LinkBotao
             href="/painel/entrar"
-            variante="secundario"
+            variante="siteContorno"
             className="min-h-10 border-site-cinza-borda bg-site-superficie px-4 text-sm text-site-texto hover:border-site-cobalto hover:bg-site-cinza-claro/40"
           >
             Entrar
           </LinkBotao>
           <LinkBotao
             href="/painel/cadastro"
-            className="min-h-10 bg-site-cobalto px-4 text-sm text-white hover:bg-site-eletrico"
+            variante="site"
+            className="min-h-10 px-4 text-sm"
           >
             Criar a conta da loja
           </LinkBotao>
