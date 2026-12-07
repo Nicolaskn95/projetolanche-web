@@ -34,7 +34,7 @@ export function BotaoSom({ ligado, aoAlternar }: { readonly ligado: boolean; rea
         onClick={aoAlternar}
         className="size-12 px-0"
       >
-        <svg aria-hidden="true" viewBox="0 0 20 20" className="size-6 fill-current">
+        <svg aria-hidden="true" viewBox="0 0 20 20" className="size-6 shrink-0 fill-current">
           <path d="M9.4 3.2a.75.75 0 0 1 1.1.66v12.28a.75.75 0 0 1-1.1.66L5.3 14H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h2.3l4.1-2.8Z" />
           {ligado ? (
             <path d="M13.5 6.3a.75.75 0 0 1 1.06.04 5.5 5.5 0 0 1 0 7.32.75.75 0 1 1-1.1-1.02 4 4 0 0 0 0-5.28.75.75 0 0 1 .04-1.06Z" />
