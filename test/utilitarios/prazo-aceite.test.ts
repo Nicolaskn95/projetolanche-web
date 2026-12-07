@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FaixasAceite, PedidoPainel } from '@/contratos';
-import { situacaoDoAceite } from '@/utilitarios/prazo-aceite';
+import { minutosDaFaixa, situacaoDoAceite } from '@/utilitarios/prazo-aceite';
 
 import { pedidoPainelNovo } from '../apoio/pedidos';
 
@@ -79,5 +79,17 @@ describe('situacaoDoAceite', () => {
     const emPreparo = { ...pedidoComPrazo(15), status: 'em_preparo' } as const;
 
     expect(situacaoDoAceite(emPreparo, faixas, INICIO + 14 * MIN)).toEqual({ faixa: 'normal', aviso: null });
+  });
+});
+
+describe('minutosDaFaixa', () => {
+  it.each([
+    [15, 20, '3'],
+    [15, 40, '6'],
+    [7, 20, '1,4'],
+    [60, 99, '59,4'],
+    [5, 0, '0'],
+  ])('prazo de %i min a %i%% começa aos %s min', (prazo, percentual, esperado) => {
+    expect(minutosDaFaixa(prazo, percentual)).toBe(esperado);
   });
 });

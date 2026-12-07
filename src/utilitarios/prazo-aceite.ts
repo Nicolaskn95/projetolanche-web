@@ -42,3 +42,9 @@ export function situacaoDoAceite(
   }
   return NORMAL;
 }
+
+/** Quando a faixa começa, em minutos para o prazo da loja, com até uma casa (vírgula): 15 min a 20% = "3". */
+export function minutosDaFaixa(prazoMinutos: number, percentual: number): string {
+  const minutos = Math.round((prazoMinutos * percentual) / 10) / 10;
+  return minutos.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+}

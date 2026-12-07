@@ -1,17 +1,21 @@
 import {
   type AtualizarCorPrincipalEntrada,
   type AtualizarDadosLojaEntrada,
+  type AtualizarFaixasAceiteEntrada,
   type AtualizarEstiloCabecalhoEntrada,
   type AtualizarHorariosLojaEntrada,
   type AtualizarPadraoFundoEntrada,
+  type AtualizarPrazoAceiteEntrada,
   type AtualizarRegrasPedidoEntrada,
   type DefinirLojaPausadaEntrada,
   type LojaPainel,
   rotaAtualizarCorPrincipal,
   rotaAtualizarDadosLoja,
   rotaAtualizarEstiloCabecalho,
+  rotaAtualizarFaixasAceite,
   rotaAtualizarHorariosLoja,
   rotaAtualizarPadraoFundo,
+  rotaAtualizarPrazoAceite,
   rotaAtualizarRegrasPedido,
   rotaDefinirLojaPausada,
   rotaEnviarCapa,
@@ -68,6 +72,14 @@ export const definirLojaPausada = salvarParteDaLoja<DefinirLojaPausadaEntrada>(r
 /** `PUT /api/painel/loja/regras-pedido`: pedido mínimo e tempos estimados (RF25). */
 export const atualizarRegrasPedido =
   salvarParteDaLoja<AtualizarRegrasPedidoEntrada>(rotaAtualizarRegrasPedido);
+
+/** `PUT /api/painel/loja/prazo-aceite`: prazo para aceitar um pedido novo, de 5 a 60 min (RF37). */
+export const atualizarPrazoAceite =
+  salvarParteDaLoja<AtualizarPrazoAceiteEntrada>(rotaAtualizarPrazoAceite);
+
+/** `PUT /api/painel/loja/faixas-aceite`: início do amarelo e do vermelho da coluna Novo (item 14). */
+export const atualizarFaixasAceite =
+  salvarParteDaLoja<AtualizarFaixasAceiteEntrada>(rotaAtualizarFaixasAceite);
 
 /** Rota que envia uma imagem em `multipart/form-data` e devolve a loja inteira. */
 type RotaImagemDaLoja = typeof rotaEnviarLogo | typeof rotaEnviarCapa;

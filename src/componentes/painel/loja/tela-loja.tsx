@@ -7,11 +7,13 @@ import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { CartaoPausa } from './cartao-pausa';
 import { FormularioDadosLoja } from './formulario-dados-loja';
+import { FormularioFaixasAceite } from './formulario-faixas-aceite';
 import { FormularioHorariosLoja } from './formulario-horarios-loja';
+import { FormularioPrazoAceite } from './formulario-prazo-aceite';
 import { FormularioRegrasPedido } from './formulario-regras-pedido';
 
 /**
- * A loja da sessão: pausa (RF24), regras de pedido (RF25), dados e horários (RF23). Busca a
+ * A loja da sessão: pausa (RF24), regras de pedido (RF25), prazo de aceite (RF37) e alertas do Novo, dados e horários (RF23). Busca a
  * loja ao abrir; cada parte salva sozinha e a resposta de cada uma vira a loja da tela, para
  * o aviso de loja sem endereço (E2-9) e a pausa mostrarem o estado salvo.
  */
@@ -41,6 +43,8 @@ export function TelaLoja() {
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
               <div className="flex flex-col gap-6 lg:gap-8">
                 <FormularioRegrasPedido loja={loja} aoSalvar={trocarLoja} />
+                <FormularioPrazoAceite loja={loja} aoSalvar={trocarLoja} />
+                <FormularioFaixasAceite loja={loja} aoSalvar={trocarLoja} />
                 <FormularioDadosLoja loja={loja} aoSalvar={trocarLoja} />
               </div>
               <FormularioHorariosLoja inicial={loja.horarios} />

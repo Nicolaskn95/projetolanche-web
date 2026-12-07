@@ -4,7 +4,9 @@ import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
 import {
   atualizarCorPrincipal,
   atualizarDadosLoja,
+  atualizarFaixasAceite,
   atualizarHorariosLoja,
+  atualizarPrazoAceite,
   atualizarRegrasPedido,
   definirLojaPausada,
   enviarLogo,
@@ -24,6 +26,8 @@ const entradaRegras = {
   tempoEstimadoEntregaMinutos: 45,
   tempoEstimadoRetiradaMinutos: null,
 };
+const entradaPrazo = { prazoAceiteMinutos: 20 };
+const entradaFaixas = { faixasAceite: { percentualAmarelo: 10, percentualVermelho: 50 } };
 const logo = new File(['webp'], 'logo.webp', { type: 'image/webp' });
 
 const servicos = [
@@ -68,6 +72,20 @@ const servicos = [
     metodo: 'PUT',
     caminho: '/api/painel/loja/regras-pedido',
     corpoEnviado: entradaRegras,
+  },
+  {
+    nome: 'atualizarPrazoAceite',
+    chamar: () => atualizarPrazoAceite('token-acesso', entradaPrazo),
+    metodo: 'PUT',
+    caminho: '/api/painel/loja/prazo-aceite',
+    corpoEnviado: entradaPrazo,
+  },
+  {
+    nome: 'atualizarFaixasAceite',
+    chamar: () => atualizarFaixasAceite('token-acesso', entradaFaixas),
+    metodo: 'PUT',
+    caminho: '/api/painel/loja/faixas-aceite',
+    corpoEnviado: entradaFaixas,
   },
 ] as const;
 
