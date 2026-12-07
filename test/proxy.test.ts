@@ -2,7 +2,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { proxy } from '@/proxy';
+import { config, proxy } from '@/proxy';
 import { CAMINHO_NAO_ENCONTRADO } from '@/utilitarios/classificar-caminho';
 
 const ORIGEM = 'http://localhost:3000';
@@ -13,6 +13,21 @@ function responder(caminho: string, cabecalhos: Record<string, string> = {}) {
 }
 
 const PEDE_MARKDOWN = { accept: 'text/markdown' };
+
+describe('caminhos que o proxy nem recebe (config.matcher)', () => {
+  const passaPeloProxy = (caminho: string) => new RegExp(`^${config.matcher[0]}$`).test(caminho);
+
+  it.each(['/favicon.ico', '/apple-icon.png', '/manifest.webmanifest', '/_next/static/x.js'])(
+    '%s é servido direto pelo Next.js',
+    (caminho) => {
+      expect(passaPeloProxy(caminho)).toBe(false);
+    },
+  );
+
+  it.each(['/', '/loja1', '/apple-icon.png.md', '/x/manifest.webmanifest'])('%s passa pelo proxy', (caminho) => {
+    expect(passaPeloProxy(caminho)).toBe(true);
+  });
+});
 
 describe('proxy', () => {
   it.each(['/', '/painel', '/admin', '/loja1', '/loja1/x'])(

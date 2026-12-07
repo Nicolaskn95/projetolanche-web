@@ -43,6 +43,9 @@ function proxyComMarkdown(requisicao: NextRequest) {
 }
 
 export const config = {
-  // Arquivos internos do Next.js e o ícone não passam pelo proxy.
-  matcher: ["/((?!_next/|__nextjs|favicon\\.ico$).*)"],
+  // Arquivos internos do Next.js e os ícones e o manifesto da raiz (F69) não passam pelo proxy:
+  // com ponto no nome, cairiam na regra de slug e virariam 404.
+  matcher: [
+    "/((?!_next/|__nextjs|favicon\\.ico$|apple-icon\\.png$|manifest\\.webmanifest$).*)",
+  ],
 };
