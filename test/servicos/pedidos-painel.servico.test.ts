@@ -4,6 +4,7 @@ import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
 import {
   avancarStatusPedido,
   cancelarPedidoLoja,
+  listarCanceladosAutomaticamente,
   listarEstornosPix,
   listarPedidosPainel,
   recusarPedido,
@@ -34,6 +35,15 @@ const servicos = [
     foraDoContrato: { pedidos: [{ ...pedidoPainelNovo, total: 4.5 }] },
     metodo: 'GET',
     caminho: '/api/painel/pedidos/estornos-pix',
+    corpoEnviado: undefined,
+  },
+  {
+    nome: 'listarCanceladosAutomaticamente',
+    chamar: () => listarCanceladosAutomaticamente('token-acesso'),
+    resposta: { pedidos: [{ ...pedidoPainelNovo, status: 'cancelado', origemCancelamento: 'falta_resposta' }] },
+    foraDoContrato: { pedidos: [{ ...pedidoPainelNovo, origemCancelamento: 'outra' }] },
+    metodo: 'GET',
+    caminho: '/api/painel/pedidos/cancelados-automaticamente',
     corpoEnviado: undefined,
   },
   {

@@ -9,7 +9,7 @@ import { ProvedorSessao } from '@/sessao/provedor-sessao';
 
 import { chamadaFeita, configurarBaseApi, type RespostaSimulada, simularRespostasApi } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
-import { pedidoPainelComEstorno, pedidoPainelNovo, pedidoPainelPixPago } from '../../../apoio/pedidos';
+import { pedidoPainelComEstorno, pedidoPainelNovo, pedidoPainelPixPago, respostasAuxiliaresDoKanban } from '../../../apoio/pedidos';
 import { ultimoSocket } from '../../../apoio/tempo-real';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
@@ -21,7 +21,7 @@ const pendente: PedidoPainel = { ...pedidoPainelComEstorno('estorno_pendente', '
 const falhou: PedidoPainel = { ...pedidoPainelComEstorno('estorno_falhou'), id: '65f1a2b3c4d5e6f708193c31', numero: 31 };
 
 async function abrirTela(estornos: readonly PedidoPainel[], pedidos: readonly PedidoPainel[] = [], ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], [200, { pedidos: estornos }], ...depois);
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], ...respostasAuxiliaresDoKanban(estornos), ...depois);
   render(
     <ProvedorSessao>
       <CascaPainel>
@@ -94,20 +94,20 @@ describe('TelaPedidos: lista Estornos de hoje', () => {
     const fetchSimulado = await abrirTela(
       [],
       [],
-      [200, { pedidos: [falhou] }],
+      ...respostasAuxiliaresDoKanban([falhou]),
       [200, { pedidos: [pedidoPainelNovo] }],
     );
 
     ultimoSocket().simularConexao();
 
     await within(await screen.findByRole('dialog', { name: 'Estornos de hoje' })).findByText('Estorno não realizado');
-    expect(caminho(fetchSimulado, 3)).toBe('/api/painel/pedidos/estornos-pix');
-    expect(caminho(fetchSimulado, 4)).toBe('/api/painel/pedidos');
+    expect(caminho(fetchSimulado, 5)).toBe('/api/painel/pedidos/estornos-pix');
+    expect(caminho(fetchSimulado, 8)).toBe('/api/painel/pedidos');
     expect(screen.getByRole('listitem', { name: 'Pedido #12' })).toBeInTheDocument();
   });
 
   it('se a lista de estornos não abrir, o Kanban continua e dá para tentar de novo', async () => {
-    simularRespostasApi([200, sessaoLojista], [200, { pedidos: [pedidoPainelNovo] }], [500, respostaErro('ERRO_INTERNO')], [200, { pedidos: [falhou] }]);
+    simularRespostasApi([200, sessaoLojista], [200, { pedidos: [pedidoPainelNovo] }], [500, respostaErro('ERRO_INTERNO')], ...respostasAuxiliaresDoKanban().slice(1), [200, { pedidos: [falhou] }]);
     render(
       <ProvedorSessao>
         <CascaPainel>
@@ -131,7 +131,7 @@ describe('TelaPedidos: modal de Estornos de hoje (item 15)', () => {
   });
 
   async function abrirSemModal(estornos: readonly PedidoPainel[]) {
-    simularRespostasApi([200, sessaoLojista], [200, { pedidos: [pedidoPainelNovo] }], [200, { pedidos: estornos }]);
+    simularRespostasApi([200, sessaoLojista], [200, { pedidos: [pedidoPainelNovo] }], ...respostasAuxiliaresDoKanban(estornos));
     render(
       <ProvedorSessao>
         <CascaPainel>
@@ -237,13 +237,13 @@ describe('TelaPedidos: estorno em tempo real', () => {
   });
 
   it('carga fora do esquema é descartada e a tela relê as duas rotas', async () => {
-    const fetchSimulado = await abrirTela([], [], [200, { pedidos: [falhou] }], [200, { pedidos: [] }]);
+    const fetchSimulado = await abrirTela([], [], ...respostasAuxiliaresDoKanban([falhou]), [200, { pedidos: [] }]);
 
     ultimoSocket().simularEvento('pedido:atualizado', { pedido: { ...falhou, total: -1 } });
 
     expect(await within(lista()).findByText('Estorno não realizado')).toBeInTheDocument();
-    expect(caminho(fetchSimulado, 3)).toBe('/api/painel/pedidos/estornos-pix');
-    expect(caminho(fetchSimulado, 4)).toBe('/api/painel/pedidos');
+    expect(caminho(fetchSimulado, 5)).toBe('/api/painel/pedidos/estornos-pix');
+    expect(caminho(fetchSimulado, 8)).toBe('/api/painel/pedidos');
     expect(screen.queryByRole('button', { name: /Fechar aviso/u })).toBeNull();
   });
 

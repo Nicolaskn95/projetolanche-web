@@ -3,20 +3,28 @@
 import { type KeyboardEvent, useId, useState } from 'react';
 
 import { AvisoErro } from '@/componentes/base/aviso-erro';
-import type { ListaPedidosPainel } from '@/contratos';
+import type { ListaPedidosPainel, PedidoPainel } from '@/contratos';
 import { type Foco, useAcoesPedidos } from '@/ganchos/use-acoes-pedidos';
 import { useTelaLarga } from '@/ganchos/use-tela-larga';
+import { useAgora } from '@/ganchos/use-agora';
+import { useCanceladosAutomaticamente } from '@/ganchos/use-cancelados-automaticamente';
 import { useEstornosPix } from '@/ganchos/use-estornos-pix';
+import { useFaixasAceite } from '@/ganchos/use-faixas-aceite';
 import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
 import { listarPedidosPainel } from '@/servicos/pedidos-painel.servico';
 import { useAlertaSonoro } from '@/tempo-real/use-alerta-sonoro';
 import { useTempoRealPainel } from '@/tempo-real/use-tempo-real-painel';
 import { type ColunaComPedidos, colunasDoKanban } from '@/utilitarios/pedidos-kanban';
+import { type SituacaoDoAceite, situacaoDoAceite } from '@/utilitarios/prazo-aceite';
 
 import { TelaDoPainel } from '../tela-do-painel';
 import { AtivarSom, BotaoSom } from './ativar-som';
+import { CanceladosAutomaticamente } from './cancelados-automaticamente';
 import { CartaoPedido } from './cartao-pedido';
 import { AvisosDeEstorno, EstornosDeHoje } from './estornos-de-hoje';
+
+/** O relógio das faixas do Novo: recalcula a cada 15 s, sem pedir nada à API. */
+const INTERVALO_DO_RELOGIO_MS = 15_000;
 
 function focarAoAparecer(elemento: HTMLElement | null) {
   elemento?.focus();
@@ -30,6 +38,8 @@ interface PropriedadesColuna {
   readonly coluna: ColunaComPedidos;
   readonly foco: Foco | null;
   readonly acoesDoKanban: ReturnType<typeof useAcoesPedidos>;
+  /** A faixa de cada cartão da coluna Novo (item 14). */
+  readonly aceiteDe: (pedido: PedidoPainel) => SituacaoDoAceite;
   /** No celular a coluna vive dentro de uma aba: o título já está na aba, com a contagem. */
   readonly emAba?: boolean;
 }
@@ -38,7 +48,7 @@ interface PropriedadesColuna {
  * Uma coluna do Kanban: o título com a contagem e os cartões na ordem da API. A coluna Novo fica
  * em destaque, porque é a que pede alguém agora.
  */
-function Coluna({ coluna, foco, acoesDoKanban, emAba }: PropriedadesColuna) {
+function Coluna({ coluna, foco, acoesDoKanban, aceiteDe, emAba }: PropriedadesColuna) {
   const idTitulo = useId();
   const { ocupado, aviso, avancar, encerrar } = acoesDoKanban;
   const focarTitulo = foco !== null && 'colunaId' in foco && foco.colunaId === coluna.id;
@@ -70,6 +80,7 @@ function Coluna({ coluna, foco, acoesDoKanban, emAba }: PropriedadesColuna) {
             <CartaoPedido
               key={pedido.id}
               pedido={pedido}
+              aceite={aceiteDe(pedido)}
               ocupado={ocupado}
               erro={aviso.erro}
               focar={foco !== null && 'pedidoId' in foco && foco.pedidoId === pedido.id}
@@ -98,7 +109,7 @@ function indiceDaSeta(tecla: string, atual: number, total: number): number | nul
  * O Kanban no celular (item 5 da rc.3): uma aba por coluna de `COLUNAS_KANBAN`, com a quantidade
  * de pedidos, e uma coluna por vez. A aba aberta é guardada pelo id da coluna.
  */
-function ColunasEmAbas({ colunas, foco, acoesDoKanban }: { readonly colunas: readonly ColunaComPedidos[]; readonly foco: Foco | null; readonly acoesDoKanban: ReturnType<typeof useAcoesPedidos> }) {
+function ColunasEmAbas({ colunas, ...resto }: Omit<PropriedadesColuna, 'coluna' | 'emAba'> & { readonly colunas: readonly ColunaComPedidos[] }) {
   const prefixo = useId();
   const [abertaId, setAbertaId] = useState(colunas[0].id);
   const indice = Math.max(0, colunas.findIndex((coluna) => coluna.id === abertaId));
@@ -135,7 +146,7 @@ function ColunasEmAbas({ colunas, foco, acoesDoKanban }: { readonly colunas: rea
         ))}
       </div>
       <div role="tabpanel" id={`${prefixo}-painel`} aria-labelledby={`${prefixo}-aba-${aberta.id}`}>
-        <Coluna coluna={aberta} foco={foco} acoesDoKanban={acoesDoKanban} emAba />
+        <Coluna coluna={aberta} {...resto} emAba />
       </div>
     </div>
   );
@@ -150,14 +161,23 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
   const estornos = useEstornosPix();
   const acoesDoKanban = useAcoesPedidos(acoes, estornos.registrar);
   const alerta = useAlertaSonoro();
-  useTempoRealPainel(acoes, alerta.tocar, estornos);
+  const cancelados = useCanceladosAutomaticamente(alerta.tocarCancelamento);
+  const { faixas, recarregar: recarregarFaixas } = useFaixasAceite();
+  useTempoRealPainel(acoes, alerta.tocar, { estornos, cancelados, loja: { recarregar: recarregarFaixas } });
+  const agora = useAgora(INTERVALO_DO_RELOGIO_MS);
   const { aviso, foco } = acoesDoKanban;
   const larga = useTelaLarga();
   const colunas = colunasDoKanban(lista.pedidos);
+  const propriedadesDasColunas = { foco, acoesDoKanban, aceiteDe: (pedido: PedidoPainel) => situacaoDoAceite(pedido, faixas, agora) };
+  const avisos = [...estornos.avisos, ...cancelados.avisos];
+  function fecharAviso(texto: string) {
+    estornos.fecharAviso(texto);
+    cancelados.fecharAviso(texto);
+  }
   return (
     <div className="flex flex-col gap-4">
       {alerta.ativo ? <BotaoSom ligado={alerta.ligado} aoAlternar={alerta.alternar} /> : <AtivarSom aoAtivar={alerta.ativar} />}
-      <AvisosDeEstorno avisos={estornos.avisos} aoFechar={estornos.fecharAviso} />
+      <AvisosDeEstorno avisos={avisos} aoFechar={fecharAviso} />
       <AvisoErro mensagem={aviso.erro} />
       <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
         {aviso.anuncio}
@@ -165,13 +185,16 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
       {larga ? (
         <div className="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8 xl:mx-0 xl:grid xl:grid-cols-[repeat(5,minmax(0,1fr))] xl:overflow-visible xl:px-0">
           {colunas.map((coluna) => (
-            <Coluna key={coluna.id} coluna={coluna} foco={foco} acoesDoKanban={acoesDoKanban} />
+            <Coluna key={coluna.id} coluna={coluna} {...propriedadesDasColunas} />
           ))}
         </div>
       ) : (
-        <ColunasEmAbas colunas={colunas} foco={foco} acoesDoKanban={acoesDoKanban} />
+        <ColunasEmAbas colunas={colunas} {...propriedadesDasColunas} />
       )}
-      <EstornosDeHoje estado={estornos.estado} aoTentarDeNovo={estornos.tentarDeNovo} />
+      <div className="flex flex-wrap gap-3">
+        <EstornosDeHoje estado={estornos.estado} aoTentarDeNovo={estornos.tentarDeNovo} />
+        <CanceladosAutomaticamente estado={cancelados.estado} aoTentarDeNovo={cancelados.tentarDeNovo} />
+      </div>
     </div>
   );
 }

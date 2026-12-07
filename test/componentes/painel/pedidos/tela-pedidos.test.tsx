@@ -16,14 +16,14 @@ import {
 } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
 import { entregadorJoao, entregadorPedro } from '../../../apoio/entregas';
-import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo, pedidoPainelPixPago } from '../../../apoio/pedidos';
+import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo, pedidoPainelPixPago, respostasAuxiliaresDoKanban } from '../../../apoio/pedidos';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
 /* Kanban de pedidos em /painel/pedidos (RF09, RF26, seção 5.1). */
 
 async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], [200, { pedidos: [] }], ...depois);
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { pedidos }], ...respostasAuxiliaresDoKanban(), ...depois);
   render(
     <ProvedorSessao>
       <CascaPainel>
@@ -189,7 +189,7 @@ describe('TelaPedidos: avançar', () => {
     await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
 
     expect(await screen.findByText('Pedido #12 foi para Confirmado.')).toBeInTheDocument();
-    expect(envio(fetchSimulado, 3)).toEqual({
+    expect(envio(fetchSimulado, 5)).toEqual({
       caminho: `/api/painel/pedidos/${pedidoPainelNovo.id}/status`,
       metodo: 'POST',
       corpo: { status: 'confirmado' },
@@ -213,7 +213,7 @@ describe('TelaPedidos: avançar', () => {
     await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('O pedido já está Confirmado.');
-    expect(envio(fetchSimulado, 4)).toMatchObject({ caminho: '/api/painel/pedidos', metodo: 'GET' });
+    expect(envio(fetchSimulado, 6)).toMatchObject({ caminho: '/api/painel/pedidos', metodo: 'GET' });
     await vi.waitFor(() => expect(numerosNaColuna('Confirmado')).toEqual(['Pedido #12']));
   });
 
@@ -223,7 +223,7 @@ describe('TelaPedidos: avançar', () => {
     await userEvent.click(within(cartao(12)).getByRole('button', { name: 'Marcar como Confirmado' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível concluir agora.');
-    expect(fetchSimulado).toHaveBeenCalledTimes(4);
+    expect(fetchSimulado).toHaveBeenCalledTimes(6);
     expect(numerosNaColuna('Novo')).toEqual(['Pedido #12']);
   });
 
@@ -265,7 +265,7 @@ describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
 
     expect(dialogo.getByText('Informe o motivo para o cliente.')).toBeInTheDocument();
     expect(dialogo.getByLabelText('Motivo')).toHaveFocus();
-    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    expect(fetchSimulado).toHaveBeenCalledTimes(5);
     expect(dialogo.getByLabelText('Motivo')).toHaveAttribute('maxlength', '200');
   });
 
@@ -282,7 +282,7 @@ describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Recusar pedido' }));
 
     expect(await screen.findByText('Pedido #12 foi recusado.')).toBeInTheDocument();
-    expect(envio(fetchSimulado, 3)).toEqual({
+    expect(envio(fetchSimulado, 5)).toEqual({
       caminho: `/api/painel/pedidos/${pedidoPainelNovo.id}/recusa`,
       metodo: 'POST',
       corpo: { motivo: 'Acabou o pão.' },
@@ -305,7 +305,7 @@ describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Cancelar pedido' }));
 
     expect(await screen.findByText('Pedido #13 foi cancelado.')).toBeInTheDocument();
-    expect(envio(fetchSimulado, 3)).toEqual({
+    expect(envio(fetchSimulado, 5)).toEqual({
       caminho: `/api/painel/pedidos/${pedidoPainelEmPreparo.id}/cancelamento`,
       metodo: 'POST',
       corpo: { motivo: 'Motoboy não apareceu.' },
@@ -351,7 +351,7 @@ describe('TelaPedidos: recusar e cancelar com motivo (RF26)', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Voltar' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    expect(fetchSimulado).toHaveBeenCalledTimes(5);
   });
 });
 
@@ -516,15 +516,15 @@ describe('TelaPedidos: despacho com entregador (RF28)', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Escolha um entregador ou selecione "Sem entregador".');
     expect(radioJoao).toHaveFocus();
-    expect(fetchSimulado).toHaveBeenCalledTimes(4);
+    expect(fetchSimulado).toHaveBeenCalledTimes(6);
 
     await userEvent.click(radioJoao);
     expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
 
     expect(await screen.findByText('Pedido #13 foi para Saiu para Entrega.')).toBeInTheDocument();
-    expect(envio(fetchSimulado, 3)).toEqual({ caminho: '/api/painel/entregadores', metodo: 'GET', corpo: undefined });
-    expect(envio(fetchSimulado, 4)).toEqual({
+    expect(envio(fetchSimulado, 5)).toEqual({ caminho: '/api/painel/entregadores', metodo: 'GET', corpo: undefined });
+    expect(envio(fetchSimulado, 6)).toEqual({
       caminho: `/api/painel/pedidos/${pedidoPainelEmPreparo.id}/status`,
       metodo: 'POST',
       corpo: { status: 'saiu_para_entrega', entregadorId: entregadorJoao.id },
@@ -555,7 +555,7 @@ describe('TelaPedidos: despacho com entregador (RF28)', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
 
     expect(await screen.findByText('Pedido #13 foi para Saiu para Entrega.')).toBeInTheDocument();
-    expect(envio(fetchSimulado, 4).corpo).toEqual({ status: 'saiu_para_entrega', entregadorId: null });
+    expect(envio(fetchSimulado, 6).corpo).toEqual({ status: 'saiu_para_entrega', entregadorId: null });
     expect(numerosNaColuna('Saiu / Pronto')).toEqual(['Pedido #13']);
     expect(within(cartao(13)).queryByText(/^Entregador:/u)).toBeNull();
   });
@@ -583,7 +583,7 @@ describe('TelaPedidos: despacho com entregador (RF28)', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
 
     expect(await screen.findByText('Pedido #13 foi para Saiu para Entrega.')).toBeInTheDocument();
-    expect(envio(fetchSimulado, 4).corpo).toEqual({ status: 'saiu_para_entrega', entregadorId: null });
+    expect(envio(fetchSimulado, 6).corpo).toEqual({ status: 'saiu_para_entrega', entregadorId: null });
   });
 
   it('Retirada com próximo status pronto_para_retirada envia só { status }, sem abrir a escolha', async () => {
@@ -603,7 +603,7 @@ describe('TelaPedidos: despacho com entregador (RF28)', () => {
 
     expect(await screen.findByText('Pedido #12 foi para Pronto para Retirada.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(envio(fetchSimulado, 3)).toEqual({
+    expect(envio(fetchSimulado, 5)).toEqual({
       caminho: `/api/painel/pedidos/${pedidoPainelNovo.id}/status`,
       metodo: 'POST',
       corpo: { status: 'pronto_para_retirada' },
@@ -633,14 +633,14 @@ describe('TelaPedidos: despacho com entregador (RF28)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Este entregador está desativado. Escolha outro.');
     await vi.waitFor(() => expect(dialogo.queryByText('João Motoboy')).toBeNull());
-    expect(envio(fetchSimulado, 5)).toEqual({ caminho: '/api/painel/entregadores', metodo: 'GET', corpo: undefined });
+    expect(envio(fetchSimulado, 7)).toEqual({ caminho: '/api/painel/entregadores', metodo: 'GET', corpo: undefined });
     const radioMaria = dialogo.getByRole('radio', { name: /Maria Entrega/u });
     expect(radioMaria).not.toBeChecked();
 
     // A escolha perdida do entregador inativo obriga selecionar outro antes de reenviar.
     await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Escolha um entregador ou selecione "Sem entregador".');
-    expect(fetchSimulado).toHaveBeenCalledTimes(6);
+    expect(fetchSimulado).toHaveBeenCalledTimes(8);
 
     await userEvent.click(radioMaria);
     await userEvent.click(dialogo.getByRole('button', { name: 'Confirmar despacho' }));
@@ -664,7 +664,7 @@ describe('TelaPedidos: despacho com entregador (RF28)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Entregador não encontrado.');
     await vi.waitFor(() => expect(dialogo.queryByText('João Motoboy')).toBeNull());
-    expect(envio(fetchSimulado, 5).caminho).toBe('/api/painel/entregadores');
+    expect(envio(fetchSimulado, 7).caminho).toBe('/api/painel/entregadores');
     expect(dialogo.getByRole('link', { name: 'Gerenciar entregadores' })).toHaveAttribute('href', '/painel/entregadores');
     // Depois de perder o entregador escolhido, "Sem entregador" não fica marcado sozinho por engano.
     expect(dialogo.getByRole('radio', { name: /Sem entregador/u })).not.toBeChecked();
@@ -695,7 +695,7 @@ describe('TelaPedidos: despacho com entregador (RF28)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('O pedido já está Saiu para Entrega.');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(envio(fetchSimulado, 5)).toMatchObject({ caminho: '/api/painel/pedidos', metodo: 'GET' });
+    expect(envio(fetchSimulado, 7)).toMatchObject({ caminho: '/api/painel/pedidos', metodo: 'GET' });
     await vi.waitFor(() => expect(numerosNaColuna('Saiu / Pronto')).toEqual(['Pedido #13']));
     expect(within(cartao(13)).getByText('Entregador: João Motoboy')).toBeInTheDocument();
   });
@@ -718,7 +718,7 @@ describe('TelaPedidos: despacho com entregador (RF28)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível concluir agora.');
     expect(screen.getByRole('dialog', { name: 'Despachar o pedido #13' })).toBeInTheDocument();
-    expect(fetchSimulado).toHaveBeenCalledTimes(6);
+    expect(fetchSimulado).toHaveBeenCalledTimes(8);
   });
 
   it('mostra carregamento enquanto busca entregadores, fecha ao clicar em Voltar e pode abrir de novo', async () => {

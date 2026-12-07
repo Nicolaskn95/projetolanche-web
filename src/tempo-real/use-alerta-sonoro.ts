@@ -36,5 +36,11 @@ export function useAlertaSonoro() {
     }
   }, [alerta, ligado]);
 
-  return { ativo, ativar, ligado, alternar, tocar };
+  const tocarCancelamento = useCallback(() => {
+    if (ligado) {
+      alerta.tocarCancelamento();
+    }
+  }, [alerta, ligado]);
+
+  return { ativo, ativar, ligado, alternar, tocar, tocarCancelamento };
 }

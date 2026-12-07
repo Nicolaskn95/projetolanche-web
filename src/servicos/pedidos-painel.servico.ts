@@ -1,11 +1,13 @@
 import {
   type AvancarStatusPedidoEntrada,
+  type ListaCanceladosAutomaticamente,
   type ListaEstornosPix,
   type ListaPedidosPainel,
   type MotivoPedidoEntrada,
   type PedidoPainel,
   rotaAvancarStatusPedido,
   rotaCancelarPedidoLoja,
+  rotaListarCanceladosAutomaticamente,
   rotaListarEstornosPix,
   rotaListarPedidosPainel,
   rotaRecusarPedido,
@@ -26,6 +28,11 @@ export function listarPedidosPainel(tokenAcesso: string): Promise<ListaPedidosPa
 /** `GET /api/painel/pedidos/estornos-pix`: os estornos de PIX pedidos hoje, com a situação de cada um (RF26, E3-5 (b)). */
 export function listarEstornosPix(tokenAcesso: string): Promise<ListaEstornosPix> {
   return chamarRotaComCorpo(rotaListarEstornosPix, { tokenAcesso });
+}
+
+/** `GET /api/painel/pedidos/cancelados-automaticamente`: os pedidos de hoje cancelados por falta de resposta da loja (RF37, RF38). */
+export function listarCanceladosAutomaticamente(tokenAcesso: string): Promise<ListaCanceladosAutomaticamente> {
+  return chamarRotaComCorpo(rotaListarCanceladosAutomaticamente, { tokenAcesso });
 }
 
 /** `POST /api/painel/pedidos/:pedidoId/status`: avança para `acoes.proximoStatus` (seção 5.1). */

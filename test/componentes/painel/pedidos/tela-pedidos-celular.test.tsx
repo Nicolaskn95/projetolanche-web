@@ -10,7 +10,7 @@ import { ProvedorSessao } from '@/sessao/provedor-sessao';
 import { configurarBaseApi, type RespostaSimulada, simularRespostasApi } from '../../../apoio/api';
 import { sessaoLojista } from '../../../apoio/autenticacao';
 import { entregadorJoao } from '../../../apoio/entregas';
-import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo } from '../../../apoio/pedidos';
+import { pedidoPainelConcluido, pedidoPainelEmPreparo, pedidoPainelNovo, respostasAuxiliaresDoKanban } from '../../../apoio/pedidos';
 import { ultimoSocket } from '../../../apoio/tempo-real';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
@@ -21,7 +21,7 @@ const pedidoQueChegou: PedidoPainel = { ...pedidoPainelNovo, id: '65f1a2b3c4d5e6
 
 async function abrirNoCelular(pedidos: readonly PedidoPainel[], ...depois: RespostaSimulada[]) {
   vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: false, media: consulta, addEventListener: () => undefined, removeEventListener: () => undefined }));
-  simularRespostasApi([200, sessaoLojista], [200, { pedidos }], [200, { pedidos: [] }], ...depois);
+  simularRespostasApi([200, sessaoLojista], [200, { pedidos }], ...respostasAuxiliaresDoKanban(), ...depois);
   render(
     <ProvedorSessao>
       <CascaPainel>

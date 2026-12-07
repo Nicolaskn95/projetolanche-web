@@ -67,6 +67,17 @@
   }
 }
 
+@theme {
+  /* Borda do cartao amarelo da coluna Novo (item 14): so para quem aceita movimento (motion-safe). */
+  --animate-pulsar-borda: pulsar-borda 1.6s ease-in-out infinite;
+}
+
+@keyframes pulsar-borda {
+  50% {
+    border-color: transparent;
+  }
+}
+
 @theme inline {
   --color-principal: var(--cor-principal);
   --color-principal-contraste: var(--cor-principal-contraste);

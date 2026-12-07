@@ -4,26 +4,41 @@
  * O navegador só toca som depois de um gesto do usuário; por isso o áudio só nasce em `ativar`.
  */
 
-/** Duração de cada bipe, em segundos. */
-const DURACAO_BIPE = 0.125;
 const VOLUME = 0.3;
 /** O volume final do bipe: a rampa exponencial não chega a zero. */
 const VOLUME_FINAL = 0.001;
-/** Cada bipe: a nota (Hz) e quando começa, em segundos depois do primeiro. */
-const BIPES = [
-  { frequencia: 880, atraso: 0 },
-  { frequencia: 1320, atraso: 0.25 },
-] as const;
+
+/** Cada som: a nota (Hz), quando começa (segundos depois do primeiro) e quanto dura (segundos). */
+interface Som {
+  readonly frequencia: number;
+  readonly atraso: number;
+  readonly duracao: number;
+}
+
+/** Pedido novo: dois bipes curtos, o segundo mais agudo. */
+const BIPES: readonly Som[] = [
+  { frequencia: 880, atraso: 0, duracao: 0.125 },
+  { frequencia: 1320, atraso: 0.25, duracao: 0.125 },
+];
+
+/** Cancelamento automático (RF38): dois tons mais graves e longos, o segundo mais baixo. */
+const TONS_DO_CANCELAMENTO: readonly Som[] = [
+  { frequencia: 440, atraso: 0, duracao: 0.25 },
+  { frequencia: 330, atraso: 0.3, duracao: 0.25 },
+];
 
 export interface AlertaSonoro {
   /** Libera o som. Chamada num gesto do usuário (toque, clique ou tecla); repetir não faz mal. */
   ativar(): void;
-  /** Toca o alerta uma vez; antes de `ativar`, não faz nada. */
+  /** Toca o alerta de pedido novo uma vez; antes de `ativar`, não faz nada. */
   tocar(): void;
+  /** Toca o alerta próprio do cancelamento automático (RF38) uma vez; antes de `ativar`, não faz nada. */
+  tocarCancelamento(): void;
 }
 
-function bipe(contexto: AudioContext, frequencia: number, inicio: number) {
-  const fim = inicio + DURACAO_BIPE;
+function tocarSom(contexto: AudioContext, { frequencia, atraso, duracao }: Som) {
+  const inicio = contexto.currentTime + atraso;
+  const fim = inicio + duracao;
   const oscilador = contexto.createOscillator();
   const ganho = contexto.createGain();
   oscilador.frequency.value = frequencia;
@@ -36,18 +51,22 @@ function bipe(contexto: AudioContext, frequencia: number, inicio: number) {
 
 export function criarAlertaSonoro(): AlertaSonoro {
   let contexto: AudioContext | undefined;
+  function tocarSons(sons: readonly Som[]) {
+    if (contexto !== undefined) {
+      const contextoAtivo = contexto;
+      sons.forEach((som) => tocarSom(contextoAtivo, som));
+    }
+  }
   return {
     ativar() {
       contexto ??= new AudioContext();
       void contexto.resume();
     },
     tocar() {
-      if (contexto === undefined) {
-        return;
-      }
-      for (const { frequencia, atraso } of BIPES) {
-        bipe(contexto, frequencia, contexto.currentTime + atraso);
-      }
+      tocarSons(BIPES);
+    },
+    tocarCancelamento() {
+      tocarSons(TONS_DO_CANCELAMENTO);
     },
   };
 }

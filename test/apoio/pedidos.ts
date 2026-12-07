@@ -1,5 +1,6 @@
-import type { CriarPedidoEntrada, PedidoPainel, PedidoPublico } from '@/contratos';
+import type { CriarPedidoEntrada, LojaPainel, PedidoPainel, PedidoPublico } from '@/contratos';
 
+import { lojaRecemCriada } from './lojas';
 import { produtoRefrigerante } from './cardapio-publico';
 
 /** Token de acompanhamento no formato do contrato (43 caracteres base64url). */
@@ -137,4 +138,43 @@ export function pedidoPainelComEstorno(
     pagamento: { ...pedidoPainelPixPago.pagamento, pix: { provedor: 'mercado_pago', situacao } },
     acoes: { proximoStatus: null, podeRecusar: false, podeCancelar: false },
   };
+}
+
+/** Pedido `novo` com o prazo de aceite (RF37) gravado `decorridoMs` antes de `agora`, de `minutos` de prazo. */
+export function pedidoPainelComPrazo(agora: number, minutos: number, decorridoMs: number, base: PedidoPainel = pedidoPainelNovo): PedidoPainel {
+  const inicio = agora - decorridoMs;
+  return {
+    ...base,
+    prazoAceite: {
+      minutos,
+      inicioEm: new Date(inicio).toISOString(),
+      limiteEm: new Date(inicio + minutos * 60_000).toISOString(),
+    },
+  };
+}
+
+/** Pedido `cancelado` por falta de resposta da loja (RF37), às 15:30 no fuso da loja. */
+export const pedidoPainelCanceladoAutomaticamente: PedidoPainel = {
+  ...pedidoPainelNovo,
+  id: '65f1a2b3c4d5e6f708193c30',
+  numero: 40,
+  status: 'cancelado',
+  cliente: { nome: 'Fábio Reis', whatsapp: '11933332222' },
+  total: 4200,
+  pagamento: { forma: 'dinheiro', trocoPara: null, troco: null, pix: null },
+  acoes: { proximoStatus: null, podeRecusar: false, podeCancelar: false },
+  origemCancelamento: 'falta_resposta',
+  canceladoEm: '2026-12-06T18:30:00.000Z',
+};
+
+/**
+ * As respostas que o Kanban pede logo depois de abrir, na ordem: estornos de hoje, cancelados
+ * automaticamente de hoje e a loja (com as faixas do Novo).
+ */
+export function respostasAuxiliaresDoKanban(
+  estornos: readonly PedidoPainel[] = [],
+  cancelados: readonly PedidoPainel[] = [],
+  loja: LojaPainel = lojaRecemCriada,
+): [[200, unknown], [200, unknown], [200, unknown]] {
+  return [[200, { pedidos: estornos }], [200, { pedidos: cancelados }], [200, loja]];
 }

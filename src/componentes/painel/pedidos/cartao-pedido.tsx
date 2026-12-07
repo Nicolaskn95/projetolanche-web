@@ -17,6 +17,7 @@ import { horaNaLoja } from '@/utilitarios/data-hora-loja';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { formatarTelefone } from '@/utilitarios/formatar-contato';
+import { type SituacaoDoAceite } from '@/utilitarios/prazo-aceite';
 import { entradaDoAvanco, exigeEscolhaDeEntregador, pagamentoParaLer, ruaDoEndereco, temPixPago } from '@/utilitarios/pedidos-kanban';
 
 import { BotaoLinha } from '../cardapio/botao-linha';
@@ -25,6 +26,8 @@ import { DialogoMotivo } from './dialogo-motivo';
 
 interface PropriedadesCartaoPedido {
   readonly pedido: PedidoPainel;
+  /** A faixa do prazo de aceite (item 14): só os cartões da coluna Novo saem da faixa normal. */
+  readonly aceite: SituacaoDoAceite;
   /** Outra ação do Kanban está em andamento: os botões ficam travados. */
   readonly ocupado: boolean;
   /** Erro da última ação do Kanban, para o diálogo do motivo. */
@@ -154,7 +157,7 @@ function AcoesCartao({ pedido, ocupado, erro, aoAvancar, aoEncerrar }: Proprieda
  * troco ("troco para" e a levar), hora do pedido e o total. Os botões saem de `acoes`, calculadas
  * no servidor (seção 5.1); recusar e cancelar pedem o motivo (RF26).
  */
-export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerrar }: PropriedadesCartaoPedido) {
+export function CartaoPedido({ pedido, aceite, ocupado, erro, focar, aoAvancar, aoEncerrar }: PropriedadesCartaoPedido) {
   const pagamento = pagamentoParaLer(pedido.pagamento);
   const nome = `Pedido #${pedido.numero}`;
 
@@ -163,8 +166,14 @@ export function CartaoPedido({ pedido, ocupado, erro, focar, aoAvancar, aoEncerr
       ref={focar ? focarAoAparecer : undefined}
       tabIndex={-1}
       aria-label={nome}
-      className="flex flex-col gap-3 rounded-xl border border-borda bg-superficie p-4 shadow-xs focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
+      data-faixa={aceite.faixa}
+      className="flex flex-col gap-3 rounded-xl border border-borda bg-superficie p-4 shadow-xs focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto data-[faixa=amarelo]:border-2 data-[faixa=amarelo]:border-alerta data-[faixa=amarelo]:bg-alerta-fundo data-[faixa=amarelo]:motion-safe:animate-pulsar-borda data-[faixa=vermelho]:border-2 data-[faixa=vermelho]:border-erro data-[faixa=vermelho]:bg-erro-fundo"
     >
+      {aceite.aviso !== null && (
+        <p data-aviso-aceite data-faixa={aceite.faixa} className="text-sm font-extrabold break-words text-alerta data-[faixa=vermelho]:text-erro">
+          {aceite.aviso}
+        </p>
+      )}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="flex items-baseline gap-2">
           <span className="font-titulo text-2xl font-extrabold tabular-nums">#{pedido.numero}</span>

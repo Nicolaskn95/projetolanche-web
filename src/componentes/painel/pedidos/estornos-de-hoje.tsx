@@ -1,8 +1,4 @@
-import { useState } from 'react';
-
 import { Botao } from '@/componentes/base/botao';
-import { fecharFolha } from '@/componentes/base/folha';
-import { Girador } from '@/componentes/base/girador';
 import { type PedidoPainel, ROTULOS_STATUS_PEDIDO } from '@/contratos';
 import type { AvisoEstorno } from '@/ganchos/use-estornos-pix';
 import type { EstadoRecurso } from '@/ganchos/use-recurso-da-sessao';
@@ -10,6 +6,8 @@ import { TEXTO_DADOS_CLIENTE_EXCLUIDOS } from '@/utilitarios/cliente-excluido';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { orientacaoDoEstorno, rotuloDoEstorno } from '@/utilitarios/estornos-pix';
 import type { ListaEstornosPix } from '@/contratos';
+
+import { ListaDoDia } from './lista-do-dia';
 
 /** O aviso do resultado do estorno: some só quando o lojista fecha (E3-5 (b)). */
 export function AvisosDeEstorno({
@@ -61,68 +59,13 @@ function LinhaDeEstorno({ pedido }: { readonly pedido: PedidoPainel }) {
   );
 }
 
-function Conteudo({ estado, aoTentarDeNovo }: { readonly estado: EstadoRecurso<ListaEstornosPix>; readonly aoTentarDeNovo: () => void }) {
-  if (estado.situacao === 'carregando') {
-    return (
-      <p role="status" className="flex items-center gap-3 px-4 py-4 text-sm text-texto-suave">
-        <Girador className="size-4" />
-        Carregando os estornos…
-      </p>
-    );
-  }
-  if (estado.situacao === 'falhou') {
-    return (
-      <div className="flex flex-col items-start gap-3 px-4 py-4">
-        <p className="text-sm font-semibold text-erro">Não foi possível abrir os estornos de hoje.</p>
-        <Botao variante="secundario" onClick={aoTentarDeNovo} className="min-h-10 px-4">
-          Tentar de novo
-        </Botao>
-      </div>
-    );
-  }
-  if (estado.valor.pedidos.length === 0) {
-    return <p className="px-4 py-6 text-center text-sm text-texto-suave">Nenhum estorno hoje.</p>;
-  }
-  return (
-    <ul>
-      {estado.valor.pedidos.map((pedido) => (
-        <LinhaDeEstorno key={pedido.id} pedido={pedido} />
-      ))}
-    </ul>
-  );
-}
-
-/** Abre o `<dialog>` como modal assim que ele entra na página. */
-function abrirComoModal(dialogo: HTMLDialogElement | null) {
-  dialogo?.showModal();
-}
-
 type PropriedadesEstornos = { readonly estado: EstadoRecurso<ListaEstornosPix>; readonly aoTentarDeNovo: () => void };
 
-function ModalDeEstornos({ aoFechar, ...resto }: PropriedadesEstornos & { readonly aoFechar: () => void }) {
-  return (
-    <dialog
-      ref={abrirComoModal}
-      aria-labelledby="titulo-estornos-de-hoje"
-      onClose={aoFechar}
-      className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-fundo p-4 text-texto backdrop:bg-black/60 md:m-auto md:h-auto md:max-h-[85dvh] md:max-w-3xl md:rounded-3xl md:p-6"
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="titulo-estornos-de-hoje" className="font-titulo text-xl font-extrabold tracking-tight">
-            Estornos de hoje
-          </h2>
-          <Botao variante="secundario" onClick={fecharFolha} className="shrink-0">
-            Fechar
-          </Botao>
-        </div>
-        <div className="rounded-2xl border border-borda bg-superficie">
-          <Conteudo {...resto} />
-        </div>
-      </div>
-    </dialog>
-  );
-}
+const TEXTOS = {
+  carregando: 'Carregando os estornos…',
+  falha: 'Não foi possível abrir os estornos de hoje.',
+  vazia: 'Nenhum estorno hoje.',
+} as const;
 
 /**
  * "Estornos de hoje" (RF26, E3-5 (b)): o botão com a quantidade abre um modal com os PIX
@@ -130,19 +73,13 @@ function ModalDeEstornos({ aoFechar, ...resto }: PropriedadesEstornos & { readon
  * sai das colunas. Se a lista não abrir, o Kanban segue funcionando.
  */
 export function EstornosDeHoje(props: PropriedadesEstornos) {
-  const [aberto, setAberto] = useState(false);
-  const quantidade = props.estado.situacao === 'pronto' ? props.estado.valor.pedidos.length : null;
   return (
-    <>
-      <Botao variante="secundario" onClick={() => setAberto(true)} className="self-start">
-        Estornos de hoje{' '}
-        {quantidade !== null && (
-          <span className="rounded-full bg-borda px-2 text-sm tabular-nums">
-            {quantidade}
-          </span>
-        )}
-      </Botao>
-      {aberto && <ModalDeEstornos {...props} aoFechar={() => setAberto(false)} />}
-    </>
+    <ListaDoDia
+      {...props}
+      titulo="Estornos de hoje"
+      textos={TEXTOS}
+      quantidade={(lista) => lista.pedidos.length}
+      linhas={(lista) => lista.pedidos.map((pedido) => <LinhaDeEstorno key={pedido.id} pedido={pedido} />)}
+    />
   );
 }

@@ -38,4 +38,24 @@ describe('criarAlertaSonoro', () => {
       { frequencia: 1320, inicio: 10.25, fim: 10.375, volume: [[0.3, 10.25], [0.001, 10.375]] },
     ]);
   });
+
+  it('o alerta de cancelamento automático são dois tons descendentes e mais graves que o bipe do pedido novo', () => {
+    const alerta = criarAlertaSonoro();
+    alerta.ativar();
+    const contexto = ultimoContextoAudio();
+    contexto.currentTime = 10;
+
+    alerta.tocarCancelamento();
+
+    expect(contexto.sons).toEqual([
+      { frequencia: 440, inicio: 10, fim: 10.25, volume: [[0.3, 10], [0.001, 10.25]] },
+      { frequencia: 330, inicio: 10.3, fim: 10.55, volume: [[0.3, 10.3], [0.001, 10.55]] },
+    ]);
+  });
+
+  it('antes de ativado, o alerta de cancelamento não cria o áudio nem toca', () => {
+    criarAlertaSonoro().tocarCancelamento();
+
+    expect(ContextoAudioFalso.criados).toHaveLength(0);
+  });
 });
