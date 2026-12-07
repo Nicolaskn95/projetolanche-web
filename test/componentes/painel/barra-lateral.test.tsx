@@ -52,6 +52,7 @@ describe('barra lateral do painel (tablet e desktop)', () => {
     expect(screen.getByText('Lanche do Zé')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Sair' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Abrir menu' })).toBeNull();
+    expect(screen.getByRole('img', { name: 'PagMenu' })).toHaveAttribute('src', '/marca/pagmenu-logo.svg');
   });
 
   it('recolhe para só os ícones, com nome acessível e dica em cada link, e guarda a preferência', async () => {
@@ -63,6 +64,8 @@ describe('barra lateral do painel (tablet e desktop)', () => {
 
     const expandir = screen.getByRole('button', { name: 'Expandir menu' });
     expect(expandir).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('aside img[src="/marca/pagmenu-icone.svg"]')).not.toBeNull();
+    expect(document.querySelector('aside img[src="/marca/pagmenu-logo.svg"]')).toBeNull();
     expect(localStorage.getItem(CHAVE)).toBe('1');
     for (const destino of DESTINOS) {
       expect(screen.getByRole('link', { name: destino })).toBeVisible();
@@ -136,6 +139,7 @@ describe('menu do painel no celular', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
 
     const gaveta = screen.getByRole('dialog', { name: 'Menu do painel' });
+    expect(within(gaveta).getByRole('img', { name: 'PagMenu' })).toHaveAttribute('src', '/marca/pagmenu-logo.svg');
     expect(screen.getByRole('button', { name: 'Abrir menu' })).toHaveAttribute('aria-expanded', 'true');
     const nomes = within(gaveta).getAllByRole('link').map((link) => link.textContent);
     expect(nomes).toEqual(['Ver meu cardápio (abre em nova aba)', ...DESTINOS]);

@@ -12,6 +12,8 @@ const DESCRICAO_PREVIA = 'Veja o cardápio e faça seu pedido.';
  */
 export function metadadosDaLoja(loja: LojaPublica, urlSite: string | undefined): Metadata {
   const imagens = loja.logoUrl ? { images: [{ url: loja.logoUrl, alt: `Logo de ${loja.nome}` }] } : {};
+  // Só o favicon da aba: sem logo não define nada e vale o do PagMenu; apple-icon e manifest seguem os dele.
+  const icones = loja.logoUrl ? { icons: { icon: loja.logoUrl, apple: '/apple-icon.png' } } : {};
   return {
     title: loja.nome,
     description: DESCRICAO_PREVIA,
@@ -23,6 +25,7 @@ export function metadadosDaLoja(loja: LojaPublica, urlSite: string | undefined):
       url: `/${loja.slug}`,
       ...imagens,
     },
+    ...icones,
   };
 }
 

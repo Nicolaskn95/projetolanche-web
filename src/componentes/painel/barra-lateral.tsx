@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { type SyntheticEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { LinkTexto } from '@/componentes/base/link-texto';
+import { LogoPagMenu } from '@/componentes/marca/logo-pagmenu';
 import { useMenuRecolhido } from '@/ganchos/use-menu-recolhido';
 
 import { BotaoSair } from './casca-comum';
@@ -85,8 +86,11 @@ export function BarraLateral({ destinos, nomeLoja, slugLoja }: PropriedadesBarra
   const idMenu = useId();
   return (
     <aside className={`sticky top-0 flex h-dvh shrink-0 flex-col gap-4 border-r border-borda bg-superficie p-3 ${recolhido ? 'w-20' : 'w-64'}`}>
+      <div className={recolhido ? 'flex justify-center pt-1' : 'px-2 pt-1'}>
+        <LogoPagMenu variante={recolhido ? 'icone' : 'horizontal'} className={recolhido ? 'h-10' : 'h-8'} />
+      </div>
       {!recolhido && (
-        <div className="min-w-0 px-2 pt-1">
+        <div className="min-w-0 px-2">
           <p className="truncate font-titulo text-lg font-bold">{nomeLoja}</p>
           <LinkCardapio slug={slugLoja} />
         </div>
@@ -160,7 +164,8 @@ function Gaveta({ destinos, slugLoja, aoFechar }: { readonly destinos: readonly 
     >
       <div className="flex h-full flex-col gap-4 p-3">
         <div className="flex items-center justify-between gap-2 px-2">
-          <h2 id={idTitulo} className="font-titulo text-lg font-bold">
+          <LogoPagMenu variante="horizontal" className="h-8" />
+          <h2 id={idTitulo} className="sr-only">
             Menu do painel
           </h2>
           <button type="button" aria-label="Fechar menu" onClick={(evento) => (evento.currentTarget.closest('dialog') as HTMLDialogElement).close()} className={CLASSE_BOTAO_ICONE}>

@@ -5,6 +5,8 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Cardápio digital',
   description: 'Cardápio digital e painel de pedidos para lanchonetes de bairro.',
+  // O favicon fica em `public/` (não em `src/app/`) para a loja poder trocá-lo pela logo dela.
+  icons: { icon: [{ url: '/favicon.ico', sizes: '16x16 32x32 48x48' }], apple: '/apple-icon.png' },
 };
 
 export const viewport: Viewport = {

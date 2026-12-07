@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { LinkBotao } from '@/componentes/base/link-botao';
+import { LogoPagMenu } from '@/componentes/marca/logo-pagmenu';
 
 const ANCORAS = [
   { href: '#como-funciona', rotulo: 'Como funciona' },
@@ -16,9 +17,9 @@ export function CabecalhoSite() {
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link
           href="#topo"
-          className="font-titulo text-xl font-bold tracking-tight text-site-texto focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-site-eletrico"
+          className="rounded-sm focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-site-eletrico"
         >
-          PagMenu
+          <LogoPagMenu variante="horizontal" className="h-8 sm:h-9" />
         </Link>
 
         <nav aria-label="Navegação principal" className="hidden items-center gap-6 md:flex">

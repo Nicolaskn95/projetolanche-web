@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { CabecalhoSite } from '@/componentes/site/cabecalho-site';
@@ -9,6 +9,7 @@ describe('CabecalhoSite', () => {
 
     const marca = screen.getByRole('link', { name: 'PagMenu' });
     expect(marca).toHaveAttribute('href', '#topo');
+    expect(within(marca).getByRole('img', { name: 'PagMenu' })).toHaveAttribute('src', '/marca/pagmenu-logo.svg');
 
     const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
     expect(nav).toBeInTheDocument();

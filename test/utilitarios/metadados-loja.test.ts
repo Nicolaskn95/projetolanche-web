@@ -21,6 +21,17 @@ describe('metadadosDaLoja (RNF15)', () => {
     });
   });
 
+  it('a aba do navegador usa a logo da própria loja como favicon', () => {
+    expect(metadadosDaLoja(cardapioLancheDoZe.loja, URL_SITE).icons).toEqual({
+      icon: cardapioLancheDoZe.loja.logoUrl,
+      apple: '/apple-icon.png',
+    });
+  });
+
+  it('loja sem logo não define ícone e vale o favicon do PagMenu', () => {
+    expect(metadadosDaLoja(cardapioFechadoSemLogo.loja, URL_SITE)).not.toHaveProperty('icons');
+  });
+
   it('sem logo, a prévia não leva imagem', () => {
     const metadados = metadadosDaLoja(cardapioFechadoSemLogo.loja, URL_SITE);
 
