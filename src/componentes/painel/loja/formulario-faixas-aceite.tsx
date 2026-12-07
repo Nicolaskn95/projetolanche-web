@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { z } from 'zod';
 
 import { atualizarFaixasAceiteEntradaSchema, type LojaPainel } from '@/contratos';
 import { CampoTexto } from '@/componentes/base/campo-texto';
@@ -15,6 +16,17 @@ import { CartaoFormulario } from './cartao-formulario';
 const AMARELO = 'faixasAceite.percentualAmarelo';
 const VERMELHO = 'faixasAceite.percentualVermelho';
 const CAMPOS = [AMARELO, VERMELHO];
+
+/** Campo vazio é erro, não zero: o `Number('')` do contrato valeria 0, então ele vira `undefined`. */
+const percentualPreenchido = z.number({ error: 'Preencha o percentual.' });
+const esquemaPreenchido = z.object({
+  faixasAceite: z.object({ percentualAmarelo: percentualPreenchido, percentualVermelho: percentualPreenchido }),
+});
+const esquema = esquemaPreenchido.and(atualizarFaixasAceiteEntradaSchema);
+
+function numeroOuAusente(texto: string): number | undefined {
+  return texto === '' ? undefined : Number(texto);
+}
 
 interface PropriedadesFormularioFaixasAceite {
   readonly loja: LojaPainel;
@@ -31,10 +43,10 @@ export function FormularioFaixasAceite({ loja, aoSalvar }: PropriedadesFormulari
   const [amarelo, setAmarelo] = useState(String(loja.faixasAceite.percentualAmarelo));
   const [vermelho, setVermelho] = useState(String(loja.faixasAceite.percentualVermelho));
   const { erros, enviando, concluido, aoEnviar, limparAvisos } = useEnvioFormulario({
-    esquema: atualizarFaixasAceiteEntradaSchema,
+    esquema,
     campos: CAMPOS,
     montarEntrada: () => ({
-      faixasAceite: { percentualAmarelo: Number(amarelo), percentualVermelho: Number(vermelho) },
+      faixasAceite: { percentualAmarelo: numeroOuAusente(amarelo), percentualVermelho: numeroOuAusente(vermelho) },
     }),
     enviar: (entrada) => chamarAutenticado((token) => atualizarFaixasAceite(token, entrada)),
     aoConcluir: aoSalvar,

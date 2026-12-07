@@ -41,7 +41,9 @@ const campoVermelho = () => within(formularioFaixas()).getByLabelText('Início d
 
 async function trocar(campo: HTMLElement, texto: string) {
   await userEvent.clear(campo);
-  await userEvent.type(campo, texto);
+  if (texto !== '') {
+    await userEvent.type(campo, texto);
+  }
 }
 
 const salvarPrazo = () => userEvent.click(within(formularioPrazo()).getByRole('button', { name: 'Salvar prazo' }));
@@ -191,6 +193,21 @@ describe('TelaLoja: alertas da coluna Novo (item 14)', () => {
         expect.stringMatching(/O amarelo deve começar antes do vermelho|menor que 100/u),
       );
       expect(campoVermelho()).toHaveFocus();
+      expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each([['campo do amarelo', '', '40', campoAmarelo], ['campo do vermelho', '20', '', campoVermelho]])(
+    'percentual vazio (%s) é erro, não zero, e não chama a API',
+    async (_nome, amarelo, vermelho, campoComErro) => {
+      const fetchSimulado = await abrirTela(lojaPreenchida);
+
+      await trocar(campoAmarelo(), amarelo);
+      await trocar(campoVermelho(), vermelho);
+      await salvarFaixas();
+
+      expect(campoComErro()).toHaveAccessibleDescription(expect.stringContaining('Preencha o percentual.'));
+      expect(campoComErro()).toHaveFocus();
       expect(fetchSimulado).toHaveBeenCalledTimes(2);
     },
   );
