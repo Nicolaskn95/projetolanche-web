@@ -29,13 +29,14 @@ async function abrirTela(estornos: readonly PedidoPainel[], pedidos: readonly Pe
       </CascaPainel>
     </ProvedorSessao>,
   );
-  await screen.findByRole('region', { name: 'Estornos de hoje' });
+  await userEvent.click(await screen.findByRole('button', { name: /^Estornos de hoje/u }));
+  await screen.findByRole('dialog', { name: 'Estornos de hoje' });
   await vi.waitFor(() => expect(screen.queryByText('Carregando os estornos…')).toBeNull());
   await vi.waitFor(() => ultimoSocket());
   return fetchSimulado;
 }
 
-const lista = () => screen.getByRole('region', { name: 'Estornos de hoje' });
+const lista = () => screen.getByRole('dialog', { name: 'Estornos de hoje' });
 const texto = (elemento: HTMLElement) => elemento.textContent?.replace(/\s/gu, ' ');
 const linhas = () => within(lista()).queryAllByRole('listitem').map((linha) => linha.textContent?.replace(/\s/gu, ' '));
 const caminho = (fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) =>
@@ -99,7 +100,7 @@ describe('TelaPedidos: lista Estornos de hoje', () => {
 
     ultimoSocket().simularConexao();
 
-    await within(await screen.findByRole('region', { name: 'Estornos de hoje' })).findByText('Estorno não realizado');
+    await within(await screen.findByRole('dialog', { name: 'Estornos de hoje' })).findByText('Estorno não realizado');
     expect(caminho(fetchSimulado, 3)).toBe('/api/painel/pedidos/estornos-pix');
     expect(caminho(fetchSimulado, 4)).toBe('/api/painel/pedidos');
     expect(screen.getByRole('listitem', { name: 'Pedido #12' })).toBeInTheDocument();
@@ -115,11 +116,54 @@ describe('TelaPedidos: lista Estornos de hoje', () => {
       </ProvedorSessao>,
     );
 
+    await userEvent.click(await screen.findByRole('button', { name: 'Estornos de hoje' }));
     expect(await screen.findByText('Não foi possível abrir os estornos de hoje.')).toBeInTheDocument();
     expect(screen.getByRole('listitem', { name: 'Pedido #12' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 
     expect(await within(lista()).findByText('Estorno não realizado')).toBeInTheDocument();
+  });
+});
+
+describe('TelaPedidos: modal de Estornos de hoje (item 15)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  async function abrirSemModal(estornos: readonly PedidoPainel[]) {
+    simularRespostasApi([200, sessaoLojista], [200, { pedidos: [pedidoPainelNovo] }], [200, { pedidos: estornos }]);
+    render(
+      <ProvedorSessao>
+        <CascaPainel>
+          <TelaPedidos />
+        </CascaPainel>
+      </ProvedorSessao>,
+    );
+  }
+
+  it('a página não tem mais a seção; o botão traz a quantidade e abre o modal com a lista', async () => {
+    await abrirSemModal([pendente, falhou]);
+
+    const botao = await screen.findByRole('button', { name: 'Estornos de hoje 2' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Estornos de hoje' })).toBeNull();
+    await userEvent.click(botao);
+
+    const modal = screen.getByRole('dialog', { name: 'Estornos de hoje' });
+    expect(within(modal).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('Fechar e Esc fecham o modal', async () => {
+    await abrirSemModal([]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Estornos de hoje 0' }));
+    expect(within(screen.getByRole('dialog')).getByText('Nenhum estorno hoje.')).toBeInTheDocument();
+
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Estornos de hoje 0' }));
+    screen.getByRole('dialog').dispatchEvent(new Event('close'));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
 

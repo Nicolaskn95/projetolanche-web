@@ -32,7 +32,7 @@ async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSi
     </ProvedorSessao>,
   );
   await screen.findByRole('region', { name: 'Novo' });
-  await screen.findByText('Nenhum estorno hoje.');
+  await screen.findByRole('button', { name: 'Estornos de hoje 0' });
   return fetchSimulado;
 }
 
@@ -70,7 +70,6 @@ describe('TelaPedidos: colunas e cartões', () => {
       'Em Preparo',
       'Saiu / Pronto',
       'Concluído',
-      'Estornos de hoje',
     ]);
     expect(numerosNaColuna('Novo')).toEqual(['Pedido #12']);
     expect(numerosNaColuna('Em Preparo')).toEqual(['Pedido #13']);

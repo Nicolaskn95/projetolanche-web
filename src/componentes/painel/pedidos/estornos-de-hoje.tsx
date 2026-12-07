@@ -1,4 +1,7 @@
+import { useState } from 'react';
+
 import { Botao } from '@/componentes/base/botao';
+import { fecharFolha } from '@/componentes/base/folha';
 import { Girador } from '@/componentes/base/girador';
 import { type PedidoPainel, ROTULOS_STATUS_PEDIDO } from '@/contratos';
 import type { AvisoEstorno } from '@/ganchos/use-estornos-pix';
@@ -89,20 +92,57 @@ function Conteudo({ estado, aoTentarDeNovo }: { readonly estado: EstadoRecurso<L
   );
 }
 
-/**
- * "Estornos de hoje" (RF26, E3-5 (b)): os PIX estornados na recusa ou no cancelamento, para o
- * lojista ver o resultado depois que o pedido sai das colunas. Fica abaixo do Kanban; se não
- * abrir, o Kanban segue funcionando.
- */
-export function EstornosDeHoje(props: { readonly estado: EstadoRecurso<ListaEstornosPix>; readonly aoTentarDeNovo: () => void }) {
+/** Abre o `<dialog>` como modal assim que ele entra na página. */
+function abrirComoModal(dialogo: HTMLDialogElement | null) {
+  dialogo?.showModal();
+}
+
+type PropriedadesEstornos = { readonly estado: EstadoRecurso<ListaEstornosPix>; readonly aoTentarDeNovo: () => void };
+
+function ModalDeEstornos({ aoFechar, ...resto }: PropriedadesEstornos & { readonly aoFechar: () => void }) {
   return (
-    <section aria-labelledby="titulo-estornos-de-hoje" className="flex max-w-3xl flex-col gap-3">
-      <h2 id="titulo-estornos-de-hoje" className="font-titulo text-lg font-extrabold tracking-tight">
-        Estornos de hoje
-      </h2>
-      <div className="rounded-2xl border border-borda bg-superficie">
-        <Conteudo estado={props.estado} aoTentarDeNovo={props.aoTentarDeNovo} />
+    <dialog
+      ref={abrirComoModal}
+      aria-labelledby="titulo-estornos-de-hoje"
+      onClose={aoFechar}
+      className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-fundo p-4 text-texto backdrop:bg-black/60 md:m-auto md:h-auto md:max-h-[85dvh] md:max-w-3xl md:rounded-3xl md:p-6"
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="titulo-estornos-de-hoje" className="font-titulo text-xl font-extrabold tracking-tight">
+            Estornos de hoje
+          </h2>
+          <Botao variante="secundario" onClick={fecharFolha} className="shrink-0">
+            Fechar
+          </Botao>
+        </div>
+        <div className="rounded-2xl border border-borda bg-superficie">
+          <Conteudo {...resto} />
+        </div>
       </div>
-    </section>
+    </dialog>
+  );
+}
+
+/**
+ * "Estornos de hoje" (RF26, E3-5 (b)): o botão com a quantidade abre um modal com os PIX
+ * estornados na recusa ou no cancelamento, para o lojista ver o resultado depois que o pedido
+ * sai das colunas. Se a lista não abrir, o Kanban segue funcionando.
+ */
+export function EstornosDeHoje(props: PropriedadesEstornos) {
+  const [aberto, setAberto] = useState(false);
+  const quantidade = props.estado.situacao === 'pronto' ? props.estado.valor.pedidos.length : null;
+  return (
+    <>
+      <Botao variante="secundario" onClick={() => setAberto(true)} className="self-start">
+        Estornos de hoje{' '}
+        {quantidade !== null && (
+          <span className="rounded-full bg-borda px-2 text-sm tabular-nums">
+            {quantidade}
+          </span>
+        )}
+      </Botao>
+      {aberto && <ModalDeEstornos {...props} aoFechar={() => setAberto(false)} />}
+    </>
   );
 }

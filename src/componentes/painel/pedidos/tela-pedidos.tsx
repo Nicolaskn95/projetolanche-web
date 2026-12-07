@@ -1,10 +1,11 @@
 'use client';
 
-import { useId } from 'react';
+import { type KeyboardEvent, useId, useState } from 'react';
 
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import type { ListaPedidosPainel } from '@/contratos';
 import { type Foco, useAcoesPedidos } from '@/ganchos/use-acoes-pedidos';
+import { useTelaLarga } from '@/ganchos/use-tela-larga';
 import { useEstornosPix } from '@/ganchos/use-estornos-pix';
 import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
 import { listarPedidosPainel } from '@/servicos/pedidos-painel.servico';
@@ -13,7 +14,7 @@ import { useTempoRealPainel } from '@/tempo-real/use-tempo-real-painel';
 import { type ColunaComPedidos, colunasDoKanban } from '@/utilitarios/pedidos-kanban';
 
 import { TelaDoPainel } from '../tela-do-painel';
-import { AtivarSom } from './ativar-som';
+import { AtivarSom, BotaoSom } from './ativar-som';
 import { CartaoPedido } from './cartao-pedido';
 import { AvisosDeEstorno, EstornosDeHoje } from './estornos-de-hoje';
 
@@ -29,13 +30,15 @@ interface PropriedadesColuna {
   readonly coluna: ColunaComPedidos;
   readonly foco: Foco | null;
   readonly acoesDoKanban: ReturnType<typeof useAcoesPedidos>;
+  /** No celular a coluna vive dentro de uma aba: o título já está na aba, com a contagem. */
+  readonly emAba?: boolean;
 }
 
 /**
  * Uma coluna do Kanban: o título com a contagem e os cartões na ordem da API. A coluna Novo fica
  * em destaque, porque é a que pede alguém agora.
  */
-function Coluna({ coluna, foco, acoesDoKanban }: PropriedadesColuna) {
+function Coluna({ coluna, foco, acoesDoKanban, emAba }: PropriedadesColuna) {
   const idTitulo = useId();
   const { ocupado, aviso, avancar, encerrar } = acoesDoKanban;
   const focarTitulo = foco !== null && 'colunaId' in foco && foco.colunaId === coluna.id;
@@ -43,9 +46,10 @@ function Coluna({ coluna, foco, acoesDoKanban }: PropriedadesColuna) {
     <section
       aria-labelledby={idTitulo}
       data-coluna={coluna.id}
-      className="group flex w-5/6 max-w-80 shrink-0 snap-start flex-col gap-3 rounded-2xl border border-borda bg-borda/25 p-3 data-[coluna=novo]:border-alerta/40 data-[coluna=novo]:bg-alerta-fundo md:w-72 xl:w-auto xl:max-w-none xl:shrink"
+      data-em-aba={emAba}
+      className="group flex w-5/6 max-w-80 shrink-0 snap-start flex-col gap-3 rounded-2xl border border-borda bg-borda/25 p-3 data-[coluna=novo]:border-alerta/40 data-[coluna=novo]:bg-alerta-fundo data-[em-aba=true]:w-full data-[em-aba=true]:max-w-none md:w-72 xl:w-auto xl:max-w-none xl:shrink"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 px-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 px-1 data-[em-aba=true]:sr-only" data-em-aba={emAba}>
         <h2
           ref={focarTitulo ? focarAoAparecer : undefined}
           id={idTitulo}
@@ -79,6 +83,64 @@ function Coluna({ coluna, foco, acoesDoKanban }: PropriedadesColuna) {
   );
 }
 
+/** Navegação por setas entre as abas (padrão WAI-ARIA de tabs): volta ao fim e vai ao começo. */
+function indiceDaSeta(tecla: string, atual: number, total: number): number | null {
+  const destinos: Record<string, number> = {
+    ArrowRight: (atual + 1) % total,
+    ArrowLeft: (atual - 1 + total) % total,
+    Home: 0,
+    End: total - 1,
+  };
+  return destinos[tecla] ?? null;
+}
+
+/**
+ * O Kanban no celular (item 5 da rc.3): uma aba por coluna de `COLUNAS_KANBAN`, com a quantidade
+ * de pedidos, e uma coluna por vez. A aba aberta é guardada pelo id da coluna.
+ */
+function ColunasEmAbas({ colunas, foco, acoesDoKanban }: { readonly colunas: readonly ColunaComPedidos[]; readonly foco: Foco | null; readonly acoesDoKanban: ReturnType<typeof useAcoesPedidos> }) {
+  const prefixo = useId();
+  const [abertaId, setAbertaId] = useState(colunas[0].id);
+  const indice = Math.max(0, colunas.findIndex((coluna) => coluna.id === abertaId));
+  const aberta = colunas[indice];
+
+  function aoTeclar(evento: KeyboardEvent<HTMLDivElement>) {
+    const destino = indiceDaSeta(evento.key, indice, colunas.length);
+    if (destino !== null) {
+      evento.preventDefault();
+      setAbertaId(colunas[destino].id);
+      (document.getElementById(`${prefixo}-aba-${colunas[destino].id}`) as HTMLElement).focus();
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="tablist" aria-label="Colunas dos pedidos" onKeyDown={aoTeclar} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        {colunas.map((coluna) => (
+          <button
+            key={coluna.id}
+            id={`${prefixo}-aba-${coluna.id}`}
+            type="button"
+            role="tab"
+            aria-selected={coluna.id === aberta.id}
+            aria-controls={`${prefixo}-painel`}
+            tabIndex={coluna.id === aberta.id ? 0 : -1}
+            data-coluna={coluna.id}
+            onClick={() => setAbertaId(coluna.id)}
+            className="flex min-h-12 shrink-0 items-center gap-2 rounded-full border border-borda bg-superficie px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto aria-selected:border-texto aria-selected:bg-texto aria-selected:text-fundo data-[coluna=novo]:text-alerta aria-selected:data-[coluna=novo]:text-fundo"
+          >
+            {coluna.titulo}
+            <span className="rounded-full bg-borda px-2 tabular-nums text-texto">{coluna.pedidos.length}</span>
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`${prefixo}-painel`} aria-labelledby={`${prefixo}-aba-${aberta.id}`}>
+        <Coluna coluna={aberta} foco={foco} acoesDoKanban={acoesDoKanban} emAba />
+      </div>
+    </div>
+  );
+}
+
 /**
  * O Kanban (RF09, seção 5.1): as colunas de `COLUNAS_KANBAN` lado a lado. No celular e no tablet
  * a fileira desliza de lado, uma coluna de cada vez; na tela larga as cinco cabem juntas. Fica em
@@ -90,19 +152,25 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
   const alerta = useAlertaSonoro();
   useTempoRealPainel(acoes, alerta.tocar, estornos);
   const { aviso, foco } = acoesDoKanban;
+  const larga = useTelaLarga();
+  const colunas = colunasDoKanban(lista.pedidos);
   return (
     <div className="flex flex-col gap-4">
-      {!alerta.ativo && <AtivarSom aoAtivar={alerta.ativar} />}
+      {alerta.ativo ? <BotaoSom ligado={alerta.ligado} aoAlternar={alerta.alternar} /> : <AtivarSom aoAtivar={alerta.ativar} />}
       <AvisosDeEstorno avisos={estornos.avisos} aoFechar={estornos.fecharAviso} />
       <AvisoErro mensagem={aviso.erro} />
       <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
         {aviso.anuncio}
       </p>
-      <div className="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8 xl:mx-[calc(50%-50vw+2rem)] xl:grid xl:grid-cols-5 xl:overflow-visible xl:px-0">
-        {colunasDoKanban(lista.pedidos).map((coluna) => (
-          <Coluna key={coluna.id} coluna={coluna} foco={foco} acoesDoKanban={acoesDoKanban} />
-        ))}
-      </div>
+      {larga ? (
+        <div className="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8 xl:mx-[calc(50%-50vw+2rem)] xl:grid xl:grid-cols-5 xl:overflow-visible xl:px-0">
+          {colunas.map((coluna) => (
+            <Coluna key={coluna.id} coluna={coluna} foco={foco} acoesDoKanban={acoesDoKanban} />
+          ))}
+        </div>
+      ) : (
+        <ColunasEmAbas colunas={colunas} foco={foco} acoesDoKanban={acoesDoKanban} />
+      )}
       <EstornosDeHoje estado={estornos.estado} aoTentarDeNovo={estornos.tentarDeNovo} />
     </div>
   );

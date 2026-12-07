@@ -36,7 +36,7 @@ async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSi
     </ProvedorSessao>,
   );
   await screen.findByRole('region', { name: 'Novo' });
-  await screen.findByText('Nenhum estorno hoje.');
+  await screen.findByRole('button', { name: 'Estornos de hoje 0' });
   // O canal abre num efeito, que pode rodar logo depois de o Kanban aparecer.
   await vi.waitFor(() => ultimoSocket());
   return { fetchSimulado, tela };
@@ -235,5 +235,48 @@ describe('TelaPedidos: Ativar som (RF09)', () => {
     expect(screen.queryByRole('button', { name: 'Ativar som' })).toBeNull();
     ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
     expect(alertasTocados()).toBe(1);
+  });
+});
+
+describe('TelaPedidos: ícone do som (item 6, R3-9 (a))', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  async function ativarSom() {
+    await abrirTela([]);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ativar som' }));
+  }
+
+  it('depois de ativar, o aviso some e o ícone "Desligar som" fica no topo, sem o texto de desligado', async () => {
+    await ativarSom();
+
+    expect(screen.queryByRole('button', { name: 'Ativar som' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Desligar som' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('Som desligado')).toBeNull();
+  });
+
+  it('desligado: mostra "Som desligado", não toca no pedido novo, mas o pedido aparece', async () => {
+    await ativarSom();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Desligar som' }));
+
+    expect(screen.getByRole('button', { name: 'Ligar som' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Som desligado')).toBeVisible();
+    ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
+    expect(numerosNaColuna('Novo')).toEqual(['Pedido #20']);
+    expect(alertasTocados()).toBe(0);
+  });
+
+  it('ligar de novo volta a tocar', async () => {
+    await ativarSom();
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole('button', { name: 'Desligar som' }));
+
+    await usuario.click(screen.getByRole('button', { name: 'Ligar som' }));
+
+    ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
+    expect(alertasTocados()).toBe(1);
+    expect(screen.queryByText('Som desligado')).toBeNull();
   });
 });

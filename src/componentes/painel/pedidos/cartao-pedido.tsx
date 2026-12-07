@@ -14,6 +14,7 @@ import {
 import type { Encerramento } from '@/ganchos/use-acoes-pedidos';
 import { TEXTO_DADOS_CLIENTE_EXCLUIDOS } from '@/utilitarios/cliente-excluido';
 import { horaNaLoja } from '@/utilitarios/data-hora-loja';
+import { juntarClasses } from '@/utilitarios/juntar-classes';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 import { formatarTelefone } from '@/utilitarios/formatar-contato';
 import { entradaDoAvanco, exigeEscolhaDeEntregador, pagamentoParaLer, ruaDoEndereco, temPixPago } from '@/utilitarios/pedidos-kanban';
@@ -39,6 +40,9 @@ interface PropriedadesCartaoPedido {
 
 /** Colunas estreitas (1280 px): cantos menos arredondados e rótulo que quebra em até 2 linhas sem virar uma pílula torta. */
 const ESTILO_BOTAO_CARTAO = 'rounded-xl! px-1.5 py-2 text-center text-sm leading-snug xl:px-1';
+
+/** No celular, a ação de avançar é a ação rápida: alvo de toque grande, de largura cheia. */
+const ESTILO_ACAO_RAPIDA = 'max-md:min-h-14 max-md:text-base max-md:font-extrabold';
 
 function focarAoAparecer(elemento: HTMLElement | null) {
   elemento?.focus();
@@ -101,7 +105,7 @@ function AcoesCartao({ pedido, ocupado, erro, aoAvancar, aoEncerrar }: Proprieda
           <Botao
             disabled={ocupado}
             onClick={() => (exigeEscolhaDeEntregador(pedido) ? setDespachando(true) : void aoAvancar(avanco))}
-            className={ESTILO_BOTAO_CARTAO}
+            className={juntarClasses(ESTILO_BOTAO_CARTAO, ESTILO_ACAO_RAPIDA)}
           >
             Marcar como {ROTULOS_STATUS_PEDIDO[avanco.status]}
           </Botao>
