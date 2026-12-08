@@ -6,6 +6,7 @@ import type { PedidoPainel } from '@/contratos';
 import { CascaPainel } from '@/componentes/painel/casca-painel';
 import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
+import { ProvedorSom } from '@/tempo-real/provedor-som';
 
 import { ContextoAudioFalso, ultimoContextoAudio } from '../../../apoio/audio';
 import { chamadaFeita, configurarBaseApi, type RespostaSimulada, simularRespostasApi, URL_API_TESTE } from '../../../apoio/api';
@@ -31,7 +32,7 @@ async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSi
   const tela = render(
     <ProvedorSessao>
       <CascaPainel>
-        <TelaPedidos />
+        <ProvedorSom><TelaPedidos /></ProvedorSom>
       </CascaPainel>
     </ProvedorSessao>,
   );

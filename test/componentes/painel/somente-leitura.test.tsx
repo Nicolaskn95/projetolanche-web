@@ -14,6 +14,7 @@ import { TelaPagamentos } from '@/componentes/painel/pagamentos/tela-pagamentos'
 import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
 import { TelaWhatsapp } from '@/componentes/painel/whatsapp/tela-whatsapp';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
+import { ProvedorSom } from '@/tempo-real/provedor-som';
 
 import { configurarBaseApi, type RespostaSimulada, simularRespostasApi } from '../../apoio/api';
 import { sessaoLojista } from '../../apoio/autenticacao';
@@ -86,7 +87,7 @@ describe('painel somente leitura', () => {
   });
 
   it('pedidos: o Kanban continua com as ações habilitadas', async () => {
-    abrir(<TelaPedidos />, [200, { pedidos: [pedidoPainelNovo] }], [200, { pedidos: [] }]);
+    abrir(<ProvedorSom><TelaPedidos /></ProvedorSom>, [200, { pedidos: [pedidoPainelNovo] }], [200, { pedidos: [] }]);
     await screen.findByRole('region', { name: 'Novo' });
     expect(screen.queryByText(TEXTO_SOMENTE_LEITURA)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();

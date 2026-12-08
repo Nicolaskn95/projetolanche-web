@@ -6,6 +6,7 @@ import type { PedidoPainel } from '@/contratos';
 import { CascaPainel } from '@/componentes/painel/casca-painel';
 import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
+import { ProvedorSom } from '@/tempo-real/provedor-som';
 
 import {
   chamadaFeita,
@@ -27,7 +28,7 @@ async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSi
   render(
     <ProvedorSessao>
       <CascaPainel>
-        <TelaPedidos />
+        <ProvedorSom><TelaPedidos /></ProvedorSom>
       </CascaPainel>
     </ProvedorSessao>,
   );
@@ -450,7 +451,7 @@ describe('TelaPedidos: carregando e falha', () => {
     render(
       <ProvedorSessao>
         <CascaPainel>
-          <TelaPedidos />
+          <ProvedorSom><TelaPedidos /></ProvedorSom>
         </CascaPainel>
       </ProvedorSessao>,
     );
@@ -463,7 +464,7 @@ describe('TelaPedidos: carregando e falha', () => {
     render(
       <ProvedorSessao>
         <CascaPainel>
-          <TelaPedidos />
+          <ProvedorSom><TelaPedidos /></ProvedorSom>
         </CascaPainel>
       </ProvedorSessao>,
     );

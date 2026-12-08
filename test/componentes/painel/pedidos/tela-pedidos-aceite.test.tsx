@@ -6,6 +6,7 @@ import type { LojaPainel, PedidoPainel } from '@/contratos';
 import { CascaPainel } from '@/componentes/painel/casca-painel';
 import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
+import { ProvedorSom } from '@/tempo-real/provedor-som';
 
 import { ContextoAudioFalso } from '../../../apoio/audio';
 import { chamadaFeita, configurarBaseApi, FALHA_DE_REDE, type RespostaSimulada, simularRespostasApi } from '../../../apoio/api';
@@ -49,7 +50,7 @@ async function abrir(pedidos: readonly PedidoPainel[], resto: { loja?: LojaPaine
   render(
     <ProvedorSessao>
       <CascaPainel>
-        <TelaPedidos />
+        <ProvedorSom><TelaPedidos /></ProvedorSom>
       </CascaPainel>
     </ProvedorSessao>,
   );
@@ -127,7 +128,7 @@ describe('TelaPedidos: faixas da coluna Novo', () => {
     render(
       <ProvedorSessao>
         <CascaPainel>
-          <TelaPedidos />
+          <ProvedorSom><TelaPedidos /></ProvedorSom>
         </CascaPainel>
       </ProvedorSessao>,
     );
@@ -241,7 +242,7 @@ describe('TelaPedidos: lista "Cancelados automaticamente"', () => {
     render(
       <ProvedorSessao>
         <CascaPainel>
-          <TelaPedidos />
+          <ProvedorSom><TelaPedidos /></ProvedorSom>
         </CascaPainel>
       </ProvedorSessao>,
     );

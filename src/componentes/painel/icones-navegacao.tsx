@@ -1,7 +1,7 @@
 /** Ícones próprios (traço de 24 px) dos destinos do painel, por endereço; sem biblioteca de ícones. */
 const TRACADOS: Readonly<Record<string, string>> = {
   '/painel': 'M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6',
-  '/painel/pedidos': 'M9 4h6l1 2h3v15H5V6h3zM9 12h6M9 16h4',
+  '/painel/pedidos': 'M6 16V11a6 6 0 1112 0v5l2 2H4zM10 21a2 2 0 004 0',
   '/painel/cardapio': 'M6 3v8a2 2 0 002 2v8M10 3v8M18 21V3c-2 2-3 5-3 8h3M8 3v8',
   '/painel/loja': 'M3 9l1.5-5h15L21 9M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0M5 12v9h14v-9',
   '/painel/entrega': 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM17 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',

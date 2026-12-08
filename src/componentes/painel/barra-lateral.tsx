@@ -7,6 +7,7 @@ import { type SyntheticEvent, useEffect, useId, useRef, useState } from 'react';
 import { LinkTexto } from '@/componentes/base/link-texto';
 import { LogoPagMenu } from '@/componentes/marca/logo-pagmenu';
 import { useMenuRecolhido } from '@/ganchos/use-menu-recolhido';
+import { usePedidosNovos } from '@/tempo-real/provedor-pedidos-novos';
 
 import { BotaoSair } from './casca-comum';
 import { IconeNavegacao } from './icones-navegacao';
@@ -34,6 +35,31 @@ function LinkCardapio({ slug }: { readonly slug: string }) {
   );
 }
 
+const HREF_PEDIDOS = '/painel/pedidos';
+
+/** O nome do link: "Pedidos, 2 aguardando aceite" no destino dos pedidos; só o rótulo sem nenhum aguardando (R4-4). */
+function rotuloDoDestino(destino: DestinoPainel, novos: number): string {
+  return destino.href === HREF_PEDIDOS && novos > 0 ? `${destino.rotulo}, ${novos} aguardando aceite` : destino.rotulo;
+}
+
+/** O ícone do destino; no sino dos pedidos, a bolinha vermelha com o número de pedidos em Novo (some com zero). */
+function IconeDoDestino({ href, novos }: { readonly href: string; readonly novos: number }) {
+  return (
+    <span className="relative flex shrink-0">
+      <IconeNavegacao nome={href} />
+      {href === HREF_PEDIDOS && novos > 0 && (
+        <span
+          aria-hidden
+          data-bolinha-novos
+          className="absolute -top-1.5 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-erro px-1 text-xs leading-none font-bold text-fundo tabular-nums ring-2 ring-superficie"
+        >
+          {novos}
+        </span>
+      )}
+    </span>
+  );
+}
+
 interface Dica {
   readonly rotulo: string;
   readonly topo: number;
@@ -49,23 +75,28 @@ function ListaDestinos({ destinos, recolhida }: { readonly destinos: readonly De
   const caminho = usePathname();
   const [dica, setDica] = useState<Dica | null>(null);
   const esconder = () => setDica(null);
+  const novos = usePedidosNovos();
   return (
     <nav aria-label="Painel" className="flex flex-col gap-1">
-      {destinos.map((destino) => (
-        <Link
-          key={destino.href}
-          href={destino.href}
-          aria-current={caminho === destino.href ? 'page' : undefined}
-          onMouseEnter={recolhida ? (evento) => setDica(mostrarDica(evento, destino.rotulo)) : undefined}
-          onFocus={recolhida ? (evento) => setDica(mostrarDica(evento, destino.rotulo)) : undefined}
-          onMouseLeave={esconder}
-          onBlur={esconder}
-          className={CLASSE_LINK}
-        >
-          <IconeNavegacao nome={destino.href} />
-          <span className={recolhida ? 'sr-only' : undefined}>{destino.rotulo}</span>
-        </Link>
-      ))}
+      {destinos.map((destino) => {
+        const rotulo = rotuloDoDestino(destino, novos);
+        return (
+          <Link
+            key={destino.href}
+            href={destino.href}
+            aria-current={caminho === destino.href ? 'page' : undefined}
+            aria-label={rotulo === destino.rotulo ? undefined : rotulo}
+            onMouseEnter={recolhida ? (evento) => setDica(mostrarDica(evento, rotulo)) : undefined}
+            onFocus={recolhida ? (evento) => setDica(mostrarDica(evento, rotulo)) : undefined}
+            onMouseLeave={esconder}
+            onBlur={esconder}
+            className={CLASSE_LINK}
+          >
+            <IconeDoDestino href={destino.href} novos={novos} />
+            <span className={recolhida ? 'sr-only' : undefined}>{destino.rotulo}</span>
+          </Link>
+        );
+      })}
       {dica && (
         <span
           data-dica

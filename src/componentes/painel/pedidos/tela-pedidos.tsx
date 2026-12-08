@@ -12,7 +12,7 @@ import { useEstornosPix } from '@/ganchos/use-estornos-pix';
 import { useFaixasAceite } from '@/ganchos/use-faixas-aceite';
 import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
 import { listarPedidosPainel } from '@/servicos/pedidos-painel.servico';
-import { useAlertaSonoro } from '@/tempo-real/use-alerta-sonoro';
+import { useAlertaSonoro } from '@/tempo-real/provedor-som';
 import { useTempoRealPainel } from '@/tempo-real/use-tempo-real-painel';
 import { type ColunaComPedidos, colunasDoKanban } from '@/utilitarios/pedidos-kanban';
 import { type SituacaoDoAceite, situacaoDoAceite } from '@/utilitarios/prazo-aceite';
