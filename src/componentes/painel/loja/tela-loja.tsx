@@ -1,23 +1,56 @@
 'use client';
 
+import type { MouseEvent, ReactNode } from 'react';
+
 import { CaixaMensagem } from '@/componentes/base/caixa-mensagem';
 import { obterLoja } from '@/servicos/lojas.servico';
 
 import { AreaAlteravel } from '../area-alteravel';
+import { useSomenteLeitura } from '../situacao-loja';
 import { TelaDoPainel } from '../tela-do-painel';
 import { CartaoPausa } from './cartao-pausa';
-import { FormularioDadosLoja } from './formulario-dados-loja';
-import { FormularioFaixasAceite } from './formulario-faixas-aceite';
+import { ANCORA_CONTATO_ENDERECO, FormularioDadosLoja } from './formulario-dados-loja';
+import { FormularioAceite } from './formulario-aceite';
 import { FormularioHorariosLoja } from './formulario-horarios-loja';
-import { FormularioPrazoAceite } from './formulario-prazo-aceite';
 import { FormularioRegrasPedido } from './formulario-regras-pedido';
 
+const GRADE_DO_GRUPO = 'grid items-start gap-6 lg:grid-cols-2 lg:gap-8';
+
 /**
- * A loja da sessão: pausa (RF24), regras de pedido (RF25), prazo de aceite (RF37) e alertas do Novo, dados e horários (RF23). Busca a
+ * Rola até o cartão "Contato e endereço" e leva o foco ao primeiro campo; com o painel somente leitura
+ * (campos desabilitados) o foco vai para o título (S4-3). A rolagem é instantânea com `prefers-reduced-motion`.
+ */
+function irParaContatoEndereco(evento: MouseEvent<HTMLAnchorElement>, somenteLeitura: boolean) {
+  const cartao = document.getElementById(ANCORA_CONTATO_ENDERECO);
+  if (cartao === null) {
+    return;
+  }
+  evento.preventDefault();
+  const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  cartao.scrollIntoView({
+    behavior: reduzido ? 'auto' : 'smooth',
+    block: 'start',
+  });
+  const alvo = somenteLeitura ? `#${ANCORA_CONTATO_ENDERECO}-titulo` : 'input';
+  cartao.querySelector<HTMLElement>(alvo)!.focus({ preventScroll: true });
+}
+
+function Grupo({ titulo, children }: { readonly titulo: string; readonly children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="font-titulo text-sm font-bold uppercase tracking-widest text-texto-suave">{titulo}</h2>
+      <div className={GRADE_DO_GRUPO}>{children}</div>
+    </div>
+  );
+}
+
+/**
+ * A loja da sessão: pausa (RF24), regras de pedido (RF25), aceite do pedido (RF37, item 14), dados e horários (RF23). Busca a
  * loja ao abrir; cada parte salva sozinha e a resposta de cada uma vira a loja da tela, para
  * o aviso de loja sem endereço (E2-9) e a pausa mostrarem o estado salvo.
  */
 export function TelaLoja() {
+  const somenteLeitura = useSomenteLeitura();
   return (
     <TelaDoPainel
       titulo="Sua loja"
@@ -30,26 +63,30 @@ export function TelaLoja() {
         const trocarLoja = (salva: typeof loja) => atualizar(() => salva);
         return (
           <AreaAlteravel>
-          <div className="flex flex-col gap-6 lg:gap-8">
-            {loja.endereco === null && (
-              // Loja sem endereço não recebe pedidos (dúvida E2-9); o aviso some ao salvar os dados com endereço.
-              <CaixaMensagem
-                tom="alerta"
-                titulo="Falta o endereço da loja"
-                texto="A loja não recebe pedidos até o endereço ser preenchido. Preencha em Contato e endereço e salve os dados."
-              />
-            )}
-            <CartaoPausa loja={loja} aoMudar={trocarLoja} />
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
-              <div className="flex flex-col gap-6 lg:gap-8">
+            <div className="flex flex-col gap-6 lg:gap-8">
+              {loja.endereco === null && (
+                // Loja sem endereço não recebe pedidos (dúvida E2-9); o aviso some ao salvar os dados com endereço.
+                <CaixaMensagem
+                  tom="alerta"
+                  titulo="Falta o endereço da loja"
+                  texto="A loja não recebe pedidos até o endereço ser preenchido. Preencha em Contato e endereço e salve os dados."
+                  acao={{
+                    rotulo: 'Ir para Contato e endereço',
+                    href: `#${ANCORA_CONTATO_ENDERECO}`,
+                    aoClicar: (evento) => irParaContatoEndereco(evento, somenteLeitura),
+                  }}
+                />
+              )}
+              <CartaoPausa loja={loja} aoMudar={trocarLoja} />
+              <Grupo titulo="Pedidos">
                 <FormularioRegrasPedido loja={loja} aoSalvar={trocarLoja} />
-                <FormularioPrazoAceite loja={loja} aoSalvar={trocarLoja} />
-                <FormularioFaixasAceite loja={loja} aoSalvar={trocarLoja} />
+                <FormularioAceite loja={loja} aoSalvar={trocarLoja} />
+              </Grupo>
+              <Grupo titulo="Funcionamento e endereço">
+                <FormularioHorariosLoja inicial={loja.horarios} />
                 <FormularioDadosLoja loja={loja} aoSalvar={trocarLoja} />
-              </div>
-              <FormularioHorariosLoja inicial={loja.horarios} />
+              </Grupo>
             </div>
-          </div>
           </AreaAlteravel>
         );
       }}

@@ -41,9 +41,11 @@ export function FaixaHorarioCampos({
       <legend className="sr-only">
         {nomeDia}, faixa {indice + 1}
       </legend>
-      <div className="grid grid-cols-[1fr_1fr_auto] items-start gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2">
         <CampoTexto
           rotulo="Abre"
+          rotuloOculto
+          className="[&_input]:px-2.5"
           nome={`${chave}.abertura`}
           type="time"
           required
@@ -54,6 +56,8 @@ export function FaixaHorarioCampos({
         />
         <CampoTexto
           rotulo="Fecha"
+          rotuloOculto
+          className="[&_input]:px-2.5"
           nome={`${chave}.fechamento`}
           type="time"
           required
@@ -70,7 +74,7 @@ export function FaixaHorarioCampos({
           type="button"
           onClick={aoRemover}
           aria-label={`Remover faixa ${indice + 1} de ${nomeDia.toLowerCase()}`}
-          className="mt-7 inline-flex size-12 items-center justify-center rounded-full text-texto-suave transition-colors hover:bg-erro-fundo hover:text-erro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
+          className="inline-flex size-12 items-center justify-center rounded-full text-texto-suave transition-colors hover:bg-erro-fundo hover:text-erro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 fill-current">
             <path d="M3.7 2.3 8 6.6l4.3-4.3 1.4 1.4L9.4 8l4.3 4.3-1.4 1.4L8 9.4l-4.3 4.3-1.4-1.4L6.6 8 2.3 3.7l1.4-1.4Z" />

@@ -15,6 +15,9 @@ import { numeroEnderecoGravado } from '@/utilitarios/mascaras';
 
 import { CartaoFormulario } from './cartao-formulario';
 
+/** Id do cartão: alvo do link do aviso "Falta o endereço da loja" (R4-2). */
+export const ANCORA_CONTATO_ENDERECO = 'contato-e-endereco';
+
 interface DefinicaoCampo extends InputHTMLAttributes<HTMLInputElement> {
   /** Nome no formulário e caminho dos erros da API (`endereco.cep`). */
   readonly nome: string;
@@ -155,6 +158,8 @@ export function FormularioDadosLoja({ loja, aoSalvar }: PropriedadesFormularioDa
 
   return (
     <CartaoFormulario
+      nivelTitulo="h3"
+      ancora={ANCORA_CONTATO_ENDERECO}
       titulo="Contato e endereço"
       descricao="Aparecem no cardápio para o cliente saber como falar com você e onde fica a loja."
       erroGeral={erros.geral}

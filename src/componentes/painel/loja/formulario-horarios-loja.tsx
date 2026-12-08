@@ -51,6 +51,7 @@ export function FormularioHorariosLoja({ inicial }: { readonly inicial: Horarios
 
   return (
     <CartaoFormulario
+      nivelTitulo="h3"
       titulo="Horário de funcionamento"
       descricao="Fora destes horários o cardápio mostra a loja fechada, sem você precisar fazer nada. Uma faixa que passa da meia-noite fecha no dia seguinte."
       erroGeral={erros.geral}

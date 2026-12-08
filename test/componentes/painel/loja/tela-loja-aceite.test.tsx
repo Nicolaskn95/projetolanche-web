@@ -13,7 +13,7 @@ import { lojaPreenchida } from '../../../apoio/lojas';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
-/* Tela Loja: prazo de aceite (RF37) e faixas da coluna Novo (item 14 da rc.3). */
+/* Tela Loja: cartão "Aceite do pedido" (R4-1): prazo de aceite (RF37) e faixas da coluna Novo (item 14), um botão só. */
 
 async function abrirTela(loja: LojaPainel, ...depois: RespostaSimulada[]) {
   const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, loja], ...depois);
@@ -24,20 +24,20 @@ async function abrirTela(loja: LojaPainel, ...depois: RespostaSimulada[]) {
       </CascaPainel>
     </ProvedorSessao>,
   );
-  await screen.findByRole('form', { name: 'Prazo de aceite' });
+  await screen.findByRole('form', { name: 'Aceite do pedido' });
   return fetchSimulado;
 }
 
-function envio(fetchSimulado: ReturnType<typeof simularRespostasApi>) {
-  const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
+/** A chamada de índice 2 é a do prazo e a de 3 é a dos alertas (S4-1). */
+function envio(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
+  const { url, opcoes } = chamadaFeita(fetchSimulado, indice);
   return { caminho: new URL(url).pathname, metodo: opcoes.method, corpo: JSON.parse(String(opcoes.body)) as unknown };
 }
 
-const formularioPrazo = () => screen.getByRole('form', { name: 'Prazo de aceite' });
-const formularioFaixas = () => screen.getByRole('form', { name: 'Alertas da coluna Novo' });
-const campoPrazo = () => within(formularioPrazo()).getByLabelText('Prazo de aceite (minutos)');
-const campoAmarelo = () => within(formularioFaixas()).getByLabelText('Início do amarelo (%)');
-const campoVermelho = () => within(formularioFaixas()).getByLabelText('Início do vermelho (%)');
+const formulario = () => screen.getByRole('form', { name: 'Aceite do pedido' });
+const campoPrazo = () => within(formulario()).getByLabelText('Prazo de aceite (minutos)');
+const campoAmarelo = () => within(formulario()).getByLabelText('Início do amarelo (%)');
+const campoVermelho = () => within(formulario()).getByLabelText('Início do vermelho (%)');
 
 async function trocar(campo: HTMLElement, texto: string) {
   await userEvent.clear(campo);
@@ -46,10 +46,13 @@ async function trocar(campo: HTMLElement, texto: string) {
   }
 }
 
-const salvarPrazo = () => userEvent.click(within(formularioPrazo()).getByRole('button', { name: 'Salvar prazo' }));
-const salvarFaixas = () => userEvent.click(within(formularioFaixas()).getByRole('button', { name: 'Salvar alertas' }));
+const salvar = () => userEvent.click(within(formulario()).getByRole('button', { name: 'Salvar aceite' }));
+const MENSAGEM_PRAZO = 'O prazo de aceite não foi salvo: Prazo recusado.';
+const MENSAGEM_FAIXAS = 'Os alertas da coluna Novo não foram salvos: Alertas recusados.';
+const falhaPrazo: RespostaSimulada = [400, respostaErro('VALIDACAO', 'Prazo recusado.')];
+const falhaFaixas: RespostaSimulada = [400, respostaErro('VALIDACAO', 'Alertas recusados.')];
 
-describe('TelaLoja: prazo de aceite (RF37)', () => {
+describe('TelaLoja: aceite do pedido, prazo (RF37)', () => {
   beforeEach(() => {
     configurarBaseApi();
   });
@@ -58,35 +61,37 @@ describe('TelaLoja: prazo de aceite (RF37)', () => {
     await abrirTela({ ...lojaPreenchida, prazoAceiteMinutos: 25 });
 
     expect(campoPrazo()).toHaveValue('25');
-    expect(formularioPrazo()).toHaveTextContent(
+    expect(formulario()).toHaveTextContent(
       'Pedido em Novo sem resposta nesse prazo é cancelado automaticamente e o cliente é avisado. O cancelamento automático não pode ser desligado. O novo prazo vale para os pedidos que chegarem depois de salvar.',
     );
   });
 
-  it('salva o prazo digitado e confirma', async () => {
-    const salva = { ...lojaPreenchida, prazoAceiteMinutos: 30 };
-    const fetchSimulado = await abrirTela(lojaPreenchida, [200, salva]);
+  it('salva o prazo e os alertas pelas duas rotas, nesta ordem, e confirma uma vez', async () => {
+    const lojaDoPrazo = { ...lojaPreenchida, prazoAceiteMinutos: 30 };
+    const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaDoPrazo], [200, lojaDoPrazo]);
 
     await trocar(campoPrazo(), '30');
-    await salvarPrazo();
+    await salvar();
 
-    expect(await within(formularioPrazo()).findByText('Prazo salvo.')).toBeVisible();
-    expect(envio(fetchSimulado)).toEqual({
+    expect(await within(formulario()).findByText('Aceite salvo.')).toBeVisible();
+    expect(envio(fetchSimulado, 2)).toEqual({
       caminho: '/api/painel/loja/prazo-aceite',
       metodo: 'PUT',
       corpo: { prazoAceiteMinutos: 30 },
     });
+    expect(envio(fetchSimulado, 3)).toEqual({
+      caminho: '/api/painel/loja/faixas-aceite',
+      metodo: 'PUT',
+      corpo: { faixasAceite: { percentualAmarelo: 20, percentualVermelho: 40 } },
+    });
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
   });
 
   it.each([['4'], ['61'], ['']])('recusa %j sem chamar a API e põe o foco no campo', async (texto) => {
     const fetchSimulado = await abrirTela(lojaPreenchida);
 
-    if (texto === '') {
-      await userEvent.clear(campoPrazo());
-    } else {
-      await trocar(campoPrazo(), texto);
-    }
-    await salvarPrazo();
+    await trocar(campoPrazo(), texto);
+    await salvar();
 
     expect(campoPrazo()).toHaveAccessibleDescription(expect.stringMatching(/de (pelo menos 5|no máximo 60) minutos/u));
     expect(campoPrazo()).toHaveFocus();
@@ -94,13 +99,13 @@ describe('TelaLoja: prazo de aceite (RF37)', () => {
   });
 
   it.each([['5'], ['60']])('aceita o limite %s', async (texto) => {
-    const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida]);
+    const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida], [200, lojaPreenchida]);
 
     await trocar(campoPrazo(), texto);
-    await salvarPrazo();
+    await salvar();
 
-    await within(formularioPrazo()).findByText('Prazo salvo.');
-    expect(envio(fetchSimulado).corpo).toEqual({ prazoAceiteMinutos: Number(texto) });
+    await within(formulario()).findByText('Aceite salvo.');
+    expect(envio(fetchSimulado, 2).corpo).toEqual({ prazoAceiteMinutos: Number(texto) });
   });
 
   it('só aceita dígitos no campo', async () => {
@@ -111,25 +116,23 @@ describe('TelaLoja: prazo de aceite (RF37)', () => {
     expect(campoPrazo()).toHaveValue('125');
   });
 
-  it('mostra o erro da API pelo código', async () => {
-    await abrirTela(lojaPreenchida, [403, respostaErro('PAINEL_SOMENTE_LEITURA', 'Mensagem da API.')]);
-
-    await salvarPrazo();
-
-    expect(await within(formularioPrazo()).findByRole('alert')).toHaveTextContent('Mensagem da API.');
-  });
-
-  it('depois de salvar o prazo, as conversões das faixas usam o novo prazo', async () => {
-    await abrirTela(lojaPreenchida, [200, { ...lojaPreenchida, prazoAceiteMinutos: 30 }]);
+  it('a frase acompanha o prazo digitado e some com o prazo vazio ou fora de 5 a 60 (S4-2)', async () => {
+    await abrirTela(lojaPreenchida);
+    expect(formulario()).toHaveTextContent('No prazo de 15 min: amarelo aos 3 min, vermelho aos 6 min.');
 
     await trocar(campoPrazo(), '30');
-    await salvarPrazo();
+    expect(formulario()).toHaveTextContent('No prazo de 30 min: amarelo aos 6 min, vermelho aos 12 min.');
 
-    await within(formularioFaixas()).findByText(/amarelo aos 6 min, vermelho aos 12 min/u);
+    for (const texto of ['', '4', '61']) {
+      await trocar(campoPrazo(), texto);
+      expect(formulario()).not.toHaveTextContent('No prazo de');
+    }
+    await trocar(campoPrazo(), '60');
+    expect(formulario()).toHaveTextContent('No prazo de 60 min: amarelo aos 12 min, vermelho aos 24 min.');
   });
 });
 
-describe('TelaLoja: alertas da coluna Novo (item 14)', () => {
+describe('TelaLoja: aceite do pedido, alertas da coluna Novo (item 14)', () => {
   beforeEach(() => {
     configurarBaseApi();
   });
@@ -139,7 +142,7 @@ describe('TelaLoja: alertas da coluna Novo (item 14)', () => {
 
     expect(campoAmarelo()).toHaveValue('20');
     expect(campoVermelho()).toHaveValue('40');
-    expect(formularioFaixas()).toHaveTextContent('No prazo de 15 min: amarelo aos 3 min, vermelho aos 6 min.');
+    expect(formulario()).toHaveTextContent('No prazo de 15 min: amarelo aos 3 min, vermelho aos 6 min.');
   });
 
   it('a conversão acompanha o que está sendo digitado', async () => {
@@ -148,19 +151,19 @@ describe('TelaLoja: alertas da coluna Novo (item 14)', () => {
     await trocar(campoAmarelo(), '10');
     await trocar(campoVermelho(), '50');
 
-    expect(formularioFaixas()).toHaveTextContent('amarelo aos 1,5 min, vermelho aos 7,5 min');
+    expect(formulario()).toHaveTextContent('amarelo aos 1,5 min, vermelho aos 7,5 min');
   });
 
   it('salva os dois percentuais', async () => {
     const salva = { ...lojaPreenchida, faixasAceite: { percentualAmarelo: 10, percentualVermelho: 99 } };
-    const fetchSimulado = await abrirTela(lojaPreenchida, [200, salva]);
+    const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida], [200, salva]);
 
     await trocar(campoAmarelo(), '10');
     await trocar(campoVermelho(), '99');
-    await salvarFaixas();
+    await salvar();
 
-    expect(await within(formularioFaixas()).findByText('Alertas salvos.')).toBeVisible();
-    expect(envio(fetchSimulado)).toEqual({
+    expect(await within(formulario()).findByText('Aceite salvo.')).toBeVisible();
+    expect(envio(fetchSimulado, 3)).toEqual({
       caminho: '/api/painel/loja/faixas-aceite',
       metodo: 'PUT',
       corpo: { faixasAceite: { percentualAmarelo: 10, percentualVermelho: 99 } },
@@ -168,14 +171,14 @@ describe('TelaLoja: alertas da coluna Novo (item 14)', () => {
   });
 
   it.each([['0', '1'], ['0', '99']])('aceita o limite %s e %s', async (amarelo, vermelho) => {
-    const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida]);
+    const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida], [200, lojaPreenchida]);
 
     await trocar(campoAmarelo(), amarelo);
     await trocar(campoVermelho(), vermelho);
-    await salvarFaixas();
+    await salvar();
 
-    await within(formularioFaixas()).findByText('Alertas salvos.');
-    expect(envio(fetchSimulado).corpo).toEqual({
+    await within(formulario()).findByText('Aceite salvo.');
+    expect(envio(fetchSimulado, 3).corpo).toEqual({
       faixasAceite: { percentualAmarelo: Number(amarelo), percentualVermelho: Number(vermelho) },
     });
   });
@@ -187,7 +190,7 @@ describe('TelaLoja: alertas da coluna Novo (item 14)', () => {
 
       await trocar(campoAmarelo(), amarelo);
       await trocar(campoVermelho(), vermelho);
-      await salvarFaixas();
+      await salvar();
 
       expect(campoVermelho()).toHaveAccessibleDescription(
         expect.stringMatching(/O amarelo deve começar antes do vermelho|menor que 100/u),
@@ -204,7 +207,7 @@ describe('TelaLoja: alertas da coluna Novo (item 14)', () => {
 
       await trocar(campoAmarelo(), amarelo);
       await trocar(campoVermelho(), vermelho);
-      await salvarFaixas();
+      await salvar();
 
       expect(campoComErro()).toHaveAccessibleDescription(expect.stringContaining('Preencha o percentual.'));
       expect(campoComErro()).toHaveFocus();
@@ -212,8 +215,61 @@ describe('TelaLoja: alertas da coluna Novo (item 14)', () => {
     },
   );
 
-  it('mostra o detalhe da API no campo certo', async () => {
-    await abrirTela(lojaPreenchida, [
+  it('prazo inválido junto com percentual inválido mostra os dois erros e não envia nada', async () => {
+    const fetchSimulado = await abrirTela(lojaPreenchida);
+
+    await trocar(campoPrazo(), '4');
+    await trocar(campoAmarelo(), '');
+    await salvar();
+
+    expect(campoPrazo()).toHaveAccessibleDescription(expect.stringContaining('5'));
+    expect(campoAmarelo()).toHaveAccessibleDescription(expect.stringContaining('Preencha o percentual.'));
+    expect(campoPrazo()).toHaveFocus();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('TelaLoja: aceite do pedido, falhas (S4-1)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('só o prazo falha: diz qual não foi salvo, os alertas valem e a tela fica com a loja dos alertas', async () => {
+    const lojaDosAlertas = { ...lojaPreenchida, pausada: true };
+    const fetchSimulado = await abrirTela(lojaPreenchida, falhaPrazo, [200, lojaDosAlertas]);
+
+    await salvar();
+
+    expect(await within(formulario()).findByRole('alert')).toHaveTextContent(MENSAGEM_PRAZO);
+    expect(within(formulario()).queryByText('Aceite salvo.')).toBeNull();
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
+    expect(within(formulario()).getByRole('alert')).not.toHaveTextContent('alertas da coluna Novo');
+    expect(screen.getByRole('region', { name: 'Pedidos pausados' })).toBeVisible();
+  });
+
+  it('só os alertas falham: diz qual não foi salvo e o prazo continua valendo', async () => {
+    const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida], falhaFaixas);
+
+    await salvar();
+
+    const aviso = await within(formulario()).findByRole('alert');
+    expect(aviso).toHaveTextContent(MENSAGEM_FAIXAS);
+    expect(aviso).not.toHaveTextContent('prazo de aceite não foi salvo');
+    expect(within(formulario()).queryByText('Aceite salvo.')).toBeNull();
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
+  });
+
+  it('as duas falham: a mensagem diz as duas', async () => {
+    await abrirTela(lojaPreenchida, falhaPrazo, falhaFaixas);
+
+    await salvar();
+
+    const aviso = await within(formulario()).findByRole('alert');
+    expect(aviso).toHaveTextContent(`${MENSAGEM_PRAZO} ${MENSAGEM_FAIXAS}`);
+  });
+
+  it('erro de campo vindo da API vai para o campo certo', async () => {
+    await abrirTela(lojaPreenchida, [200, lojaPreenchida], [
       400,
       {
         codigo: 'VALIDACAO',
@@ -222,9 +278,12 @@ describe('TelaLoja: alertas da coluna Novo (item 14)', () => {
       },
     ]);
 
-    await salvarFaixas();
+    await salvar();
 
-    expect(await within(formularioFaixas()).findByRole('alert')).toHaveTextContent('Confira os campos informados.');
+    expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
+      'Os alertas da coluna Novo não foram salvos: Confira os campos informados.',
+    );
     expect(campoAmarelo()).toHaveAccessibleDescription(expect.stringContaining('Amarelo recusado.'));
+    expect(campoAmarelo()).toHaveFocus();
   });
 });

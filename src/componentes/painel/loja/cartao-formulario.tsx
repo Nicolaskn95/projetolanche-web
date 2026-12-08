@@ -17,6 +17,10 @@ interface PropriedadesCartaoFormulario {
   readonly textoEnviando: string;
   readonly aoEnviar: (evento: FormEvent<HTMLFormElement>) => void;
   readonly children: ReactNode;
+  /** Nível do título; `h3` quando o cartão está dentro de um grupo com `h2`. */
+  readonly nivelTitulo?: 'h2' | 'h3';
+  /** Id do cartão, alvo de links `#id`; o título (`${ancora}-titulo`) pode receber o foco. */
+  readonly ancora?: string;
 }
 
 /**
@@ -34,19 +38,27 @@ export function CartaoFormulario({
   textoEnviando,
   aoEnviar,
   children,
+  nivelTitulo: Titulo = 'h2',
+  ancora,
 }: PropriedadesCartaoFormulario) {
-  const idTitulo = useId();
+  const idGerado = useId();
+  const idTitulo = ancora === undefined ? idGerado : `${ancora}-titulo`;
   return (
     <form
+      id={ancora}
       noValidate
       aria-labelledby={idTitulo}
       onSubmit={aoEnviar}
       className="flex flex-col gap-6 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8"
     >
       <div className="flex flex-col gap-1.5">
-        <h2 id={idTitulo} className="font-titulo text-xl font-bold tracking-tight md:text-2xl">
+        <Titulo
+          id={idTitulo}
+          tabIndex={ancora === undefined ? undefined : -1}
+          className="font-titulo text-xl font-bold tracking-tight focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-texto md:text-2xl"
+        >
           {titulo}
-        </h2>
+        </Titulo>
         <p className="max-w-prose text-base leading-relaxed text-texto-suave">{descricao}</p>
       </div>
       <AvisoErro mensagem={erroGeral} />

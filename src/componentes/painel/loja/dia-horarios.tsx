@@ -36,53 +36,54 @@ export function DiaHorarios({ dia, faixas, erros, faixaNova, aoMudar, aoAdiciona
       name={`horarios.${dia}`}
       tabIndex={-1}
       aria-describedby={erroDia ? idErro : undefined}
-      className="flex flex-col gap-4 border-t border-borda py-5 first:border-t-0 first:pt-0 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-texto"
+      className="@container border-t border-borda py-3 first:border-t-0 first:pt-0 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-texto"
     >
       <legend className="sr-only">{nome}</legend>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <p aria-hidden="true" className="font-titulo text-lg font-bold">
-            {nome}
-          </p>
+      <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2 @sm:grid-cols-[4.25rem_minmax(0,1fr)_auto] @sm:items-start">
+        <p aria-hidden="true" className="font-titulo text-sm font-bold @sm:flex @sm:min-h-12 @sm:items-center">
+          {nome}
+        </p>
+        <div className="col-span-2 row-start-2 flex min-w-0 flex-col gap-2 @sm:col-span-1 @sm:col-start-2 @sm:row-start-1">
           {faixas.length === 0 && (
-            <span className="rounded-full bg-fundo px-3 py-1 text-sm font-semibold text-texto-suave">
+            <span className="w-fit rounded-full bg-fundo px-3 py-1 text-sm font-semibold text-texto-suave @sm:my-2.5">
               Fechado
             </span>
           )}
+          {faixas.map((faixa, indice) => (
+            <FaixaHorarioCampos
+              key={indice}
+              dia={dia}
+              indice={indice}
+              faixa={faixa}
+              erros={erros}
+              nova={faixaNova === chaveFaixa(dia, indice)}
+              aoMudar={(alterada) => aoMudar(faixas.map((outra, i) => (i === indice ? alterada : outra)))}
+              aoRemover={() => remover(indice)}
+            />
+          ))}
         </div>
         <button
           type="button"
           disabled={cheio}
           onClick={aoAdicionar}
-          className="-mr-3 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-texto transition-colors hover:bg-borda/40 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+          aria-label={`Adicionar faixa ${comPreposicao(dia)}`}
+          className="col-start-2 row-start-1 inline-flex size-11 shrink-0 items-center justify-center justify-self-end rounded-full text-texto transition-colors hover:bg-borda/40 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent @sm:col-start-3 @sm:mt-0.5"
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 fill-current">
             <path d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2Z" />
           </svg>
-          Adicionar faixa{' '}
-          <span className="sr-only">{comPreposicao(dia)}</span>
         </button>
+        {cheio && (
+          <p className="col-span-2 text-sm text-texto-suave @sm:col-span-1 @sm:col-start-2">
+            Até {MAXIMO_FAIXAS_POR_DIA} faixas por dia.
+          </p>
+        )}
+        {erroDia && (
+          <p id={idErro} className="col-span-2 text-sm font-medium text-erro @sm:col-span-1 @sm:col-start-2">
+            {erroDia}
+          </p>
+        )}
       </div>
-      {faixas.map((faixa, indice) => (
-        <FaixaHorarioCampos
-          key={indice}
-          dia={dia}
-          indice={indice}
-          faixa={faixa}
-          erros={erros}
-          nova={faixaNova === chaveFaixa(dia, indice)}
-          aoMudar={(alterada) => aoMudar(faixas.map((outra, i) => (i === indice ? alterada : outra)))}
-          aoRemover={() => remover(indice)}
-        />
-      ))}
-      {cheio && (
-        <p className="text-sm text-texto-suave">Até {MAXIMO_FAIXAS_POR_DIA} faixas por dia.</p>
-      )}
-      {erroDia && (
-        <p id={idErro} className="text-sm font-medium text-erro">
-          {erroDia}
-        </p>
-      )}
     </fieldset>
   );
 }

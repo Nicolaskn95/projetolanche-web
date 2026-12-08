@@ -84,6 +84,7 @@ export function FormularioRegrasPedido({ loja, aoSalvar }: PropriedadesFormulari
 
   return (
     <CartaoFormulario
+      nivelTitulo="h3"
       titulo="Regras de pedido"
       descricao="O cliente vê o mínimo e os tempos no cardápio e na hora de finalizar o pedido."
       erroGeral={erros.geral}

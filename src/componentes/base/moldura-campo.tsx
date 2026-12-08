@@ -20,6 +20,8 @@ export interface PropriedadesMolduraCampo {
   /** Mensagem de erro; presente, o campo fica marcado como inválido. */
   readonly erro?: string;
   readonly className?: string;
+  /** O rótulo fica só para o leitor de tela (a tela já diz o que o campo é). */
+  readonly rotuloOculto?: boolean;
 }
 
 /** Aparência comum dos controles: borda, foco visível, travado e inválido. */
@@ -36,6 +38,7 @@ export function MolduraCampo({
   dica,
   erro,
   className,
+  rotuloOculto,
   children,
 }: PropriedadesMolduraCampo & { readonly children: (ligacao: LigacaoCampo) => ReactNode }) {
   const id = useId();
@@ -45,7 +48,7 @@ export function MolduraCampo({
 
   return (
     <div className={juntarClasses('flex flex-col gap-2', className)}>
-      <label htmlFor={id} className="text-sm font-semibold">
+      <label htmlFor={id} className={rotuloOculto ? 'sr-only' : 'text-sm font-semibold'}>
         {rotulo}
       </label>
       {children({
