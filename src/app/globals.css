@@ -390,3 +390,38 @@ body {
 .voucher-esmaecido .voucher-valor {
   color: var(--cor-texto-suave);
 }
+
+/*
+ * Andamento do pedido (acompanhamento): a linha enche de cima para baixo e o marcador da etapa
+ * nova cresce e assenta. Quem pede menos movimento nao chega aqui: o componente nem aplica as
+ * classes. Os atrasos vem em linha, para as etapas puladas encherem em sequencia.
+ */
+.linha-enchendo {
+  transform-origin: top;
+  animation: encher-linha 600ms ease-out both;
+}
+
+.marcador-novo {
+  animation: assentar-marcador 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes encher-linha {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes assentar-marcador {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
