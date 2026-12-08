@@ -639,3 +639,72 @@ describe('TelaAparencia: abertura', () => {
     expect(await screen.findByRole('form', { name: 'Cor principal' })).toBeInTheDocument();
   });
 });
+
+describe('TelaAparencia: prévia da imagem escolhida (R4-6)', () => {
+  const miniatura = (formulario: HTMLElement) => within(formulario).queryByRole('img', { name: 'Prévia da imagem escolhida' });
+  const formularioCapa = () => screen.getByRole('form', { name: 'Foto de capa' });
+
+  beforeEach(() => {
+    configurarBaseApi();
+    simularCompressao();
+    simularCanvasRecorte();
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((arquivo) => `blob:${(arquivo as File).name}`);
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+  });
+
+  it('capa: a miniatura aparece ao escolher, ao lado do campo, e some depois do envio', async () => {
+    await abrirTela(lojaPreenchida, [200, { ...lojaPreenchida, capaUrl: 'http://imagens.teste/capa.webp' }]);
+    const campo = within(formularioCapa()).getByLabelText('Imagem da capa');
+
+    await userEvent.upload(campo, imagem('capa.jpg', 'image/jpeg'));
+
+    expect(miniatura(formularioCapa())).toHaveAttribute('src', 'blob:capa.jpg');
+    expect(miniatura(formularioCapa())).toHaveClass('object-cover');
+    expect(within(formularioCapa()).queryByRole('img', { name: 'Capa atual' })).toBeNull();
+    await userEvent.click(within(formularioCapa()).getByRole('button', { name: 'Enviar capa' }));
+    expect(await within(formularioCapa()).findByText('Capa enviada.')).toBeInTheDocument();
+    expect(miniatura(formularioCapa())).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:capa.jpg');
+  });
+
+  it('logo: escolher o arquivo não mostra miniatura; cancelar o recorte também não', async () => {
+    await abrirTela(lojaPreenchida);
+
+    await escolherImagem(imagem('logo.png', 'image/png'));
+    expect(miniatura(formularioLogo())).toBeNull();
+    const dialogo = await screen.findByRole('dialog', { name: 'Recortar logo' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+    expect(miniatura(formularioLogo())).toBeNull();
+  });
+
+  it('logo: a miniatura é a do recorte confirmado, durante o envio, e some no sucesso', async () => {
+    await abrirTela(lojaPreenchida);
+    let responder: (resposta: Response) => void = () => undefined;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((resolver) => (responder = resolver)));
+
+    await escolherImagem(imagem('logo.png', 'image/png'));
+    const dialogo = await screen.findByRole('dialog', { name: 'Recortar logo' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Usar recorte' }));
+
+    expect(await within(formularioLogo()).findByRole('img', { name: 'Prévia da imagem escolhida' })).toHaveClass('object-contain');
+    expect(within(formularioLogo()).queryByRole('img', { name: 'Logo atual' })).toBeNull();
+    responder(new Response(JSON.stringify({ ...lojaPreenchida, logoUrl: URL_LOGO }), { status: 200 }));
+    expect(await within(formularioLogo()).findByText('Logo enviado.')).toBeInTheDocument();
+    expect(miniatura(formularioLogo())).toBeNull();
+    expect(within(formularioLogo()).getByRole('img', { name: 'Logo atual' })).toHaveAttribute('src', URL_LOGO);
+  });
+
+  it('logo: na falha da API a miniatura some e o campo esvazia', async () => {
+    await abrirTela(lojaComLogo, [413, respostaErro('IMAGEM_MUITO_GRANDE', 'A imagem passa do tamanho máximo.')]);
+
+    await escolherImagem(imagem('logo.png', 'image/png'));
+    const dialogo = await screen.findByRole('dialog', { name: 'Recortar logo' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Usar recorte' }));
+
+    expect(await within(formularioLogo()).findByRole('alert')).toHaveTextContent('A imagem passa do tamanho máximo.');
+    expect(miniatura(formularioLogo())).toBeNull();
+    expect(within(formularioLogo()).getByLabelText('Imagem do logo')).toHaveValue('');
+    expect(within(formularioLogo()).getByRole('img', { name: 'Logo atual' })).toHaveAttribute('src', URL_LOGO);
+  });
+});

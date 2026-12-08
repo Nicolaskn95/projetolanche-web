@@ -66,13 +66,13 @@ function useSaltoAnimado(indiceAtual: number): Salto | null {
   const [salto, setSalto] = useState<Salto | null>(null);
   if (indiceAtual !== visto) {
     setVisto(indiceAtual);
-    setSalto(indiceAtual > visto && !preferemMenosMovimento() ? { de: visto, ate: indiceAtual } : null);
+    setSalto(preferemMenosMovimento() ? null : { de: visto, ate: indiceAtual });
   }
   return salto;
 }
 
 function atrasoDaLinha(salto: Salto | null, indice: number): string | undefined {
-  return salto !== null && indice >= salto.de && indice < salto.ate ? `${(indice - salto.de) * MS_POR_LINHA}ms` : undefined;
+  return salto !== null && indice >= salto.de ? `${(indice - salto.de) * MS_POR_LINHA}ms` : undefined;
 }
 
 /** A linha que desce do marcador de uma etapa até a seguinte: cinza, ou na cor principal depois da etapa feita. */
@@ -86,7 +86,6 @@ function LinhaDoCaminho({ preenchida, atraso }: { readonly preenchida: boolean; 
     >
       {preenchida && (
         <span
-          data-animando={atraso === undefined ? undefined : ''}
           style={atraso === undefined ? undefined : { animationDelay: atraso }}
           className={`block size-full bg-principal ${atraso === undefined ? '' : 'linha-enchendo'}`}
         />
@@ -114,7 +113,6 @@ function CaminhoDoPedido({ passos }: { readonly passos: readonly PassoPedido[] }
             <span
               aria-hidden="true"
               data-marcador=""
-              data-animando={marcadorNovo ? '' : undefined}
               style={marcadorNovo ? { animationDelay: `${(salto.ate - salto.de) * MS_POR_LINHA}ms` } : undefined}
               className={`relative z-10 grid size-6 shrink-0 place-items-center rounded-full border-2 ${APARENCIA_DO_PASSO[passo.situacao].marcador} ${marcadorNovo ? 'marcador-novo' : ''}`}
             >

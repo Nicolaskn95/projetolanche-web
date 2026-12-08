@@ -5,7 +5,7 @@ import { useId } from 'react';
 import { Botao } from '@/componentes/base/botao';
 import { type AjusteImagem, ImagemArmazenada } from '@/componentes/base/imagem-armazenada';
 import type { EnvioImagem } from '@/ganchos/use-envio-imagem';
-import { TIPOS_ACEITOS_NO_CAMPO } from '@/utilitarios/comprimir-imagem';
+import { problemaDaImagem, TIPOS_ACEITOS_NO_CAMPO } from '@/utilitarios/comprimir-imagem';
 
 import { IconeImagem } from './icone-imagem';
 
@@ -42,9 +42,38 @@ function QuadroImagem({ url, descricao, ajuste }: PropriedadesQuadroImagem) {
       {url === null ? (
         <IconeImagem className="size-10" />
       ) : (
-        <ImagemArmazenada url={url} descricao={descricao} lado={96} ajuste={ajuste} className={RESPIRO_DO_AJUSTE[ajuste]} />
+        <ImagemArmazenada
+          url={url}
+          descricao={descricao}
+          lado={96}
+          ajuste={ajuste}
+          className={RESPIRO_DO_AJUSTE[ajuste]}
+        />
       )}
     </div>
+  );
+}
+
+/** A miniatura do arquivo escolhido, com o mesmo ajuste do quadro; some se o navegador não a lê. */
+function MiniaturaDaPrevia({
+  url,
+  ajuste,
+  aoFalhar,
+}: {
+  readonly url: string;
+  readonly ajuste: AjusteImagem;
+  readonly aoFalhar: () => void;
+}) {
+  return (
+    <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-borda bg-fundo">
+      {/* eslint-disable-next-line @next/next/no-img-element -- blob local, sem otimização possível */}
+      <img
+        src={url}
+        alt="Prévia da imagem escolhida"
+        onError={aoFalhar}
+        className={`size-full ${ajuste === 'contida' ? 'object-contain p-1' : 'object-cover'}`}
+      />
+    </span>
   );
 }
 
@@ -64,7 +93,7 @@ export function CampoImagem({
 }: PropriedadesCampoImagem) {
   const idCampo = useId();
   const idDica = `${idCampo}-dica`;
-  const { campo, acao, limparAvisos, removerAtual } = envio;
+  const { campo, acao, previa, limparAvisos, removerAtual } = envio;
   const ocupado = acao !== undefined;
   return (
     <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
@@ -75,22 +104,31 @@ export function CampoImagem({
           <label htmlFor={idCampo} className="text-sm font-semibold">
             {rotuloCampo}
           </label>
-          <input
-            ref={campo}
-            id={idCampo}
-            type="file"
-            accept={TIPOS_ACEITOS_NO_CAMPO}
-            aria-describedby={idDica}
-            onChange={(evento) => {
-              limparAvisos();
-              const arquivo = evento.currentTarget.files![0];
-              if (arquivo !== undefined) {
-                aoEscolherArquivo?.(arquivo);
-              }
-            }}
-            disabled={ocupado}
-            className="w-full max-w-full text-sm text-texto-suave file:mr-4 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-borda file:bg-superficie file:px-5 file:text-sm file:font-semibold file:text-texto file:transition-colors hover:file:bg-fundo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto disabled:cursor-not-allowed disabled:opacity-60"
-          />
+          <div className="flex items-center gap-3">
+            <input
+              ref={campo}
+              id={idCampo}
+              type="file"
+              accept={TIPOS_ACEITOS_NO_CAMPO}
+              aria-describedby={idDica}
+              onChange={(evento) => {
+                limparAvisos();
+                envio.limparPrevia();
+                const arquivo = evento.currentTarget.files![0];
+                if (arquivo === undefined) {
+                  return;
+                }
+                if (aoEscolherArquivo !== undefined) {
+                  aoEscolherArquivo(arquivo);
+                } else if (problemaDaImagem(arquivo) === undefined) {
+                  envio.mostrarPrevia(arquivo);
+                }
+              }}
+              disabled={ocupado}
+              className="min-w-0 flex-1 text-sm text-texto-suave file:mr-4 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-borda file:bg-superficie file:px-5 file:text-sm file:font-semibold file:text-texto file:transition-colors hover:file:bg-fundo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto disabled:cursor-not-allowed disabled:opacity-60"
+            />
+            {previa !== undefined && <MiniaturaDaPrevia url={previa} ajuste={ajuste} aoFalhar={envio.limparPrevia} />}
+          </div>
           <p id={idDica} className="text-sm text-texto-suave">
             JPEG, PNG ou WebP, até 10 MB. Antes do envio a imagem é convertida para WebP e reduzida.
           </p>

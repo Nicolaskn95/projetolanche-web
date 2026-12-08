@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import imageCompression from 'browser-image-compression';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -226,5 +226,108 @@ describe('TelaCardapio: enviar e remover a foto do produto', () => {
 
     expect(await foto().findByRole('alert')).toHaveTextContent('Produto não encontrado.');
     expect(foto().getByRole('img', { name: 'Foto atual de X-Salada' })).toBeInTheDocument();
+  });
+});
+
+describe('TelaCardapio: prévia da foto escolhida (R4-6)', () => {
+  const miniatura = () => foto().queryByRole('img', { name: 'Prévia da imagem escolhida' });
+
+  beforeEach(() => {
+    configurarBaseApi();
+    simularCompressao();
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((arquivo) => `blob:${(arquivo as File).name}`);
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+  });
+
+  it('ao escolher o arquivo aparece a miniatura, e o quadro continua com a foto salva', async () => {
+    await editarXSalada(cardapioComFoto);
+
+    await userEvent.upload(campoFoto(), imagem('nova.jpg', 'image/jpeg'));
+
+    expect(miniatura()).toHaveAttribute('src', 'blob:nova.jpg');
+    expect(foto().getByRole('img', { name: 'Foto atual de X-Salada' })).toHaveAttribute('src', URL_FOTO);
+  });
+
+  it('escolher outro arquivo troca a miniatura e libera a anterior; esvaziar o campo a tira', async () => {
+    await editarXSalada(cardapioComFoto);
+
+    await userEvent.upload(campoFoto(), imagem('a.jpg', 'image/jpeg'));
+    await userEvent.upload(campoFoto(), imagem('b.png', 'image/png'));
+
+    expect(miniatura()).toHaveAttribute('src', 'blob:b.png');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:a.jpg');
+    await userEvent.upload(campoFoto(), []);
+    expect(miniatura()).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:b.png');
+  });
+
+  it('arquivo de tipo não aceito não ganha miniatura', async () => {
+    await editarXSalada(cardapioPreenchido);
+
+    await userEvent.upload(campoFoto(), imagem('a.gif', 'image/gif'), { applyAccept: false });
+
+    expect(miniatura()).toBeNull();
+  });
+
+  it('durante o envio a miniatura fica; no sucesso some, o quadro mostra a imagem devolvida e o campo esvazia', async () => {
+    const novaUrl = URL_FOTO.replace('a.webp', 'b.webp');
+    await editarXSalada(cardapioComFoto);
+    let responder: (resposta: Response) => void = () => undefined;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((resolver) => (responder = resolver)));
+
+    await userEvent.upload(campoFoto(), imagem('nova.jpg', 'image/jpeg'));
+    await userEvent.click(enviarFotoBotao());
+
+    expect(miniatura()).not.toBeNull();
+    expect(foto().getByRole('img', { name: 'Foto atual de X-Salada' })).toHaveAttribute('src', URL_FOTO);
+    responder(new Response(JSON.stringify({ ...xSaladaComFoto, fotoUrl: novaUrl }), { status: 200 }));
+    expect(await foto().findByText('Foto enviada.')).toBeInTheDocument();
+    expect(miniatura()).toBeNull();
+    expect(foto().getByRole('img', { name: 'Foto atual de X-Salada' })).toHaveAttribute('src', novaUrl);
+    expect(campoFoto()).toHaveValue('');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:nova.jpg');
+  });
+
+  it('na falha da API a miniatura some, o campo esvazia e o quadro não muda', async () => {
+    await editarXSalada(cardapioComFoto, [413, respostaErro('IMAGEM_MUITO_GRANDE', 'A imagem passa do tamanho máximo.')]);
+
+    await userEvent.upload(campoFoto(), imagem('nova.jpg', 'image/jpeg'));
+    await userEvent.click(enviarFotoBotao());
+
+    expect(await foto().findByRole('alert')).toHaveTextContent('A imagem passa do tamanho máximo.');
+    expect(miniatura()).toBeNull();
+    expect(campoFoto()).toHaveValue('');
+    expect(foto().getByRole('img', { name: 'Foto atual de X-Salada' })).toHaveAttribute('src', URL_FOTO);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:nova.jpg');
+  });
+
+  it('na falha da compressão a miniatura some e o campo esvazia', async () => {
+    await editarXSalada(cardapioComFoto);
+    vi.mocked(imageCompression).mockRejectedValue(new Error('falhou'));
+
+    await userEvent.upload(campoFoto(), imagem('nova.jpg', 'image/jpeg'));
+    await userEvent.click(enviarFotoBotao());
+
+    expect(await foto().findByRole('alert')).toBeInTheDocument();
+    expect(miniatura()).toBeNull();
+    expect(campoFoto()).toHaveValue('');
+  });
+
+  it('arquivo que o navegador não consegue ler fica sem miniatura', async () => {
+    await editarXSalada(cardapioComFoto);
+    await userEvent.upload(campoFoto(), imagem('quebrada.jpg', 'image/jpeg'));
+
+    fireEvent.error(miniatura()!);
+
+    expect(miniatura()).toBeNull();
+  });
+
+  it('libera a URL da miniatura ao fechar a edição', async () => {
+    await editarXSalada(cardapioComFoto);
+    await userEvent.upload(campoFoto(), imagem('nova.jpg', 'image/jpeg'));
+
+    await fecharEdicao();
+
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:nova.jpg');
   });
 });

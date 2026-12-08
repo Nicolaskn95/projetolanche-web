@@ -18,8 +18,8 @@ function simularMovimento(reduzido: boolean) {
 
 const linhas = () => within(screen.getByRole('list', { name: 'Andamento do pedido' })).getAllByTestId('linha-do-caminho');
 const preenchidas = () => linhas().map((linha) => linha.dataset.preenchida === 'sim');
-const animadas = () => linhas().map((linha) => linha.querySelector('[data-animando]') !== null);
-const atrasos = () => linhas().map((linha) => (linha.querySelector('[data-animando]') as HTMLElement | null)?.style.animationDelay);
+const animadas = () => linhas().map((linha) => linha.querySelector('.linha-enchendo') !== null);
+const atrasos = () => linhas().map((linha) => (linha.querySelector('.linha-enchendo') as HTMLElement | null)?.style.animationDelay);
 const marcadorAtual = () => document.querySelector('[aria-current="step"] [data-marcador]') as HTMLElement;
 
 describe('SituacaoDoPedido: caminho do pedido', () => {
@@ -40,7 +40,7 @@ describe('SituacaoDoPedido: caminho do pedido', () => {
     render(<SituacaoDoPedido pedido={noStatus('em_preparo')} />);
 
     expect(animadas()).toEqual([false, false, false, false]);
-    expect(marcadorAtual()).not.toHaveAttribute('data-animando');
+    expect(marcadorAtual()).not.toHaveClass('marcador-novo');
   });
 
   it('quando o status avança uma etapa, anima só a linha nova e destaca o marcador novo', () => {
@@ -52,7 +52,7 @@ describe('SituacaoDoPedido: caminho do pedido', () => {
     expect(preenchidas()).toEqual([true, false, false, false]);
     expect(animadas()).toEqual([true, false, false, false]);
     expect(atrasos()[0]).toBe('0ms');
-    expect(marcadorAtual()).toHaveAttribute('data-animando');
+    expect(marcadorAtual()).toHaveClass('marcador-novo');
     expect(marcadorAtual().style.animationDelay).toBe('600ms');
   });
 
@@ -77,6 +77,14 @@ describe('SituacaoDoPedido: caminho do pedido', () => {
     expect(animadas()).toEqual([false, true, false, false]);
   });
 
+  it('sem suporte a matchMedia também não anima', () => {
+    const { rerender } = render(<SituacaoDoPedido pedido={noStatus('novo')} />);
+
+    rerender(<SituacaoDoPedido pedido={noStatus('confirmado')} />);
+
+    expect(animadas()).toEqual([false, false, false, false]);
+  });
+
   it('com movimento reduzido o estado novo aparece direto, sem animação', () => {
     simularMovimento(true);
     const { rerender } = render(<SituacaoDoPedido pedido={noStatus('novo')} />);
@@ -85,7 +93,7 @@ describe('SituacaoDoPedido: caminho do pedido', () => {
 
     expect(preenchidas()).toEqual([true, true, true, false]);
     expect(animadas()).toEqual([false, false, false, false]);
-    expect(marcadorAtual()).not.toHaveAttribute('data-animando');
+    expect(marcadorAtual()).not.toHaveClass('marcador-novo');
   });
 
   it('o anúncio do status continua no aria-live e a animação fica escondida do leitor de tela', () => {

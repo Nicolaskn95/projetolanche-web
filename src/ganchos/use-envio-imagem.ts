@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { comprimirImagem, ErroLeituraImagem, problemaDaImagem } from '@/utilitarios/comprimir-imagem';
 import { mensagemDoErro } from '@/utilitarios/erros-formulario';
@@ -33,6 +33,22 @@ export function useEnvioImagem({ enviar, remover, avisos, larguraMaxima }: Opcoe
   const [acao, setAcao] = useState<AcaoImagem>();
   const [erro, setErro] = useState<string>();
   const [aviso, setAviso] = useState<string>();
+  const [previa, setPrevia] = useState<string>();
+
+  /* Uma regra só para a miniatura (R4-6): a URL é liberada ao trocar, limpar ou desmontar. */
+  useEffect(() => {
+    if (previa === undefined) return;
+    return () => URL.revokeObjectURL(previa);
+  }, [previa]);
+
+  /** Mostra a miniatura do arquivo, no lugar da anterior. */
+  function mostrarPrevia(arquivo: File) {
+    setPrevia(URL.createObjectURL(arquivo));
+  }
+
+  function limparPrevia() {
+    setPrevia(undefined);
+  }
 
   function limparAvisos() {
     setErro(undefined);
@@ -58,11 +74,16 @@ export function useEnvioImagem({ enviar, remover, avisos, larguraMaxima }: Opcoe
 
   /** Comprime e envia um arquivo já conferido (ex.: saída do recorte do logo). */
   function enviarArquivo(arquivo: File) {
+    mostrarPrevia(arquivo);
     void executar(
       'enviando',
       async () => {
-        await enviar(await comprimirImagem(arquivo, larguraMaxima));
-        (campo.current as HTMLInputElement).value = '';
+        try {
+          await enviar(await comprimirImagem(arquivo, larguraMaxima));
+        } finally {
+          (campo.current as HTMLInputElement).value = '';
+          limparPrevia();
+        }
       },
       avisos.enviado,
     );
@@ -91,7 +112,21 @@ export function useEnvioImagem({ enviar, remover, avisos, larguraMaxima }: Opcoe
     void executar('removendo', remover, avisos.removido);
   }
 
-  return { campo, acao, erro, aviso, limparAvisos, mostrarErro, limparCampo, enviarArquivo, enviarEscolhida, removerAtual };
+  return {
+    campo,
+    acao,
+    erro,
+    aviso,
+    previa,
+    mostrarPrevia,
+    limparPrevia,
+    limparAvisos,
+    mostrarErro,
+    limparCampo,
+    enviarArquivo,
+    enviarEscolhida,
+    removerAtual,
+  };
 }
 
 export type EnvioImagem = ReturnType<typeof useEnvioImagem>;
