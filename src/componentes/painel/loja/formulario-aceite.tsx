@@ -10,6 +10,7 @@ import { useSessao } from '@/sessao/provedor-sessao';
 import {
   errosDaValidacao,
   errosDoEnvio,
+  mensagemDoErro,
   type ErrosFormulario,
   lerCamposFormulario,
   primeiroCampoComErro,
@@ -46,8 +47,8 @@ function prazoValido(texto: string): number | undefined {
 }
 
 /** Mensagem da API como parte de uma frase: sem o ponto final dela, para o ponto da frase fechar. */
-function frase(inicio: string, erro: ErrosFormulario): string {
-  return `${inicio}: ${(erro.geral ?? '').replace(/\.$/u, '')}.`;
+function frase(inicio: string, mensagem: string): string {
+  return `${inicio}: ${mensagem.replace(/\.$/u, '')}.`;
 }
 
 /** Tenta uma rota; devolve a loja ou os erros do envio (a outra rota continua valendo, S4-1). */
@@ -60,7 +61,7 @@ async function tentar(
     return { loja: await enviar() };
   } catch (erro) {
     const erros = errosDoEnvio(erro, campos);
-    return { erros: { campos: erros.campos, geral: frase(inicioDaMensagem, erros) } };
+    return { erros: { campos: erros.campos, geral: frase(inicioDaMensagem, mensagemDoErro(erro)) } };
   }
 }
 

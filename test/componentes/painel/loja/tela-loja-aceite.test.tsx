@@ -287,3 +287,44 @@ describe('TelaLoja: aceite do pedido, falhas (S4-1)', () => {
     expect(campoAmarelo()).toHaveFocus();
   });
 });
+
+describe('TelaLoja: aceite do pedido, estado do envio', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('enquanto envia o botão mostra "Salvando…" e fica travado; depois volta ao normal', async () => {
+    await abrirTela(lojaPreenchida, [200, lojaPreenchida], [200, lojaPreenchida]);
+
+    const clique = salvar();
+
+    expect(await within(formulario()).findByRole('button', { name: /Salvando/u })).toBeVisible();
+    await clique;
+    expect(await within(formulario()).findByRole('button', { name: 'Salvar aceite' })).toBeEnabled();
+  });
+
+  it('o "Aceite salvo." some ao mexer num campo e ao enviar de novo', async () => {
+    const certa: RespostaSimulada = [200, lojaPreenchida];
+    await abrirTela(lojaPreenchida, certa, certa, certa, certa, falhaPrazo, falhaFaixas);
+    expect(within(formulario()).queryByText('Aceite salvo.')).toBeNull();
+
+    await salvar();
+    await within(formulario()).findByText('Aceite salvo.');
+    await trocar(campoPrazo(), '20');
+    expect(within(formulario()).queryByText('Aceite salvo.')).toBeNull();
+
+    await salvar();
+    await within(formulario()).findByText('Aceite salvo.');
+    await salvar();
+    await within(formulario()).findByRole('alert');
+    expect(within(formulario()).queryByText('Aceite salvo.')).toBeNull();
+  });
+
+  it('a mensagem da API sem ponto final ganha o ponto da frase, sem duplicar', async () => {
+    await abrirTela(lojaPreenchida, [400, respostaErro('VALIDACAO', 'Sem ponto')], [200, lojaPreenchida]);
+
+    await salvar();
+
+    expect(await within(formulario()).findByRole('alert')).toHaveTextContent('O prazo de aceite não foi salvo: Sem ponto.');
+  });
+});
