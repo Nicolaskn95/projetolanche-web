@@ -206,11 +206,31 @@ describe('sino de pedidos em Novo na navegação', () => {
   it('na gaveta do celular o item Pedidos também mostra a bolinha e o nome com a contagem', async () => {
     await abrirPainel({ pedidos: [pedidoPainelNovo] }, false);
     aoConectar();
-    await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Abrir menu/u }));
 
     const gaveta = screen.getByRole('dialog', { name: 'Menu do painel' });
     await vi.waitFor(() => expect(within(gaveta).getByRole('link', { name: 'Pedidos, 1 aguardando aceite' })).toBeVisible());
     expect(gaveta.querySelector('[data-bolinha-novos]')).toHaveTextContent('1');
+  });
+
+  it('no celular o botão que abre a gaveta mostra a bolinha e o nome com a contagem, no plural e no singular', async () => {
+    await abrirPainel({ pedidos: [pedidoPainelNovo, outroNovo] }, false);
+    aoConectar();
+
+    const botao = await screen.findByRole('button', { name: 'Abrir menu, 2 pedidos aguardando aceite' });
+    expect(botao.querySelector('[data-bolinha-novos]')).toHaveTextContent('2');
+    expect(botao.querySelector('[data-bolinha-novos]')).toHaveAttribute('aria-hidden', 'true');
+
+    act(() => ultimoSocket().simularEvento('pedido:cancelado_automaticamente', { pedido: outroNovo }));
+    expect(await screen.findByRole('button', { name: 'Abrir menu, 1 pedido aguardando aceite' })).toBeVisible();
+  });
+
+  it('no celular sem pedido em Novo o botão não tem bolinha e o nome é "Abrir menu"', async () => {
+    await abrirPainel({ pedidos: [pedidoPainelEmPreparo] }, false);
+    aoConectar();
+
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Abrir menu' })).toBeVisible());
+    expect(bolinha()).toBeNull();
   });
 
   it('sem o canal compartilhado não há contagem e a navegação funciona', async () => {

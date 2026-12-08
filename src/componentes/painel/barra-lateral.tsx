@@ -42,22 +42,37 @@ function rotuloDoDestino(destino: DestinoPainel, novos: number): string {
   return destino.href === HREF_PEDIDOS && novos > 0 ? `${destino.rotulo}, ${novos} aguardando aceite` : destino.rotulo;
 }
 
-/** O ícone do destino; no sino dos pedidos, a bolinha vermelha com o número de pedidos em Novo (some com zero). */
+/** A bolinha vermelha com o número de pedidos em Novo (R4-4, R4-7); some com zero. */
+function BolinhaNovos({ novos }: { readonly novos: number }) {
+  return (
+    novos > 0 && (
+      <span
+        aria-hidden
+        data-bolinha-novos
+        className="absolute -top-1.5 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-erro px-1 text-xs leading-none font-bold text-fundo tabular-nums ring-2 ring-superficie"
+      >
+        {novos}
+      </span>
+    )
+  );
+}
+
+/** O ícone do destino; no sino dos pedidos, a bolinha com o número de pedidos em Novo. */
 function IconeDoDestino({ href, novos }: { readonly href: string; readonly novos: number }) {
   return (
     <span className="relative flex shrink-0">
       <IconeNavegacao nome={href} />
-      {href === HREF_PEDIDOS && novos > 0 && (
-        <span
-          aria-hidden
-          data-bolinha-novos
-          className="absolute -top-1.5 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-erro px-1 text-xs leading-none font-bold text-fundo tabular-nums ring-2 ring-superficie"
-        >
-          {novos}
-        </span>
-      )}
+      {href === HREF_PEDIDOS && <BolinhaNovos novos={novos} />}
     </span>
   );
+}
+
+/** O nome do botão do menu no celular: "Abrir menu, 2 pedidos aguardando aceite" (singular com 1). */
+function nomeDoBotaoMenu(novos: number): string {
+  if (novos === 0) {
+    return 'Abrir menu';
+  }
+  return `Abrir menu, ${novos} ${novos === 1 ? 'pedido aguardando' : 'pedidos aguardando'} aceite`;
 }
 
 interface Dica {
@@ -152,6 +167,7 @@ export function BarraSuperior({ destinos, nomeLoja, slugLoja }: PropriedadesBarr
   const aberta = abertaEm === caminho;
   const botao = useRef<HTMLButtonElement>(null);
   const estavaAberta = useRef(false);
+  const novos = usePedidosNovos();
 
   // Ao fechar, por qualquer caminho, o foco volta ao botão que abriu.
   useEffect(() => {
@@ -167,11 +183,14 @@ export function BarraSuperior({ destinos, nomeLoja, slugLoja }: PropriedadesBarr
         ref={botao}
         type="button"
         aria-expanded={aberta}
-        aria-label="Abrir menu"
+        aria-label={nomeDoBotaoMenu(novos)}
         onClick={() => setAbertaEm(caminho)}
         className={CLASSE_BOTAO_ICONE}
       >
-        <IconeNavegacao nome="menu" />
+        <span className="relative flex">
+          <IconeNavegacao nome="menu" />
+          <BolinhaNovos novos={novos} />
+        </span>
       </button>
       <p className="min-w-0 flex-1 truncate font-titulo text-lg font-bold">{nomeLoja}</p>
       <BotaoSair />
