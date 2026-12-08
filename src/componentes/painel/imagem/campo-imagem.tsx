@@ -125,7 +125,7 @@ export function CampoImagem({
                 }
               }}
               disabled={ocupado}
-              className="min-w-0 flex-1 text-sm text-texto-suave file:mr-4 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-borda file:bg-superficie file:px-5 file:text-sm file:font-semibold file:text-texto file:transition-colors hover:file:bg-fundo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-w-0 text-sm text-texto-suave file:mr-4 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-borda file:bg-superficie file:px-5 file:text-sm file:font-semibold file:text-texto file:transition-colors hover:file:bg-fundo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto disabled:cursor-not-allowed disabled:opacity-60"
             />
             {previa !== undefined && <MiniaturaDaPrevia url={previa} ajuste={ajuste} aoFalhar={envio.limparPrevia} />}
           </div>
