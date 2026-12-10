@@ -7,6 +7,11 @@ import Link from 'next/link';
 import { useBotaoQueAbre } from '@/ganchos/use-botao-que-abre';
 
 import { useSairDaSessao } from './casca-comum';
+import { useSessaoLojista } from './casca-painel';
+import { CLASSE_CABECALHO_DO_PAINEL, CLASSE_ITEM_DO_PAINEL, CLASSE_PAINEL_FLUTUANTE, FOCO_DA_BARRA } from './estilo-barra-de-cima';
+import { IconeNavegacao } from './icones-navegacao';
+
+const ESPESSURA_DO_TRACO = 1.75;
 
 /** Iniciais: primeira letra de cada uma das duas primeiras palavras, em maiúscula (S4-11). */
 export function iniciaisDaLoja(nome: string): string {
@@ -18,15 +23,12 @@ export function iniciaisDaLoja(nome: string): string {
     .join('');
 }
 
-const FOCO = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto';
-const CLASSE_ITEM = `flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-semibold text-texto transition-colors hover:bg-borda/40 disabled:opacity-60 ${FOCO}`;
-
-/** O círculo de 44 px: o logo da loja, ou as iniciais se não há logo ou a imagem falha. */
+/** O círculo de 36 px: o logo da loja, ou as iniciais se não há logo ou a imagem falha. */
 function Circulo({ nome, logoUrl }: { readonly nome: string; readonly logoUrl: string | null }) {
   const [falhou, setFalhou] = useState<string | null>(null);
   const mostrarLogo = logoUrl !== null && falhou !== logoUrl;
   return (
-    <span className="grid size-11 place-items-center overflow-hidden rounded-full border border-borda bg-texto text-sm font-bold text-fundo">
+    <span className="grid size-9 place-items-center overflow-hidden rounded-full border border-borda bg-texto text-xs font-semibold text-fundo">
       {mostrarLogo ? (
         // eslint-disable-next-line @next/next/no-img-element -- precisa do onError para cair nas iniciais
         <img src={logoUrl} alt="" onError={() => setFalhou(logoUrl)} className="size-full bg-superficie object-cover" />
@@ -37,10 +39,11 @@ function Circulo({ nome, logoUrl }: { readonly nome: string; readonly logoUrl: s
   );
 }
 
-/** Avatar da loja na barra de cima; abre o menu com "Perfil" e "Sair" (R4-9, S4-10). */
+/** Avatar da loja na barra de cima; abre o menu com o nome da loja, o e-mail, "Perfil" e "Sair" (R4-9, R4-13, S4-17). */
 export function AvatarLoja({ nome, logoUrl }: { readonly nome: string; readonly logoUrl: string | null }) {
   const { aberto, setAberto, idPainel: idMenu, raiz, botao, aoTeclar } = useBotaoQueAbre();
   const { saindo, aoSair } = useSairDaSessao();
+  const { usuario } = useSessaoLojista();
 
   return (
     <div ref={raiz} onKeyDown={aoTeclar} className="relative shrink-0">
@@ -51,16 +54,29 @@ export function AvatarLoja({ nome, logoUrl }: { readonly nome: string; readonly 
         aria-controls={idMenu}
         aria-label={`Conta da loja ${nome}`}
         onClick={() => setAberto(!aberto)}
-        className={`rounded-full transition-opacity hover:opacity-85 ${FOCO}`}
+        className={`flex min-h-11 items-center gap-1.5 rounded-full py-1 pr-2 pl-1 transition-colors hover:bg-borda/40 ${FOCO_DA_BARRA}`}
       >
         <Circulo key={logoUrl} nome={nome} logoUrl={logoUrl} />
+        <IconeNavegacao nome="seta-baixo" className="size-4 text-texto-suave" espessura={ESPESSURA_DO_TRACO} />
       </button>
       {aberto && (
-        <div id={idMenu} className="absolute right-0 z-30 mt-2 flex w-44 flex-col gap-1 rounded-xl border border-borda bg-superficie p-1 shadow-lg">
-          <Link href="/painel/perfil" onClick={() => setAberto(false)} className={CLASSE_ITEM}>
+        <div id={idMenu} className={`${CLASSE_PAINEL_FLUTUANTE} absolute right-0 mt-1 flex w-56 flex-col gap-0.5`}>
+          <div className={`${CLASSE_CABECALHO_DO_PAINEL} mb-1 min-w-0`}>
+            <p className="truncate">{nome}</p>
+            <p className="truncate text-xs font-normal text-texto-suave">{usuario.email}</p>
+          </div>
+          <Link href="/painel/perfil" onClick={() => setAberto(false)} className={CLASSE_ITEM_DO_PAINEL}>
+            <IconeNavegacao nome="usuario" className="size-4 text-texto-suave" espessura={ESPESSURA_DO_TRACO} />
             Perfil
           </Link>
-          <button type="button" onClick={aoSair} disabled={saindo} className={CLASSE_ITEM}>
+          <div aria-hidden className="my-1 h-px bg-borda" />
+          <button
+            type="button"
+            onClick={aoSair}
+            disabled={saindo}
+            className={`${CLASSE_ITEM_DO_PAINEL} text-erro hover:bg-erro-fundo disabled:opacity-60`}
+          >
+            <IconeNavegacao nome="sair" className="size-4" espessura={ESPESSURA_DO_TRACO} />
             {saindo ? 'Saindo…' : 'Sair'}
           </button>
         </div>

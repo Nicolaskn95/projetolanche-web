@@ -133,6 +133,65 @@ describe.each([
     expect(avatar()).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('o menu tem cabeçalho só de texto com o nome da loja e o e-mail da sessão', async () => {
+    const usuario = userEvent.setup();
+    await abrir([200, { ...lojaRecemCriada, nome: 'Burger Rei' }]);
+    const botao = await screen.findByRole('button', { name: 'Conta da loja Burger Rei' });
+    await usuario.click(botao);
+
+    const menu = document.getElementById(botao.getAttribute('aria-controls') as string) as HTMLElement;
+    expect(within(menu).getByText('Burger Rei')).toBeVisible();
+    expect(within(menu).getByText('ze@lanche.com')).toBeVisible();
+    expect(within(menu).getAllByRole('link')).toHaveLength(1);
+    expect(within(menu).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('visual (R4-13, S4-15): botão de 44 px com setinha escondida do leitor, círculo de 36 px, menu de 224 px e itens de 44 px', async () => {
+    const usuario = userEvent.setup();
+    await abrir([200, lojaRecemCriada]);
+
+    expect(avatar()).toHaveClass('min-h-11');
+    const setinha = avatar().querySelector('svg') as SVGElement;
+    expect(setinha).toHaveAttribute('aria-hidden', 'true');
+    expect(setinha).toHaveClass('size-4');
+    expect(avatar().querySelector('span')).toHaveClass('size-9');
+
+    await usuario.click(avatar());
+    const menu = menuAberto();
+    expect(menu).toHaveClass('w-56', 'rounded-xl', 'p-1.5');
+    expect(within(menu).getByRole('link', { name: 'Perfil' })).toHaveClass('min-h-11', 'rounded-lg');
+    const sair = within(menu).getByRole('button', { name: 'Sair' });
+    expect(sair).toHaveClass('min-h-11', 'text-erro', 'hover:bg-erro-fundo');
+    expect(menu.querySelector('hr, [aria-hidden="true"].h-px')).not.toBeNull();
+  });
+
+  it('Sair mostra "Saindo…" enquanto sai', async () => {
+    const usuario = userEvent.setup();
+    await abrir([200, lojaRecemCriada], [500, respostaErro('ERRO_INTERNO')]);
+    await usuario.click(avatar());
+
+    const menu = menuAberto();
+    await usuario.click(within(menu).getByRole('button', { name: 'Sair' }));
+
+    expect(menu).toHaveTextContent('Saindo…');
+    expect(within(menu).getByRole('button')).toBeDisabled();
+  });
+
+  it('abrir o menu fecha a lista do sino e vice-versa', async () => {
+    const usuario = userEvent.setup();
+    await abrir([200, lojaRecemCriada]);
+    const sino = screen.getByRole('button', { name: /pedido.* aguardando aceite/ });
+
+    await usuario.click(sino);
+    expect(sino).toHaveAttribute('aria-expanded', 'true');
+    await usuario.click(avatar());
+    expect(sino).toHaveAttribute('aria-expanded', 'false');
+    expect(avatar()).toHaveAttribute('aria-expanded', 'true');
+
+    await usuario.click(sino);
+    expect(avatar()).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('Tab percorre os itens do menu', async () => {
     const usuario = userEvent.setup();
     await abrir([200, lojaRecemCriada]);
