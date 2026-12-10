@@ -33,7 +33,6 @@ const ITENS_NAVEGACAO = [
   { href: "/painel/whatsapp", rotulo: "WhatsApp" },
   { href: "/painel/assinatura", rotulo: "Assinatura" },
   { href: "/painel/aparencia", rotulo: "Aparência" },
-  { href: "/painel/perfil", rotulo: "Perfil" },
 ] as const;
 
 const ContextoSessaoLojista = createContext<SessaoLojista | null>(null);

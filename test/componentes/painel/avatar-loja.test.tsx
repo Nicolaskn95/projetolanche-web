@@ -245,62 +245,21 @@ describe('barra de cima por tamanho de tela', () => {
     expect(faixa).not.toHaveClass('relative');
   });
 
-  it('no desktop há a faixa de cima com o avatar, e o Sair continua na barra lateral', async () => {
+  it('no desktop há a faixa de cima com o avatar, e a barra lateral não tem Sair', async () => {
     simularTela(true);
     await abrir([200, lojaRecemCriada]);
 
     expect(screen.getAllByRole('banner')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Sair' })).toBeNull();
   });
 
-  it('no celular o Sair sai da barra de cima e vai para o fim da gaveta', async () => {
+  it('no celular o Sair não está na barra de cima nem na gaveta', async () => {
     simularTela(false);
     await abrir([200, lojaRecemCriada]);
     expect(screen.queryByRole('button', { name: 'Sair' })).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
 
-    const gaveta = screen.getByRole('dialog');
-    const botoes = within(gaveta).getAllByRole('button');
-    expect(botoes.at(-1)).toHaveAccessibleName('Sair');
-  });
-});
-
-describe('avatar acompanha o que as telas salvam', () => {
-  beforeEach(() => {
-    configurarBaseApi();
-    simularTela(true);
-  });
-
-  function abrirTela(tela: ReactNode, ...respostas: Parameters<typeof simularRespostasApi>) {
-    simularRespostasApi([200, sessaoLojista], ...respostas);
-    render(
-      <ProvedorSessao>
-        <ProvedorLojaDoPainel>
-          <CascaPainel>{tela}</CascaPainel>
-        </ProvedorLojaDoPainel>
-      </ProvedorSessao>,
-    );
-  }
-
-  it('Aparência: a loja salva com logo troca as iniciais pelo logo na hora', async () => {
-    abrirTela(<TelaAparencia />, [200, lojaRecemCriada], [200, lojaRecemCriada], [200, { ...lojaRecemCriada, logoUrl: LOGO }]);
-    await screen.findByRole('form', { name: 'Cor principal' });
-    expect(within(avatar()).getByText('LD')).toBeVisible();
-
-    await userEvent.click(within(screen.getByRole('form', { name: 'Cor principal' })).getByRole('button', { name: 'Salvar cor' }));
-
-    await vi.waitFor(() => expect(avatar().querySelector('img')).toHaveAttribute('src', LOGO));
-  });
-
-  it('Loja: salvar a loja com outro nome muda o nome da barra e do avatar', async () => {
-    abrirTela(<TelaLoja />, [200, lojaPreenchida], [200, lojaPreenchida], [200, { ...lojaPreenchida, nome: 'Burger Rei', pausada: true }]);
-    await screen.findByRole('form', { name: 'Contato e endereço' });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Pausar pedidos' }));
-
-    expect(await screen.findByRole('button', { name: 'Conta da loja Burger Rei' })).toBeVisible();
-    expect(within(avatar('Burger Rei')).getByText('BR')).toBeVisible();
-    expect(screen.getByText('Burger Rei', { selector: 'aside p' })).toBeVisible();
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Sair' })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +14,11 @@ vi.mock('next/navigation', async () => (await import('../../apoio/navegacao')).m
 /** Conteúdo qualquer dentro da casca: o que esta suíte confere é a casca, não o início do painel. */
 function Saudacao() {
   return <h1>Olá, {useSessaoLojista().usuario.nome}</h1>;
+}
+
+async function abrirSairDoMenu() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Conta da loja Lanche do Zé' }));
+  return screen.getByRole('button', { name: 'Sair' });
 }
 
 function renderizarPainel() {
@@ -110,7 +115,7 @@ describe('CascaPainel', () => {
     expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', '/painel/whatsapp');
     expect(screen.getByRole('link', { name: 'Assinatura' })).toHaveAttribute('href', '/painel/assinatura');
     expect(screen.getByRole('link', { name: 'Aparência' })).toHaveAttribute('href', '/painel/aparencia');
-    expect(screen.getByRole('link', { name: 'Perfil' })).toHaveAttribute('href', '/painel/perfil');
+    expect(screen.queryByRole('link', { name: 'Perfil' })).toBeNull();
     const cardapio = screen.getByRole('link', { name: 'Ver meu cardápio (abre em nova aba)' });
     expect(cardapio).toHaveAttribute('href', '/lanche-do-ze');
     expect(cardapio).toHaveAttribute('target', '_blank');
@@ -123,7 +128,7 @@ describe('CascaPainel', () => {
     const fetchSimulado = simularRespostasApi([200, sessaoLojista], respostaSair);
     renderizarPainel();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+    await userEvent.click(await abrirSairDoMenu());
 
     await vi.waitFor(() => expect(roteadorSimulado.replace).toHaveBeenCalledWith('/painel/entrar'));
     expect(new URL(chamadaFeita(fetchSimulado, 1).url).pathname).toBe('/api/autenticacao/sair');
@@ -134,7 +139,7 @@ describe('CascaPainel', () => {
     simularRespostasApi([200, sessaoLojista]);
     let responder: (resposta: Response) => void = () => undefined;
     renderizarPainel();
-    const sair = await screen.findByRole('button', { name: 'Sair' });
+    const sair = await abrirSairDoMenu();
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (responder = r))));
 
     await userEvent.click(sair);
@@ -191,6 +196,7 @@ describe('CascaPainel', () => {
 
       expect(avisoSemConexao()).toBeVisible();
       expect(screen.getByRole('heading', { level: 1, name: 'Olá, Zé' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Conta da loja Lanche do Zé' }));
       expect(screen.getByRole('button', { name: 'Sair' })).toBeEnabled();
       expect(roteadorSimulado.replace).not.toHaveBeenCalled();
 

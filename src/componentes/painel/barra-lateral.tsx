@@ -11,7 +11,6 @@ import { usePedidosNovos } from '@/tempo-real/provedor-pedidos-novos';
 
 import { AvatarLoja } from './avatar-loja';
 import { BolinhaNovos, frasePedidosAguardando } from './bolinha-novos';
-import { BotaoSair } from './casca-comum';
 import { CLASSE_BARRA_DE_CIMA } from './estilo-barra-de-cima';
 import { IconeNavegacao } from './icones-navegacao';
 import { SinoPedidos } from './sino-pedidos';
@@ -142,12 +141,11 @@ export function BarraLateral({ destinos, nomeLoja, slugLoja }: PropriedadesBarra
       <div id={idMenu} className="-mr-1 min-h-0 flex-1 overflow-y-auto pr-1">
         <ListaDestinos destinos={destinos} recolhida={recolhido} />
       </div>
-      <BotaoSair />
     </aside>
   );
 }
 
-/** Barra de cima do celular: hambúrguer, nome da loja e avatar; a navegação abre numa gaveta, com o "Sair" no fim. */
+/** Barra de cima do celular: hambúrguer, nome da loja e avatar; a navegação abre numa gaveta. */
 export function BarraSuperior({ destinos, nomeLoja, logoUrl, slugLoja }: PropriedadesBarra) {
   // A gaveta guarda a página em que foi aberta: ao navegar, deixa de valer e fecha.
   const [abertaEm, setAbertaEm] = useState<string | null>(null);
@@ -216,7 +214,6 @@ function Gaveta({ destinos, slugLoja, aoFechar }: { readonly destinos: readonly 
         <div className="min-h-0 flex-1 overflow-y-auto">
           <ListaDestinos destinos={destinos} />
         </div>
-        <BotaoSair />
       </div>
     </dialog>
   );

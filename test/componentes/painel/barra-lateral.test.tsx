@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const CHAVE = 'projetolanche:painel:menu-recolhido';
-const DESTINOS = ['Início', 'Pedidos', 'Cardápio', 'Loja', 'Entrega', 'Pagamentos', 'Entregadores', 'Cupons', 'Clientes', 'WhatsApp', 'Assinatura', 'Aparência', 'Perfil'];
+const DESTINOS = ['Início', 'Pedidos', 'Cardápio', 'Loja', 'Entrega', 'Pagamentos', 'Entregadores', 'Cupons', 'Clientes', 'WhatsApp', 'Assinatura', 'Aparência'];
 
 function simularTela(larga: boolean) {
   vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: larga, media: consulta, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -41,7 +41,7 @@ describe('barra lateral do painel (tablet e desktop)', () => {
     simularTela(true);
   });
 
-  it('mostra todos os destinos na ordem de sempre, com a página atual marcada, e mantém loja e sair', async () => {
+  it('mostra todos os destinos na ordem de sempre, com a página atual marcada, e mantém a loja sem Perfil nem Sair', async () => {
     await abrirPainel();
 
     const lateral = screen.getByRole('navigation', { name: 'Painel' });
@@ -50,9 +50,17 @@ describe('barra lateral do painel (tablet e desktop)', () => {
     expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Pedidos' })).not.toHaveAttribute('aria-current');
     expect(screen.getByText('Lanche do Zé')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Sair' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Perfil' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Abrir menu' })).toBeNull();
     expect(screen.getByRole('img', { name: 'PagMenu' })).toHaveAttribute('src', '/marca/pagmenu-logo.svg');
+  });
+
+  it('em /painel/perfil nenhum item da barra lateral fica marcado como página atual', async () => {
+    navegacao.caminho = '/painel/perfil';
+    await abrirPainel();
+
+    for (const link of within(screen.getByRole('navigation', { name: 'Painel' })).getAllByRole('link')) expect(link).not.toHaveAttribute('aria-current');
   });
 
   it('recolhe para só os ícones, com nome acessível e dica em cada link, e guarda a preferência', async () => {
@@ -82,7 +90,8 @@ describe('barra lateral do painel (tablet e desktop)', () => {
     expect(document.querySelector('[data-dica]')).toHaveTextContent('Cupons');
     act(() => screen.getByRole('link', { name: 'Cupons' }).blur());
     expect(document.querySelector('[data-dica]')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Sair' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Perfil' })).toBeNull();
 
     await userEvent.click(expandir);
 
@@ -176,8 +185,20 @@ describe('menu do painel no celular', () => {
     const nomes = within(gaveta).getAllByRole('link').map((link) => link.textContent);
     expect(nomes).toEqual(['Ver meu cardápio (abre em nova aba)', ...DESTINOS]);
     expect(within(gaveta).getByRole('link', { name: 'Pedidos' })).toHaveAttribute('aria-current', 'page');
+    expect(within(gaveta).queryByRole('button', { name: 'Sair' })).toBeNull();
+    expect(within(gaveta).queryByRole('link', { name: 'Perfil' })).toBeNull();
     await userEvent.hover(within(gaveta).getByRole('link', { name: 'Loja' }));
     expect(document.querySelector('[data-dica]')).toBeNull();
+  });
+
+  it('em /painel/perfil nenhum destino da gaveta fica marcado como página atual', async () => {
+    navegacao.caminho = '/painel/perfil';
+    await abrirPainel();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
+
+    const gaveta = screen.getByRole('dialog', { name: 'Menu do painel' });
+    for (const link of within(gaveta).getAllByRole('link')) expect(link).not.toHaveAttribute('aria-current');
   });
 
   it('fecha com Esc e devolve o foco ao botão', async () => {
