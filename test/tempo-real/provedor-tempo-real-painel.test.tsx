@@ -6,7 +6,6 @@ import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
 import { TelaWhatsapp } from '@/componentes/painel/whatsapp/tela-whatsapp';
 import type { ConexaoWhatsapp, PedidoPainel } from '@/contratos';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
-import { ProvedorSom } from '@/tempo-real/provedor-som';
 import { ProvedorTempoRealPainel } from '@/tempo-real/provedor-tempo-real-painel';
 
 import { configurarBaseApi } from '../apoio/api';
@@ -125,7 +124,7 @@ describe('conexão única do canal /painel', () => {
     await abrir(
       { atual: whatsappDesconectado },
       <>
-        <ProvedorSom><TelaPedidos /></ProvedorSom>
+        <TelaPedidos />
         <TelaWhatsapp />
       </>,
     );
@@ -144,7 +143,7 @@ describe('conexão única do canal /painel', () => {
   });
 
   it('pedido:cancelado_automaticamente chega ao Kanban pela conexão única e mostra o aviso (RF38)', async () => {
-    await abrir({ atual: whatsappDesconectado }, <ProvedorSom><TelaPedidos /></ProvedorSom>);
+    await abrir({ atual: whatsappDesconectado }, <TelaPedidos />);
     await screen.findByRole('region', { name: 'Novo' });
 
     ultimoSocket().simularEvento('pedido:cancelado_automaticamente', {
@@ -163,7 +162,7 @@ describe('conexão única do canal /painel', () => {
   it('pedido fora do contrato é descartado e só a tela que o ouve relê os pedidos', async () => {
     const pedidos = [pedidoPainelNovo];
     const fetchSimulado = simularApi({ atual: whatsappDesconectado }, pedidos);
-    render(arvore(<><ProvedorSom><TelaPedidos /></ProvedorSom><TelaWhatsapp /></>));
+    render(arvore(<><TelaPedidos /><TelaWhatsapp /></>));
     await screen.findByRole('region', { name: 'Novo' });
     await vi.waitFor(() => ultimoSocket());
     const antes = fetchSimulado.mock.calls.length;

@@ -1,48 +1,60 @@
-'use client';
+"use client";
 
-import { useRouter } from 'next/navigation';
-import { createContext, type ReactNode, useEffect } from 'react';
+import { useRouter } from "next/navigation";
+import { createContext, type ReactNode, useEffect } from "react";
 
-import type { SessaoLojista } from '@/contratos';
-import { useContextoObrigatorio } from '@/ganchos/use-contexto-obrigatorio';
-import { destinoForaDoPainel } from '@/sessao/destino-da-sessao';
-import { useTelaLarga } from '@/ganchos/use-tela-larga';
-import { useSessao } from '@/sessao/provedor-sessao';
+import type { SessaoLojista } from "@/contratos";
+import { useContextoObrigatorio } from "@/ganchos/use-contexto-obrigatorio";
+import { destinoForaDoPainel } from "@/sessao/destino-da-sessao";
+import { useTelaLarga } from "@/ganchos/use-tela-larga";
+import { useSessao } from "@/sessao/provedor-sessao";
+import { ProvedorSom } from "@/tempo-real/provedor-som";
 
-import { BarraLateral, BarraSuperior } from './barra-lateral';
-import { AvisoSemConexao, EsperaDaCasca } from './casca-comum';
-import { FaixaAssinatura } from './faixa-assinatura';
-import { FaixaQuedaWhatsapp } from './faixa-queda-whatsapp';
+import { AvisoSom } from "./aviso-som";
+import { BarraLateral, BarraSuperior } from "./barra-lateral";
+import { AvisoSemConexao, EsperaDaCasca } from "./casca-comum";
+import { FaixaAssinatura } from "./faixa-assinatura";
+import { FaixaQuedaWhatsapp } from "./faixa-queda-whatsapp";
 
 /** Páginas do painel na navegação. As próximas fatias acrescentam as suas aqui. */
 const ITENS_NAVEGACAO = [
-  { href: '/painel', rotulo: 'Início' },
-  { href: '/painel/pedidos', rotulo: 'Pedidos' },
-  { href: '/painel/cardapio', rotulo: 'Cardápio' },
-  { href: '/painel/loja', rotulo: 'Loja' },
-  { href: '/painel/entrega', rotulo: 'Entrega' },
-  { href: '/painel/pagamentos', rotulo: 'Pagamentos' },
-  { href: '/painel/entregadores', rotulo: 'Entregadores' },
-  { href: '/painel/cupons', rotulo: 'Cupons' },
-  { href: '/painel/clientes', rotulo: 'Clientes' },
-  { href: '/painel/whatsapp', rotulo: 'WhatsApp' },
-  { href: '/painel/assinatura', rotulo: 'Assinatura' },
-  { href: '/painel/aparencia', rotulo: 'Aparência' },
-  { href: '/painel/perfil', rotulo: 'Perfil' },
+  { href: "/painel", rotulo: "Início" },
+  { href: "/painel/pedidos", rotulo: "Pedidos" },
+  { href: "/painel/cardapio", rotulo: "Cardápio" },
+  { href: "/painel/loja", rotulo: "Loja" },
+  { href: "/painel/entrega", rotulo: "Entrega" },
+  { href: "/painel/pagamentos", rotulo: "Pagamentos" },
+  { href: "/painel/entregadores", rotulo: "Entregadores" },
+  { href: "/painel/cupons", rotulo: "Cupons" },
+  { href: "/painel/clientes", rotulo: "Clientes" },
+  { href: "/painel/whatsapp", rotulo: "WhatsApp" },
+  { href: "/painel/assinatura", rotulo: "Assinatura" },
+  { href: "/painel/aparencia", rotulo: "Aparência" },
+  { href: "/painel/perfil", rotulo: "Perfil" },
 ] as const;
 
 const ContextoSessaoLojista = createContext<SessaoLojista | null>(null);
 
 /** Sessão do lojista dentro do painel. Só funciona dentro de `CascaPainel`. */
 export function useSessaoLojista(): SessaoLojista {
-  return useContextoObrigatorio(ContextoSessaoLojista, 'useSessaoLojista', 'CascaPainel');
+  return useContextoObrigatorio(
+    ContextoSessaoLojista,
+    "useSessaoLojista",
+    "CascaPainel",
+  );
 }
 
 /** Barra lateral em tablet e desktop; barra de cima com gaveta no celular. */
 function Navegacao({ sessao }: { readonly sessao: SessaoLojista }) {
   const larga = useTelaLarga();
   const Barra = larga ? BarraLateral : BarraSuperior;
-  return <Barra destinos={ITENS_NAVEGACAO} nomeLoja={sessao.loja.nome} slugLoja={sessao.loja.slug} />;
+  return (
+    <Barra
+      destinos={ITENS_NAVEGACAO}
+      nomeLoja={sessao.loja.nome}
+      slugLoja={sessao.loja.slug}
+    />
+  );
 }
 
 /**
@@ -60,23 +72,36 @@ export function CascaPainel({ children }: { readonly children: ReactNode }) {
     }
   }, [destino, roteador]);
 
-  const semConexao = estado.situacao !== 'encerrada' && estado.semConexao;
+  const semConexao = estado.situacao !== "encerrada" && estado.semConexao;
 
-  if (estado.situacao !== 'ativa' || estado.sessao.papel !== 'lojista') {
-    return <EsperaDaCasca texto="Abrindo o painel…" semConexao={semConexao} continuaAberta="O painel continua aberto" />;
+  if (estado.situacao !== "ativa" || estado.sessao.papel !== "lojista") {
+    return (
+      <EsperaDaCasca
+        texto="Abrindo o painel…"
+        semConexao={semConexao}
+        continuaAberta="O painel continua aberto"
+      />
+    );
   }
 
   return (
     <ContextoSessaoLojista.Provider value={estado.sessao}>
-      <div className="flex min-h-dvh flex-col md:flex-row">
-        <Navegacao sessao={estado.sessao} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          {semConexao && <AvisoSemConexao continuaAberta="O painel continua aberto" />}
-          <FaixaAssinatura />
-          <FaixaQuedaWhatsapp />
-          <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8 md:py-12">{children}</main>
+      <ProvedorSom>
+        <div className="flex min-h-dvh flex-col md:flex-row">
+          <Navegacao sessao={estado.sessao} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            {semConexao && (
+              <AvisoSemConexao continuaAberta="O painel continua aberto" />
+            )}
+            <FaixaAssinatura />
+            <FaixaQuedaWhatsapp />
+            <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8 md:py-12">
+              <AvisoSom />
+              {children}
+            </main>
+          </div>
         </div>
-      </div>
+      </ProvedorSom>
     </ContextoSessaoLojista.Provider>
   );
 }

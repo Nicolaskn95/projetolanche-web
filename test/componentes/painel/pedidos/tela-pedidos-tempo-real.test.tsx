@@ -6,7 +6,6 @@ import type { PedidoPainel } from '@/contratos';
 import { CascaPainel } from '@/componentes/painel/casca-painel';
 import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
-import { ProvedorSom } from '@/tempo-real/provedor-som';
 
 import { ContextoAudioFalso, ultimoContextoAudio } from '../../../apoio/audio';
 import { chamadaFeita, configurarBaseApi, type RespostaSimulada, simularRespostasApi, URL_API_TESTE } from '../../../apoio/api';
@@ -32,7 +31,7 @@ async function abrirTela(pedidos: readonly PedidoPainel[], ...depois: RespostaSi
   const tela = render(
     <ProvedorSessao>
       <CascaPainel>
-        <ProvedorSom><TelaPedidos /></ProvedorSom>
+        <TelaPedidos />
       </CascaPainel>
     </ProvedorSessao>,
   );
@@ -228,14 +227,27 @@ describe('TelaPedidos: Ativar som (RF09)', () => {
     expect(ultimoContextoAudio().retomadas).toBeGreaterThan(0);
   });
 
-  it('qualquer toque ou tecla na tela também libera o som e tira o aviso', async () => {
+  it('antes da escolha um toque ou tecla qualquer não libera o som, e a tela de Pedidos não mostra o ícone', async () => {
     await abrirTela([]);
 
     await userEvent.setup().keyboard('{Shift}');
 
-    expect(screen.queryByRole('button', { name: 'Ativar som' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ativar som' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Desligar som' })).toBeNull();
     ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
-    expect(alertasTocados()).toBe(1);
+    expect(numerosNaColuna('Novo')).toEqual(['Pedido #20']);
+    expect(alertasTocados()).toBe(0);
+  });
+
+  it('"Agora não": o aviso some, o ícone aparece como "Ligar som" e o pedido novo chega sem som', async () => {
+    await abrirTela([]);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Agora não' }));
+
+    expect(screen.queryByRole('button', { name: 'Ativar som' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ligar som' })).toBeVisible();
+    ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
+    expect(alertasTocados()).toBe(0);
   });
 });
 

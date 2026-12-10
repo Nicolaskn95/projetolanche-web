@@ -6,7 +6,6 @@ import type { PedidoPainel } from '@/contratos';
 import { CascaPainel } from '@/componentes/painel/casca-painel';
 import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
-import { ProvedorSom } from '@/tempo-real/provedor-som';
 
 import { configurarBaseApi, type RespostaSimulada, simularRespostasApi } from '../../../apoio/api';
 import { sessaoLojista } from '../../../apoio/autenticacao';
@@ -26,7 +25,7 @@ async function abrirNoCelular(pedidos: readonly PedidoPainel[], ...depois: Respo
   render(
     <ProvedorSessao>
       <CascaPainel>
-        <ProvedorSom><TelaPedidos /></ProvedorSom>
+        <TelaPedidos />
       </CascaPainel>
     </ProvedorSessao>,
   );

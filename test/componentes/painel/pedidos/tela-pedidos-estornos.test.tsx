@@ -6,7 +6,6 @@ import type { PedidoPainel } from '@/contratos';
 import { CascaPainel } from '@/componentes/painel/casca-painel';
 import { TelaPedidos } from '@/componentes/painel/pedidos/tela-pedidos';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
-import { ProvedorSom } from '@/tempo-real/provedor-som';
 
 import { chamadaFeita, configurarBaseApi, type RespostaSimulada, simularRespostasApi } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
@@ -26,7 +25,7 @@ async function abrirTela(estornos: readonly PedidoPainel[], pedidos: readonly Pe
   render(
     <ProvedorSessao>
       <CascaPainel>
-        <ProvedorSom><TelaPedidos /></ProvedorSom>
+        <TelaPedidos />
       </CascaPainel>
     </ProvedorSessao>,
   );
@@ -112,7 +111,7 @@ describe('TelaPedidos: lista Estornos de hoje', () => {
     render(
       <ProvedorSessao>
         <CascaPainel>
-          <ProvedorSom><TelaPedidos /></ProvedorSom>
+          <TelaPedidos />
         </CascaPainel>
       </ProvedorSessao>,
     );
@@ -136,7 +135,7 @@ describe('TelaPedidos: modal de Estornos de hoje (item 15)', () => {
     render(
       <ProvedorSessao>
         <CascaPainel>
-          <ProvedorSom><TelaPedidos /></ProvedorSom>
+          <TelaPedidos />
         </CascaPainel>
       </ProvedorSessao>,
     );

@@ -43,6 +43,17 @@ describe('CascaPainel', () => {
     expect(roteadorSimulado.replace).not.toHaveBeenCalled();
   });
 
+  it('mostra o aviso do som no alto do conteúdo, em qualquer tela, até o lojista escolher', async () => {
+    simularRespostasApi([200, sessaoLojista]);
+    renderizarPainel();
+    await screen.findByRole('heading', { level: 1, name: 'Olá, Zé' });
+    expect(screen.getByText('Ative o som para ouvir um alerta a cada pedido novo.')).toBeVisible();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Agora não' }));
+
+    expect(screen.queryByText('Ative o som para ouvir um alerta a cada pedido novo.')).toBeNull();
+  });
+
   it('o menu do lojista não ganha o item "Erros", mesmo com a variável do GlitchTip', async () => {
     vi.stubEnv('NEXT_PUBLIC_URL_PAINEL_ERROS', 'https://erros.exemplo');
     simularRespostasApi([200, sessaoLojista]);

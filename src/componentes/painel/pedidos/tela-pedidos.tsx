@@ -18,7 +18,7 @@ import { type ColunaComPedidos, colunasDoKanban } from '@/utilitarios/pedidos-ka
 import { type SituacaoDoAceite, situacaoDoAceite } from '@/utilitarios/prazo-aceite';
 
 import { TelaDoPainel } from '../tela-do-painel';
-import { AtivarSom, BotaoSom } from './ativar-som';
+import { BotaoSom } from './botao-som';
 import { CanceladosAutomaticamente } from './cancelados-automaticamente';
 import { CartaoPedido } from './cartao-pedido';
 import { AvisosDeEstorno, EstornosDeHoje } from './estornos-de-hoje';
@@ -176,7 +176,7 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
   }
   return (
     <div className="flex flex-col gap-4">
-      {alerta.ativo ? <BotaoSom ligado={alerta.ligado} aoAlternar={alerta.alternar} /> : <AtivarSom aoAtivar={alerta.ativar} />}
+      {alerta.escolhido && <BotaoSom ligado={alerta.ligado} aoAlternar={alerta.alternar} />}
       <AvisosDeEstorno avisos={avisos} aoFechar={fecharAviso} />
       <AvisoErro mensagem={aviso.erro} />
       <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
