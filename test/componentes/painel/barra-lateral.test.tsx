@@ -121,14 +121,15 @@ describe('menu do painel no celular', () => {
     simularTela(false);
   });
 
-  it('mostra só a barra de cima, com loja, hambúrguer e sair, sem a lista de destinos', async () => {
+  it('mostra só a barra de cima, com hambúrguer, loja e avatar, sem a lista de destinos nem o Sair', async () => {
     await abrirPainel();
 
     const hamburguer = screen.getByRole('button', { name: 'Abrir menu' });
     expect(hamburguer).toHaveAttribute('aria-expanded', 'false');
     expect(hamburguer).not.toHaveFocus();
     expect(screen.getByText('Lanche do Zé')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Conta da loja Lanche do Zé' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Sair' })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Painel' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Recolher menu' })).toBeNull();
   });

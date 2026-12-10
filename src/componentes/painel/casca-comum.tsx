@@ -50,8 +50,8 @@ export function NavegacaoDaCasca({ itens, rotulo }: { readonly itens: readonly I
   );
 }
 
-/** "Sair": a sessão local se encerra mesmo se a API falhar; o redirecionamento vem do estado. */
-export function BotaoSair() {
+/** A saída da sessão: ela se encerra mesmo se a API falhar; o redirecionamento vem do estado. */
+export function useSairDaSessao() {
   const { sair } = useSessao();
   const [saindo, setSaindo] = useState(false);
 
@@ -60,6 +60,12 @@ export function BotaoSair() {
     sair().catch(() => undefined);
   }
 
+  return { saindo, aoSair };
+}
+
+/** Botão "Sair". */
+export function BotaoSair() {
+  const { saindo, aoSair } = useSairDaSessao();
   return (
     <Botao
       variante="secundario"

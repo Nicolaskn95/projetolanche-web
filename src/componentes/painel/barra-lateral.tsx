@@ -9,6 +9,7 @@ import { LogoPagMenu } from '@/componentes/marca/logo-pagmenu';
 import { useMenuRecolhido } from '@/ganchos/use-menu-recolhido';
 import { usePedidosNovos } from '@/tempo-real/provedor-pedidos-novos';
 
+import { AvatarLoja } from './avatar-loja';
 import { BotaoSair } from './casca-comum';
 import { IconeNavegacao } from './icones-navegacao';
 
@@ -20,6 +21,7 @@ export interface DestinoPainel {
 interface PropriedadesBarra {
   readonly destinos: readonly DestinoPainel[];
   readonly nomeLoja: string;
+  readonly logoUrl: string | null;
   readonly slugLoja: string;
 }
 
@@ -159,8 +161,8 @@ export function BarraLateral({ destinos, nomeLoja, slugLoja }: PropriedadesBarra
   );
 }
 
-/** Barra de cima do celular: hambúrguer, nome da loja e sair; a navegação abre numa gaveta. */
-export function BarraSuperior({ destinos, nomeLoja, slugLoja }: PropriedadesBarra) {
+/** Barra de cima do celular: hambúrguer, nome da loja e avatar; a navegação abre numa gaveta, com o "Sair" no fim. */
+export function BarraSuperior({ destinos, nomeLoja, logoUrl, slugLoja }: PropriedadesBarra) {
   // A gaveta guarda a página em que foi aberta: ao navegar, deixa de valer e fecha.
   const [abertaEm, setAbertaEm] = useState<string | null>(null);
   const caminho = usePathname();
@@ -193,7 +195,7 @@ export function BarraSuperior({ destinos, nomeLoja, slugLoja }: PropriedadesBarr
         </span>
       </button>
       <p className="min-w-0 flex-1 truncate font-titulo text-lg font-bold">{nomeLoja}</p>
-      <BotaoSair />
+      <AvatarLoja nome={nomeLoja} logoUrl={logoUrl} />
       {aberta && <Gaveta destinos={destinos} slugLoja={slugLoja} aoFechar={() => setAbertaEm(null)} />}
     </header>
   );
@@ -228,7 +230,17 @@ function Gaveta({ destinos, slugLoja, aoFechar }: { readonly destinos: readonly 
         <div className="min-h-0 flex-1 overflow-y-auto">
           <ListaDestinos destinos={destinos} />
         </div>
+        <BotaoSair />
       </div>
     </dialog>
+  );
+}
+
+/** Faixa de cima de tablet e desktop, alinhada à direita: o avatar da loja (o sino chega na F75). */
+export function BarraDeCima({ nomeLoja, logoUrl }: { readonly nomeLoja: string; readonly logoUrl: string | null }) {
+  return (
+    <header className="flex items-center justify-end gap-2 border-b border-borda bg-superficie px-4 py-2 md:px-8">
+      <AvatarLoja nome={nomeLoja} logoUrl={logoUrl} />
+    </header>
   );
 }

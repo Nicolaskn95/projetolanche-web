@@ -6,6 +6,7 @@ import { CaixaMensagem } from '@/componentes/base/caixa-mensagem';
 import { obterLoja } from '@/servicos/lojas.servico';
 
 import { AreaAlteravel } from '../area-alteravel';
+import { useEntregarLoja } from '../loja-do-painel';
 import { useSomenteLeitura } from '../situacao-loja';
 import { TelaDoPainel } from '../tela-do-painel';
 import { CartaoPausa } from './cartao-pausa';
@@ -51,6 +52,7 @@ function Grupo({ titulo, children }: { readonly titulo: string; readonly childre
  */
 export function TelaLoja() {
   const somenteLeitura = useSomenteLeitura();
+  const entregarLoja = useEntregarLoja();
   return (
     <TelaDoPainel
       titulo="Sua loja"
@@ -60,7 +62,10 @@ export function TelaLoja() {
       tituloFalha="Não foi possível abrir os dados da loja"
     >
       {(loja, { atualizar }) => {
-        const trocarLoja = (salva: typeof loja) => atualizar(() => salva);
+        const trocarLoja = (salva: typeof loja) => {
+          atualizar(() => salva);
+          entregarLoja(salva);
+        };
         return (
           <AreaAlteravel>
             <div className="flex flex-col gap-6 lg:gap-8">

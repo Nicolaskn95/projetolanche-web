@@ -1,4 +1,5 @@
 import { CascaPainel } from '@/componentes/painel/casca-painel';
+import { ProvedorLojaDoPainel } from '@/componentes/painel/loja-do-painel';
 import { ProvedorSituacaoLoja } from '@/componentes/painel/situacao-loja';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
 import { ProvedorPedidosNovos } from '@/tempo-real/provedor-pedidos-novos';
@@ -11,7 +12,9 @@ export default function LayoutInterno({ children }: LayoutProps<'/painel'>) {
       <ProvedorTempoRealPainel>
           <ProvedorPedidosNovos>
             <ProvedorSituacaoLoja>
-              <CascaPainel>{children}</CascaPainel>
+              <ProvedorLojaDoPainel>
+                <CascaPainel>{children}</CascaPainel>
+              </ProvedorLojaDoPainel>
             </ProvedorSituacaoLoja>
           </ProvedorPedidosNovos>
       </ProvedorTempoRealPainel>

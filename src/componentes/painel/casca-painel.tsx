@@ -11,10 +11,11 @@ import { useSessao } from "@/sessao/provedor-sessao";
 import { ProvedorSom } from "@/tempo-real/provedor-som";
 
 import { AvisoSom } from "./aviso-som";
-import { BarraLateral, BarraSuperior } from "./barra-lateral";
+import { BarraDeCima, BarraLateral, BarraSuperior } from "./barra-lateral";
 import { AvisoSemConexao, EsperaDaCasca } from "./casca-comum";
 import { FaixaAssinatura } from "./faixa-assinatura";
 import { FaixaQuedaWhatsapp } from "./faixa-queda-whatsapp";
+import { useIdentidadeLoja } from "./loja-do-painel";
 
 /** Páginas do painel na navegação. As próximas fatias acrescentam as suas aqui. */
 const ITENS_NAVEGACAO = [
@@ -47,14 +48,26 @@ export function useSessaoLojista(): SessaoLojista {
 /** Barra lateral em tablet e desktop; barra de cima com gaveta no celular. */
 function Navegacao({ sessao }: { readonly sessao: SessaoLojista }) {
   const larga = useTelaLarga();
+  const { nome, logoUrl } = useIdentidadeLoja(sessao.loja.nome);
   const Barra = larga ? BarraLateral : BarraSuperior;
   return (
     <Barra
       destinos={ITENS_NAVEGACAO}
-      nomeLoja={sessao.loja.nome}
+      nomeLoja={nome}
+      logoUrl={logoUrl}
       slugLoja={sessao.loja.slug}
     />
   );
+}
+
+/** Faixa de cima da coluna de conteúdo em tablet e desktop; no celular o avatar fica na barra do menu. */
+function FaixaDeCima({ nomeDaSessao }: { readonly nomeDaSessao: string }) {
+  const larga = useTelaLarga();
+  const { nome, logoUrl } = useIdentidadeLoja(nomeDaSessao);
+  if (!larga) {
+    return null;
+  }
+  return <BarraDeCima nomeLoja={nome} logoUrl={logoUrl} />;
 }
 
 /**
@@ -90,6 +103,7 @@ export function CascaPainel({ children }: { readonly children: ReactNode }) {
         <div className="flex min-h-dvh flex-col md:flex-row">
           <Navegacao sessao={estado.sessao} />
           <div className="flex min-w-0 flex-1 flex-col">
+            <FaixaDeCima nomeDaSessao={estado.sessao.loja.nome} />
             {semConexao && (
               <AvisoSemConexao continuaAberta="O painel continua aberto" />
             )}

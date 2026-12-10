@@ -7,6 +7,7 @@ import { CONSULTA_DESKTOP, useTelaLarga } from '@/ganchos/use-tela-larga';
 import { obterLoja } from '@/servicos/lojas.servico';
 
 import { AreaAlteravel } from '../area-alteravel';
+import { useEntregarLoja } from '../loja-do-painel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { FormularioCapa } from './formulario-capa';
 import { FormularioCor } from './formulario-cor';
@@ -72,6 +73,7 @@ function ConteudoAparencia({ loja, trocarLoja }: PropriedadesConteudo) {
 
 /** Logo e cor principal do cardápio da loja da sessão (RF12), com prévia. */
 export function TelaAparencia() {
+  const entregarLoja = useEntregarLoja();
   return (
     <TelaDoPainel
       titulo="Aparência"
@@ -81,7 +83,10 @@ export function TelaAparencia() {
       tituloFalha="Não foi possível abrir a aparência da loja"
     >
       {(loja, { atualizar }) => (
-        <ConteudoAparencia loja={loja} trocarLoja={(salva) => atualizar(() => salva)} />
+        <ConteudoAparencia loja={loja} trocarLoja={(salva) => {
+          atualizar(() => salva);
+          entregarLoja(salva);
+        }} />
       )}
     </TelaDoPainel>
   );
