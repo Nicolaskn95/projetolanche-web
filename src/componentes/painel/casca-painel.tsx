@@ -70,6 +70,9 @@ function FaixaDeCima({ nomeDaSessao }: { readonly nomeDaSessao: string }) {
   return <BarraDeCima nomeLoja={nome} logoUrl={logoUrl} />;
 }
 
+/** Rolar até um alvo o deixa abaixo da barra fixa de 64 px, com respiro (R4-17); a regra existe só com o painel aberto. */
+const REGRA_RESERVA_DA_BARRA = "html{scroll-padding-top:5.5rem}";
+
 /**
  * Casca do painel do lojista: espera a sessão, leva quem não tem sessão de lojista para o
  * lugar certo e mostra a navegação (barra lateral ou gaveta), a loja e a saída, e o aviso de sem conexão.
@@ -100,7 +103,8 @@ export function CascaPainel({ children }: { readonly children: ReactNode }) {
   return (
     <ContextoSessaoLojista.Provider value={estado.sessao}>
       <ProvedorSom>
-        <div data-casca-painel className="flex min-h-dvh flex-col md:flex-row">
+        <style>{REGRA_RESERVA_DA_BARRA}</style>
+        <div className="flex min-h-dvh flex-col md:flex-row">
           <Navegacao sessao={estado.sessao} />
           <div className="flex min-w-0 flex-1 flex-col">
             <FaixaDeCima nomeDaSessao={estado.sessao.loja.nome} />

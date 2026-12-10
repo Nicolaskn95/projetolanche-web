@@ -425,11 +425,3 @@ body {
     transform: scale(1);
   }
 }
-
-/*
- * Painel do lojista (R4-17): a barra de cima fica fixa no topo (64 px); rolar ate um alvo (cartao
- * aberto pelo sino, "Ir para Contato e endereco", foco por Tab) o deixa abaixo dela, com respiro.
- */
-html:has([data-casca-painel]) {
-  scroll-padding-top: 5.5rem;
-}

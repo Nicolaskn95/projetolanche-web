@@ -43,6 +43,17 @@ describe('CascaPainel', () => {
     expect(roteadorSimulado.replace).not.toHaveBeenCalled();
   });
 
+  it('reserva o espaço da barra fixa ao rolar até um alvo (R4-17), só enquanto o painel está aberto', async () => {
+    simularRespostasApi([200, sessaoLojista]);
+    const { unmount } = renderizarPainel();
+    await screen.findByRole('heading', { level: 1, name: 'Olá, Zé' });
+
+    const regra = () => [...document.querySelectorAll('style')].map((estilo) => estilo.textContent).join('');
+    expect(regra()).toContain('html{scroll-padding-top:5.5rem}');
+    unmount();
+    expect(regra()).not.toContain('scroll-padding-top');
+  });
+
   it('mostra o aviso do som no alto do conteúdo, em qualquer tela, até o lojista escolher', async () => {
     simularRespostasApi([200, sessaoLojista]);
     renderizarPainel();
