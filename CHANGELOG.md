@@ -6,6 +6,26 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.4] - 2026-12-10
+
+Quarta candidata à 1.0.0: pedidos do dono de 07/12 a 10/12 no painel do lojista (F70 a F79). Só front; a API muda só de versão.
+
+### Adicionado
+
+- Barra de cima do painel, fixa ao rolar: sino com o número de pedidos em Novo e lista "Notificações" (clique abre o pedido no Kanban), avatar da loja (logo ou iniciais) com menu de nome da loja, e-mail, Perfil e Sair.
+- Alertas neste aparelho, no menu do avatar: notificação do sistema de pedido novo (liga e desliga, pede a permissão do navegador) e escolha do som de pedido novo (Bipe, Campainha ou Sino), com prévia.
+- Som e notificação de pedido novo em qualquer tela do painel, tocando uma vez só; o som do cancelamento automático não muda.
+- Aviso do som em todo o painel com "Ativar som" e "Agora não", lembrado no aparelho.
+- Número de pedidos em Novo no item Pedidos (pílula ao lado do rótulo; sobre o ícone com a barra recolhida) e no botão do menu do celular.
+- Aba Loja reorganizada, com o cartão "Aceite do pedido" e um só "Salvar"; o aviso de endereço faltando leva à configuração.
+- Miniatura de prévia ao lado do arquivo escolhido no logo, na capa e na foto do produto; o campo é esvaziado se o envio falhar.
+- O caminho do pedido no acompanhamento anda com animação quando o status muda.
+
+### Alterado
+
+- "Perfil" e "Sair" saíram da barra lateral e da gaveta: ficam no menu do avatar. O Super Admin não muda.
+- O item Pedidos voltou ao ícone de prancheta.
+
 ## [1.0.0-rc.3] - 2026-12-07
 
 Terceira candidata à 1.0.0: pedidos do dono de 06/12 e as lacunas fechadas no levantamento (RF37, RF38, RF39, RF28 ampliado).
