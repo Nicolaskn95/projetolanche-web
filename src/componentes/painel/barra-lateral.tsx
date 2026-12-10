@@ -44,14 +44,20 @@ function rotuloDoDestino(destino: DestinoPainel, novos: number): string {
   return destino.href === HREF_PEDIDOS && novos > 0 ? `${destino.rotulo}, ${novos} aguardando aceite` : destino.rotulo;
 }
 
+/** Onde a bolinha fica: sobre o ícone (barra recolhida, botão do menu) ou à direita do rótulo (barra aberta, gaveta). */
+const POSICAO_BOLINHA = {
+  sobre: 'absolute -top-1.5 -right-2 ring-2 ring-superficie',
+  aoLado: 'ml-auto',
+} as const;
+
 /** A bolinha vermelha com o número de pedidos em Novo (R4-4, R4-7); some com zero. */
-function BolinhaNovos({ novos }: { readonly novos: number }) {
+function BolinhaNovos({ novos, posicao = 'sobre' }: { readonly novos: number; readonly posicao?: keyof typeof POSICAO_BOLINHA }) {
   return (
     novos > 0 && (
       <span
         aria-hidden
-        data-bolinha-novos
-        className="absolute -top-1.5 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-erro px-1 text-xs leading-none font-bold text-fundo tabular-nums ring-2 ring-superficie"
+        data-bolinha-novos={posicao}
+        className={`grid h-5 min-w-5 place-items-center rounded-full bg-erro px-1.5 text-xs leading-none font-bold text-fundo tabular-nums ${POSICAO_BOLINHA[posicao]}`}
       >
         {novos}
       </span>
@@ -59,12 +65,12 @@ function BolinhaNovos({ novos }: { readonly novos: number }) {
   );
 }
 
-/** O ícone do destino; no sino dos pedidos, a bolinha com o número de pedidos em Novo. */
-function IconeDoDestino({ href, novos }: { readonly href: string; readonly novos: number }) {
+/** O ícone do destino; em Pedidos com a barra recolhida, a bolinha com o número fica sobre o ícone. */
+function IconeDoDestino({ href, novos, recolhida }: { readonly href: string; readonly novos: number; readonly recolhida?: boolean }) {
   return (
     <span className="relative flex shrink-0">
       <IconeNavegacao nome={href} />
-      {href === HREF_PEDIDOS && <BolinhaNovos novos={novos} />}
+      {recolhida && href === HREF_PEDIDOS && <BolinhaNovos novos={novos} />}
     </span>
   );
 }
@@ -109,8 +115,9 @@ function ListaDestinos({ destinos, recolhida }: { readonly destinos: readonly De
             onBlur={esconder}
             className={CLASSE_LINK}
           >
-            <IconeDoDestino href={destino.href} novos={novos} />
+            <IconeDoDestino href={destino.href} novos={novos} recolhida={recolhida} />
             <span className={recolhida ? 'sr-only' : undefined}>{destino.rotulo}</span>
+            {!recolhida && destino.href === HREF_PEDIDOS && <BolinhaNovos novos={novos} posicao="aoLado" />}
           </Link>
         );
       })}

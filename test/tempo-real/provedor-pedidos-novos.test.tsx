@@ -91,6 +91,19 @@ describe('sino de pedidos em Novo na navegação', () => {
     expect(document.querySelectorAll('[data-bolinha-novos]')).toHaveLength(1);
   });
 
+  it('barra aberta: a bolinha fica à direita do rótulo "Pedidos", fora do ícone, alinhada ao fim do item', async () => {
+    await abrirPainel({ pedidos: [pedidoPainelNovo] });
+    aoConectar();
+
+    await esperarBolinha('1');
+    const marca = bolinha() as HTMLElement;
+    expect(marca).toHaveAttribute('data-bolinha-novos', 'aoLado');
+    expect(marca.parentElement).toBe(linkPedidos());
+    expect(marca.previousElementSibling).toHaveTextContent('Pedidos');
+    expect(marca).toHaveClass('ml-auto');
+    expect(marca).not.toHaveClass('absolute');
+  });
+
   it('no singular o nome é "1 aguardando aceite"', async () => {
     await abrirPainel({ pedidos: [pedidoPainelNovo] });
     aoConectar();
@@ -195,6 +208,9 @@ describe('sino de pedidos em Novo na navegação', () => {
     await abrirPainel({ pedidos: [pedidoPainelNovo, outroNovo] });
     aoConectar();
     await esperarBolinha('2');
+    expect(bolinha()).toHaveAttribute('data-bolinha-novos', 'sobre');
+    expect(bolinha()).toHaveClass('absolute');
+    expect(bolinha()?.parentElement?.parentElement).toBe(linkPedidos());
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 100, height: 40 } as DOMRect);
 
     await userEvent.hover(linkPedidos());
@@ -211,6 +227,7 @@ describe('sino de pedidos em Novo na navegação', () => {
     const gaveta = screen.getByRole('dialog', { name: 'Menu do painel' });
     await vi.waitFor(() => expect(within(gaveta).getByRole('link', { name: 'Pedidos, 1 aguardando aceite' })).toBeVisible());
     expect(gaveta.querySelector('[data-bolinha-novos]')).toHaveTextContent('1');
+    expect(gaveta.querySelector('[data-bolinha-novos]')).toHaveAttribute('data-bolinha-novos', 'aoLado');
   });
 
   it('no celular o botão que abre a gaveta mostra a bolinha e o nome com a contagem, no plural e no singular', async () => {
@@ -220,6 +237,7 @@ describe('sino de pedidos em Novo na navegação', () => {
     const botao = await screen.findByRole('button', { name: 'Abrir menu, 2 pedidos aguardando aceite' });
     expect(botao.querySelector('[data-bolinha-novos]')).toHaveTextContent('2');
     expect(botao.querySelector('[data-bolinha-novos]')).toHaveAttribute('aria-hidden', 'true');
+    expect(botao.querySelector('[data-bolinha-novos]')).toHaveAttribute('data-bolinha-novos', 'sobre');
 
     act(() => ultimoSocket().simularEvento('pedido:cancelado_automaticamente', { pedido: outroNovo }));
     expect(await screen.findByRole('button', { name: 'Abrir menu, 1 pedido aguardando aceite' })).toBeVisible();
