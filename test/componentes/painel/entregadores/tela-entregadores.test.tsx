@@ -64,6 +64,12 @@ describe('TelaEntregadores: lista', () => {
     configurarBaseApi();
   });
 
+  it('o formulário gruda abaixo da barra de cima (R4-17): 64 px da barra mais 24 px de respiro', async () => {
+    await abrirTela([]);
+
+    expect(formulario().closest('[class~="lg:top-22"]')).toHaveClass('lg:sticky');
+  });
+
   it('mostra cada entregador com o WhatsApp formatado e a situação', async () => {
     await abrirTela([entregadorJoao, entregadorPedro]);
 

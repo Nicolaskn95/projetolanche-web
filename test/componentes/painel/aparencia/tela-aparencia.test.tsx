@@ -564,7 +564,8 @@ describe('TelaAparencia: prévia no desktop e no celular', () => {
     simularLargura(true);
     await abrirTela(lojaPreenchida);
 
-    expect(previa()).toHaveClass('lg:sticky');
+    expect(previa()).toHaveClass('lg:sticky');    expect(previa()).toHaveClass('lg:top-22');
+
     expect(screen.queryByRole('button', { name: 'Ver prévia' })).toBeNull();
   });
 

@@ -60,7 +60,7 @@ function ZonasDaLoja({ zonas, acoes: { atualizar, recarregar } }: PropriedadesZo
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <section
         aria-labelledby={idNovo}
-        className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8 lg:sticky lg:top-6 lg:order-last"
+        className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8 lg:sticky lg:top-22 lg:order-last"
       >
         <div className="flex flex-col gap-1.5">
           <h2 id={idNovo} className="font-titulo text-xl font-bold tracking-tight md:text-2xl">

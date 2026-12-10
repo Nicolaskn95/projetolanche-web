@@ -100,7 +100,7 @@ export function CascaPainel({ children }: { readonly children: ReactNode }) {
   return (
     <ContextoSessaoLojista.Provider value={estado.sessao}>
       <ProvedorSom>
-        <div className="flex min-h-dvh flex-col md:flex-row">
+        <div data-casca-painel className="flex min-h-dvh flex-col md:flex-row">
           <Navegacao sessao={estado.sessao} />
           <div className="flex min-w-0 flex-1 flex-col">
             <FaixaDeCima nomeDaSessao={estado.sessao.loja.nome} />

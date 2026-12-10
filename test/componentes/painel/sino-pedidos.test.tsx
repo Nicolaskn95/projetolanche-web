@@ -91,6 +91,12 @@ describe('sino da barra de cima', () => {
     expect(botao.querySelector('[data-bolinha-novos]')?.textContent ?? null).toBe(pedidos.length === 0 ? null : String(pedidos.length));
   });
 
+  it('o sino mostra a mãozinha (R4-17)', async () => {
+    await abrirPainel({ pedidos: [maisNovo] });
+
+    expect(await sino('1 pedido aguardando aceite')).toHaveClass('cursor-pointer');
+  });
+
   it('o sino aparece também no celular, ao lado do avatar', async () => {
     await abrirPainel({ pedidos: [maisNovo] }, false);
 

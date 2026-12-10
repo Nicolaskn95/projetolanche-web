@@ -54,7 +54,7 @@ export function AvatarLoja({ nome, logoUrl }: { readonly nome: string; readonly 
         aria-controls={idMenu}
         aria-label={`Conta da loja ${nome}`}
         onClick={() => setAberto(!aberto)}
-        className={`flex min-h-11 items-center gap-1.5 rounded-full py-1 pr-2 pl-1 transition-colors hover:bg-borda/40 ${FOCO_DA_BARRA}`}
+        className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full py-1 pr-2 pl-1 transition-colors hover:bg-borda/40 ${FOCO_DA_BARRA}`}
       >
         <Circulo key={logoUrl} nome={nome} logoUrl={logoUrl} />
         <IconeNavegacao nome="seta-baixo" className="size-4 text-texto-suave" espessura={ESPESSURA_DO_TRACO} />

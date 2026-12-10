@@ -75,7 +75,7 @@ export function PreviaCardapio(props: PropriedadesPreviaCardapio) {
     <section
       aria-labelledby={idTitulo}
       style={variaveisTema(props.corPrincipal) as CSSProperties}
-      className="flex flex-col gap-4 lg:sticky lg:top-6"
+      className="flex flex-col gap-4 lg:sticky lg:top-22"
     >
       <div className="flex flex-col gap-1">
         <h2 id={idTitulo} className="font-titulo text-xl font-bold tracking-tight">

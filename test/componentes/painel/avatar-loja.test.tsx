@@ -166,6 +166,16 @@ describe.each([
     expect(menu.querySelector('hr, [aria-hidden="true"].h-px')).not.toBeNull();
   });
 
+  it('mãozinha no avatar e em Sair, e cursor de bloqueio em Sair desabilitado (R4-17, S4-20)', async () => {
+    const usuario = userEvent.setup();
+    await abrir([200, lojaRecemCriada], [500, respostaErro('ERRO_INTERNO')]);
+
+    expect(avatar()).toHaveClass('cursor-pointer');
+    await usuario.click(avatar());
+    const sair = within(menuAberto()).getByRole('button', { name: 'Sair' });
+    expect(sair).toHaveClass('cursor-pointer', 'disabled:cursor-not-allowed');
+  });
+
   it('Sair mostra "Saindo…" enquanto sai', async () => {
     const usuario = userEvent.setup();
     await abrir([200, lojaRecemCriada], [500, respostaErro('ERRO_INTERNO')]);
@@ -218,6 +228,15 @@ describe.each([
 describe('barra de cima por tamanho de tela', () => {
   beforeEach(() => {
     configurarBaseApi();
+  });
+
+  it('no desktop a faixa de cima fica fixa no topo, acima do conteúdo da página (R4-17)', async () => {
+    simularTela(true);
+    await abrir([200, lojaRecemCriada]);
+
+    const faixa = screen.getByRole('banner');
+    expect(faixa).toHaveClass('sticky', 'top-0', 'z-40', 'bg-superficie');
+    expect(faixa).not.toHaveClass('relative');
   });
 
   it('no desktop há a faixa de cima com o avatar, e o Sair continua na barra lateral', async () => {

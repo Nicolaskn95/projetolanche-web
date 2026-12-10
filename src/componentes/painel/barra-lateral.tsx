@@ -30,7 +30,7 @@ interface PropriedadesBarra {
 
 const FOCO = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto';
 const CLASSE_LINK = `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-texto-suave transition-colors hover:bg-borda/40 hover:text-texto aria-[current=page]:bg-texto aria-[current=page]:text-fundo ${FOCO}`;
-const CLASSE_BOTAO_ICONE = `grid size-11 shrink-0 place-items-center rounded-xl text-texto transition-colors hover:bg-borda/40 active:bg-borda ${FOCO}`;
+const CLASSE_BOTAO_ICONE = `grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-texto transition-colors hover:bg-borda/40 active:bg-borda ${FOCO}`;
 
 function LinkCardapio({ slug }: { readonly slug: string }) {
   return (

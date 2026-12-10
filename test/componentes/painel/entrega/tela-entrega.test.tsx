@@ -66,6 +66,12 @@ describe('TelaEntrega: lista', () => {
     configurarBaseApi();
   });
 
+  it('o formulário gruda abaixo da barra de cima (R4-17): 64 px da barra mais 24 px de respiro', async () => {
+    await abrirTela([]);
+
+    expect(screen.getByRole('form', { name: 'Novo bairro' }).closest('section')).toHaveClass('lg:sticky', 'lg:top-22');
+  });
+
   it('mostra cada bairro na ordem da API, com a cidade e a taxa, e a taxa zero como grátis', async () => {
     await abrirTela([zonaCentro, zonaMooca]);
 

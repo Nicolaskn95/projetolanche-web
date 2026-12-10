@@ -114,11 +114,42 @@ describe('barra lateral do painel (tablet e desktop)', () => {
   });
 });
 
+describe('barra lateral: botões (R4-17)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+    navegacao.caminho = '/painel/pedidos';
+    simularTela(true);
+  });
+
+  it('Recolher menu mostra a mãozinha', async () => {
+    await abrirPainel();
+
+    expect(screen.getByRole('button', { name: 'Recolher menu' })).toHaveClass('cursor-pointer');
+  });
+});
+
 describe('menu do painel no celular', () => {
   beforeEach(() => {
     configurarBaseApi();
     navegacao.caminho = '/painel/pedidos';
     simularTela(false);
+  });
+
+  it('a barra de cima fica fixa no topo (R4-17) e os avisos ficam fora dela, no fluxo', async () => {
+    await abrirPainel();
+
+    const barra = screen.getByRole('banner');
+    expect(barra).toHaveClass('sticky', 'top-0', 'z-40', 'bg-superficie');
+    expect(barra).not.toHaveClass('relative');
+  });
+
+  it('os botões da barra mostram a mãozinha (R4-17): menu, fechar menu e avatar', async () => {
+    await abrirPainel();
+
+    expect(screen.getByRole('button', { name: 'Abrir menu' })).toHaveClass('cursor-pointer');
+    expect(screen.getByRole('button', { name: 'Conta da loja Lanche do Zé' })).toHaveClass('cursor-pointer');
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fechar menu' })).toHaveClass('cursor-pointer');
   });
 
   it('mostra só a barra de cima, com hambúrguer, loja e avatar, sem a lista de destinos nem o Sair', async () => {

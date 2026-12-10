@@ -56,7 +56,7 @@ function EntregadoresDaLoja({ agora, entregadores, acoes: { atualizar, recarrega
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
-      <AreaAlteravel className="lg:sticky lg:top-6 lg:order-last">
+      <AreaAlteravel className="lg:sticky lg:top-22 lg:order-last">
       <section
         aria-labelledby={idNovo}
         className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8"
