@@ -67,5 +67,5 @@ export function useAcoesPedidos(
     );
   }
 
-  return { ...resto, foco, avancar, encerrar };
+  return { ...resto, foco, focarEm: setFoco, avancar, encerrar };
 }

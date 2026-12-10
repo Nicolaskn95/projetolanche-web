@@ -13,20 +13,22 @@ const TRACADOS: Readonly<Record<string, string>> = {
   '/painel/assinatura': 'M12 3l2.600 5.600 6.100.7-4.500 4.200 1.200 6L12 16.500 6.600 19.500l1.200-6L3.300 9.300l6.100-.7z',
   '/painel/aparencia': 'M12 3a9 9 0 100 18c1.500 0 2-1 1.500-2s0-2 1.500-2h2a4 4 0 004-4c0-5-4-10-9-10zM7.500 11h.01M10 7.500h.01M14.500 7.500h.01',
   '/painel/perfil': 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 12a3 3 0 100-6 3 3 0 000 6zM6 19c1-3 4-4 6-4s5 1 6 4',
+  sino: 'M5.500 17.500c1-1.100 1.500-2.300 1.500-4.500V10a5 5 0 0110 0v3c0 2.200.500 3.400 1.500 4.500zM9.800 20.500a2.400 2.400 0 004.400 0M12 5V3.500',
   menu: 'M4 6h16M4 12h16M4 18h16',
   fechar: 'M6 6l12 12M18 6L6 18',
   recolher: 'M15 6l-6 6 6 6',
   expandir: 'M9 6l6 6-6 6',
 };
 
-export function IconeNavegacao({ nome, className = 'size-6' }: { readonly nome: string; readonly className?: string }) {
+/** `espessura`: o traço; 1,75 nos ícones da barra de cima (R4-15), 1,8 nos da navegação. */
+export function IconeNavegacao({ nome, className = 'size-6', espessura = 1.8 }: { readonly nome: string; readonly className?: string; readonly espessura?: number }) {
   return (
     <svg
       aria-hidden
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={espessura}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={`${className} shrink-0`}

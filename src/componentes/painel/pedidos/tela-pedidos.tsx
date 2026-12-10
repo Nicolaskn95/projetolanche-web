@@ -1,6 +1,7 @@
 'use client';
 
-import { type KeyboardEvent, useId, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { type KeyboardEvent, useEffect, useId, useState } from 'react';
 
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import type { ListaPedidosPainel, PedidoPainel } from '@/contratos';
@@ -110,10 +111,22 @@ function indiceDaSeta(tecla: string, atual: number, total: number): number | nul
  * de pedidos, e uma coluna por vez. A aba aberta é guardada pelo id da coluna.
  */
 function ColunasEmAbas({ colunas, ...resto }: Omit<PropriedadesColuna, 'coluna' | 'emAba'> & { readonly colunas: readonly ColunaComPedidos[] }) {
+  const { foco } = resto;
   const prefixo = useId();
   const [abertaId, setAbertaId] = useState(colunas[0].id);
   const indice = Math.max(0, colunas.findIndex((coluna) => coluna.id === abertaId));
   const aberta = colunas[indice];
+  const pedidoEmFoco = foco !== null && 'pedidoId' in foco ? foco.pedidoId : null;
+  const colunaDoFoco = colunas.find(({ pedidos }) => pedidos.some(({ id }) => id === pedidoEmFoco))?.id;
+
+  // Abrir um pedido pela lista do sino (S4-13): quando o foco vai a outro pedido, abre a aba da coluna dele.
+  const [pedidoVisto, setPedidoVisto] = useState(pedidoEmFoco);
+  if (pedidoVisto !== pedidoEmFoco) {
+    setPedidoVisto(pedidoEmFoco);
+    if (colunaDoFoco !== undefined) {
+      setAbertaId(colunaDoFoco);
+    }
+  }
 
   function aoTeclar(evento: KeyboardEvent<HTMLDivElement>) {
     const destino = indiceDaSeta(evento.key, indice, colunas.length);
@@ -153,11 +166,29 @@ function ColunasEmAbas({ colunas, ...resto }: Omit<PropriedadesColuna, 'coluna' 
 }
 
 /**
+ * Abre o pedido que a lista do sino pediu (`?pedido=`, S4-13): põe o foco no cartão dele, se está no
+ * quadro, e tira o parâmetro da URL para voltar ou recarregar não repetir.
+ */
+function useAbrirPedido(pedidoId: string | undefined, focarEm: (foco: Foco) => void) {
+  const roteador = useRouter();
+  useEffect(() => {
+    if (pedidoId === undefined) {
+      return;
+    }
+    // Pedido que já saiu do quadro: o foco não acha cartão e só o Kanban abre.
+    focarEm({ pedidoId });
+    roteador.replace('/painel/pedidos');
+    // Só quando o pedido pedido muda: a lista seguinte (tempo real) não pode repetir o foco.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidoId]);
+}
+
+/**
  * O Kanban (RF09, seção 5.1): as colunas de `COLUNAS_KANBAN` lado a lado. No celular e no tablet
  * a fileira desliza de lado, uma coluna de cada vez; na tela larga as cinco cabem juntas. Fica em
  * tempo real pelo canal `/painel`, com o alerta sonoro a cada pedido novo.
  */
-function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel; readonly acoes: AcoesRecurso<ListaPedidosPainel> }) {
+function QuadroDePedidos({ lista, acoes, pedidoAbrir }: { readonly lista: ListaPedidosPainel; readonly acoes: AcoesRecurso<ListaPedidosPainel>; readonly pedidoAbrir?: string }) {
   const estornos = useEstornosPix();
   const acoesDoKanban = useAcoesPedidos(acoes, estornos.registrar);
   const alerta = useAlertaSonoro();
@@ -166,6 +197,7 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
   useTempoRealPainel(acoes, alerta.tocar, { estornos, cancelados, loja: { recarregar: recarregarFaixas } });
   const agora = useAgora(INTERVALO_DO_RELOGIO_MS);
   const { aviso, foco } = acoesDoKanban;
+  useAbrirPedido(pedidoAbrir, acoesDoKanban.focarEm);
   const larga = useTelaLarga();
   const colunas = colunasDoKanban(lista.pedidos);
   const propriedadesDasColunas = { foco, acoesDoKanban, aceiteDe: (pedido: PedidoPainel) => situacaoDoAceite(pedido, faixas, agora) };
@@ -200,7 +232,7 @@ function QuadroDePedidos({ lista, acoes }: { readonly lista: ListaPedidosPainel;
 }
 
 /** Pedidos da loja em /painel/pedidos (RF09, RF26), em tempo real. */
-export function TelaPedidos() {
+export function TelaPedidos({ pedidoAbrir }: { readonly pedidoAbrir?: string }) {
   return (
     <TelaDoPainel
       titulo="Pedidos"
@@ -209,7 +241,7 @@ export function TelaPedidos() {
       textoCarregando="Carregando os pedidos…"
       tituloFalha="Não foi possível abrir os pedidos"
     >
-      {(lista, acoes) => <QuadroDePedidos lista={lista} acoes={acoes} />}
+      {(lista, acoes) => <QuadroDePedidos lista={lista} acoes={acoes} pedidoAbrir={pedidoAbrir} />}
     </TelaDoPainel>
   );
 }

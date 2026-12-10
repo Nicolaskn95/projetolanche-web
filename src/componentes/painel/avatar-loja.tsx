@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import Link from 'next/link';
+
+import { useBotaoQueAbre } from '@/ganchos/use-botao-que-abre';
 
 import { useSairDaSessao } from './casca-comum';
 
@@ -37,27 +39,8 @@ function Circulo({ nome, logoUrl }: { readonly nome: string; readonly logoUrl: s
 
 /** Avatar da loja na barra de cima; abre o menu com "Perfil" e "Sair" (R4-9, S4-10). */
 export function AvatarLoja({ nome, logoUrl }: { readonly nome: string; readonly logoUrl: string | null }) {
-  const [aberto, setAberto] = useState(false);
-  const idMenu = useId();
-  const raiz = useRef<HTMLDivElement>(null);
-  const botao = useRef<HTMLButtonElement>(null);
+  const { aberto, setAberto, idPainel: idMenu, raiz, botao, aoTeclar } = useBotaoQueAbre();
   const { saindo, aoSair } = useSairDaSessao();
-
-  useEffect(() => {
-    if (!aberto) {
-      return;
-    }
-    const fora = (evento: MouseEvent) => !(raiz.current as HTMLElement).contains(evento.target as Node) && setAberto(false);
-    document.addEventListener('mousedown', fora);
-    return () => document.removeEventListener('mousedown', fora);
-  }, [aberto]);
-
-  function aoTeclar(evento: React.KeyboardEvent) {
-    if (evento.key === 'Escape' && aberto) {
-      setAberto(false);
-      (botao.current as HTMLButtonElement).focus();
-    }
-  }
 
   return (
     <div ref={raiz} onKeyDown={aoTeclar} className="relative shrink-0">

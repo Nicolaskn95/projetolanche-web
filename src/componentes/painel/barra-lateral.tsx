@@ -10,8 +10,11 @@ import { useMenuRecolhido } from '@/ganchos/use-menu-recolhido';
 import { usePedidosNovos } from '@/tempo-real/provedor-pedidos-novos';
 
 import { AvatarLoja } from './avatar-loja';
+import { BolinhaNovos, frasePedidosAguardando } from './bolinha-novos';
 import { BotaoSair } from './casca-comum';
+import { CLASSE_BARRA_DE_CIMA } from './estilo-barra-de-cima';
 import { IconeNavegacao } from './icones-navegacao';
+import { SinoPedidos } from './sino-pedidos';
 
 export interface DestinoPainel {
   readonly href: string;
@@ -44,27 +47,6 @@ function rotuloDoDestino(destino: DestinoPainel, novos: number): string {
   return destino.href === HREF_PEDIDOS && novos > 0 ? `${destino.rotulo}, ${novos} aguardando aceite` : destino.rotulo;
 }
 
-/** Onde a bolinha fica: sobre o ícone (barra recolhida, botão do menu) ou à direita do rótulo (barra aberta, gaveta). */
-const POSICAO_BOLINHA = {
-  sobre: 'absolute -top-1.5 -right-2 ring-2 ring-superficie',
-  aoLado: 'ml-auto',
-} as const;
-
-/** A bolinha vermelha com o número de pedidos em Novo (R4-4, R4-7); some com zero. */
-function BolinhaNovos({ novos, posicao = 'sobre' }: { readonly novos: number; readonly posicao?: keyof typeof POSICAO_BOLINHA }) {
-  return (
-    novos > 0 && (
-      <span
-        aria-hidden
-        data-bolinha-novos={posicao}
-        className={`grid h-5 min-w-5 place-items-center rounded-full bg-erro px-1.5 text-xs leading-none font-bold text-fundo tabular-nums ${POSICAO_BOLINHA[posicao]}`}
-      >
-        {novos}
-      </span>
-    )
-  );
-}
-
 /** O ícone do destino; em Pedidos com a barra recolhida, a bolinha com o número fica sobre o ícone. */
 function IconeDoDestino({ href, novos, recolhida }: { readonly href: string; readonly novos: number; readonly recolhida?: boolean }) {
   return (
@@ -77,10 +59,7 @@ function IconeDoDestino({ href, novos, recolhida }: { readonly href: string; rea
 
 /** O nome do botão do menu no celular: "Abrir menu, 2 pedidos aguardando aceite" (singular com 1). */
 function nomeDoBotaoMenu(novos: number): string {
-  if (novos === 0) {
-    return 'Abrir menu';
-  }
-  return `Abrir menu, ${novos} ${novos === 1 ? 'pedido aguardando' : 'pedidos aguardando'} aceite`;
+  return novos === 0 ? 'Abrir menu' : `Abrir menu, ${frasePedidosAguardando(novos)}`;
 }
 
 interface Dica {
@@ -187,7 +166,7 @@ export function BarraSuperior({ destinos, nomeLoja, logoUrl, slugLoja }: Proprie
   }, [aberta]);
 
   return (
-    <header className="flex items-center gap-2 border-b border-borda bg-superficie px-2 py-2">
+    <header className={`${CLASSE_BARRA_DE_CIMA} px-2`}>
       <button
         ref={botao}
         type="button"
@@ -202,7 +181,7 @@ export function BarraSuperior({ destinos, nomeLoja, logoUrl, slugLoja }: Proprie
         </span>
       </button>
       <p className="min-w-0 flex-1 truncate font-titulo text-lg font-bold">{nomeLoja}</p>
-      <AvatarLoja nome={nomeLoja} logoUrl={logoUrl} />
+      <ItensDaDireita nomeLoja={nomeLoja} logoUrl={logoUrl} />
       {aberta && <Gaveta destinos={destinos} slugLoja={slugLoja} aoFechar={() => setAbertaEm(null)} />}
     </header>
   );
@@ -243,11 +222,22 @@ function Gaveta({ destinos, slugLoja, aoFechar }: { readonly destinos: readonly 
   );
 }
 
-/** Faixa de cima de tablet e desktop, alinhada à direita: o avatar da loja (o sino chega na F75). */
+/** O sino, o divisor e o avatar da loja, na ponta direita das duas barras de cima (R4-12). */
+function ItensDaDireita({ nomeLoja, logoUrl }: { readonly nomeLoja: string; readonly logoUrl: string | null }) {
+  return (
+    <div className="flex shrink-0 items-center gap-3 md:gap-4">
+      <SinoPedidos />
+      <span aria-hidden className="h-6 w-px bg-borda" />
+      <AvatarLoja nome={nomeLoja} logoUrl={logoUrl} />
+    </div>
+  );
+}
+
+/** Faixa de cima de tablet e desktop, alinhada à direita: o sino dos pedidos em Novo e o avatar da loja. */
 export function BarraDeCima({ nomeLoja, logoUrl }: { readonly nomeLoja: string; readonly logoUrl: string | null }) {
   return (
-    <header className="flex items-center justify-end gap-2 border-b border-borda bg-superficie px-4 py-2 md:px-8">
-      <AvatarLoja nome={nomeLoja} logoUrl={logoUrl} />
+    <header className={`${CLASSE_BARRA_DE_CIMA} justify-end px-4 md:px-8`}>
+      <ItensDaDireita nomeLoja={nomeLoja} logoUrl={logoUrl} />
     </header>
   );
 }

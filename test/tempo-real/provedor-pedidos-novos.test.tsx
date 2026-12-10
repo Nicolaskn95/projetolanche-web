@@ -88,7 +88,8 @@ describe('sino de pedidos em Novo na navegação', () => {
     expect(bolinha()).toHaveAttribute('aria-hidden', 'true');
     expect(linkPedidos()).toHaveAccessibleName('Pedidos, 2 aguardando aceite');
     expect(screen.getByRole('link', { name: 'Loja' })).toBeVisible();
-    expect(document.querySelectorAll('[data-bolinha-novos]')).toHaveLength(1);
+    // Uma no item Pedidos e outra no sino da barra de cima (R4-10), com a mesma contagem.
+    expect([...document.querySelectorAll('[data-bolinha-novos]')].map((b) => b.textContent)).toEqual(['2', '2']);
   });
 
   it('barra aberta: a bolinha fica à direita do rótulo "Pedidos", fora do ícone, alinhada ao fim do item', async () => {

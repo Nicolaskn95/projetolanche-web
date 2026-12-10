@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
 import {
   eventoPedidoAtualizadoPainel,
@@ -14,31 +14,38 @@ import { useSessao } from '@/sessao/provedor-sessao';
 import { ouvinte } from './conexao-tempo-real';
 import { useCanalPainelCompartilhado } from './provedor-tempo-real-painel';
 
-type IdsDosNovos = ReadonlySet<string>;
+/** Os pedidos em `novo`, por id. */
+type PedidosDosNovos = ReadonlyMap<string, PedidoPainel>;
 
-const NENHUM: IdsDosNovos = new Set();
+const NENHUM: PedidosDosNovos = new Map();
+const SEM_PEDIDOS: readonly PedidoPainel[] = [];
 
-const ContextoPedidosNovos = createContext(0);
+const ContextoPedidosNovos = createContext(SEM_PEDIDOS);
 
-/** O pedido entra na contagem se está em `novo` (aguardando aceite) e sai se mudou de status; por id, repetir não conta duas vezes. */
-function comPedido(ids: IdsDosNovos, pedido: PedidoPainel): IdsDosNovos {
+/** O pedido entra se está em `novo` (aguardando aceite) e sai se mudou de status; por id, repetir não conta duas vezes. */
+function comPedido(pedidos: PedidosDosNovos, pedido: PedidoPainel): PedidosDosNovos {
   if (pedido.status !== 'novo') {
-    return semPedido(ids, pedido);
+    return semPedido(pedidos, pedido);
   }
-  return ids.has(pedido.id) ? ids : new Set(ids).add(pedido.id);
+  return new Map(pedidos).set(pedido.id, pedido);
 }
 
-function semPedido(ids: IdsDosNovos, pedido: PedidoPainel): IdsDosNovos {
-  if (!ids.has(pedido.id)) {
-    return ids;
+function semPedido(pedidos: PedidosDosNovos, pedido: PedidoPainel): PedidosDosNovos {
+  if (!pedidos.has(pedido.id)) {
+    return pedidos;
   }
-  const restantes = new Set(ids);
+  const restantes = new Map(pedidos);
   restantes.delete(pedido.id);
   return restantes;
 }
 
+/** A ordem da coluna Novo: do mais antigo ao mais novo. */
+function porCriacao(pedidos: PedidosDosNovos): readonly PedidoPainel[] {
+  return [...pedidos.values()].sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
+}
+
 /**
- * A quantidade de pedidos em `novo` para o sino da navegação (R4-4), em qualquer tela do painel. Usa
+ * Os pedidos em `novo` para a bolinha da navegação e o sino da barra de cima (R4-4, R4-10), em qualquer tela do painel. Usa
  * a conexão única do `/painel` (seção 3.8): relê `rotaListarPedidosPainel` a cada connect e acompanha
  * `pedido:recebido`, `pedido:atualizado` e `pedido:cancelado_automaticamente`. Falha na leitura:
  * sem contagem até a próxima, sem aviso.
@@ -46,27 +53,27 @@ function semPedido(ids: IdsDosNovos, pedido: PedidoPainel): IdsDosNovos {
 export function ProvedorPedidosNovos({ children }: { readonly children: ReactNode }) {
   const assinar = useCanalPainelCompartilhado()?.assinar;
   const { chamarAutenticado } = useSessao();
-  const [ids, setIds] = useState(NENHUM);
+  const [pedidos, setPedidos] = useState(NENHUM);
 
   useEffect(() => {
     if (assinar === undefined) {
       return;
     }
     let ativo = true;
-    const trocar = (novos: IdsDosNovos) => {
+    const trocar = (novos: PedidosDosNovos) => {
       if (ativo) {
-        setIds(novos);
+        setPedidos(novos);
       }
     };
     const reler = () =>
       void chamarAutenticado(listarPedidosPainel).then(
-        ({ pedidos }) => trocar(new Set(pedidos.filter(({ status }) => status === 'novo').map(({ id }) => id))),
+        (lista) => trocar(new Map(lista.pedidos.filter(({ status }) => status === 'novo').map((pedido) => [pedido.id, pedido]))),
         () => trocar(NENHUM),
       );
     const cancelar = assinar(reler, [
-      ouvinte(eventoPedidoRecebido, ({ pedido }) => setIds((atuais) => comPedido(atuais, pedido))),
-      ouvinte(eventoPedidoAtualizadoPainel, ({ pedido }) => setIds((atuais) => comPedido(atuais, pedido))),
-      ouvinte(eventoPedidoCanceladoAutomaticamente, ({ pedido }) => setIds((atuais) => semPedido(atuais, pedido))),
+      ouvinte(eventoPedidoRecebido, ({ pedido }) => setPedidos((atuais) => comPedido(atuais, pedido))),
+      ouvinte(eventoPedidoAtualizadoPainel, ({ pedido }) => setPedidos((atuais) => comPedido(atuais, pedido))),
+      ouvinte(eventoPedidoCanceladoAutomaticamente, ({ pedido }) => setPedidos((atuais) => semPedido(atuais, pedido))),
     ]);
     return () => {
       ativo = false;
@@ -74,10 +81,16 @@ export function ProvedorPedidosNovos({ children }: { readonly children: ReactNod
     };
   }, [assinar, chamarAutenticado]);
 
-  return <ContextoPedidosNovos.Provider value={ids.size}>{children}</ContextoPedidosNovos.Provider>;
+  const ordenados = useMemo(() => porCriacao(pedidos), [pedidos]);
+  return <ContextoPedidosNovos.Provider value={ordenados}>{children}</ContextoPedidosNovos.Provider>;
+}
+
+/** Os pedidos que aguardam aceite (`novo`), do mais antigo ao mais novo; vazia fora do provedor. */
+export function useListaPedidosNovos(): readonly PedidoPainel[] {
+  return useContext(ContextoPedidosNovos);
 }
 
 /** Quantos pedidos aguardam aceite (`novo`); zero fora do provedor. */
 export function usePedidosNovos(): number {
-  return useContext(ContextoPedidosNovos);
+  return useListaPedidosNovos().length;
 }
