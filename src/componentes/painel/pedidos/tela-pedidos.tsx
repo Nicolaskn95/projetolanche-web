@@ -186,7 +186,7 @@ function useAbrirPedido(pedidoId: string | undefined, focarEm: (foco: Foco) => v
 /**
  * O Kanban (RF09, seção 5.1): as colunas de `COLUNAS_KANBAN` lado a lado. No celular e no tablet
  * a fileira desliza de lado, uma coluna de cada vez; na tela larga as cinco cabem juntas. Fica em
- * tempo real pelo canal `/painel`, com o alerta sonoro a cada pedido novo.
+ * tempo real pelo canal `/painel`; o alerta de pedido novo é da casca do painel (R4-23).
  */
 function QuadroDePedidos({ lista, acoes, pedidoAbrir }: { readonly lista: ListaPedidosPainel; readonly acoes: AcoesRecurso<ListaPedidosPainel>; readonly pedidoAbrir?: string }) {
   const estornos = useEstornosPix();
@@ -194,7 +194,7 @@ function QuadroDePedidos({ lista, acoes, pedidoAbrir }: { readonly lista: ListaP
   const alerta = useAlertaSonoro();
   const cancelados = useCanceladosAutomaticamente(alerta.tocarCancelamento);
   const { faixas, recarregar: recarregarFaixas } = useFaixasAceite();
-  useTempoRealPainel(acoes, alerta.tocar, { estornos, cancelados, loja: { recarregar: recarregarFaixas } });
+  useTempoRealPainel(acoes, { estornos, cancelados, loja: { recarregar: recarregarFaixas } });
   const agora = useAgora(INTERVALO_DO_RELOGIO_MS);
   const { aviso, foco } = acoesDoKanban;
   useAbrirPedido(pedidoAbrir, acoesDoKanban.focarEm);

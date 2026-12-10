@@ -88,7 +88,7 @@ describe('TelaPedidos: tempo real', () => {
     expect(fetchSimulado).toHaveBeenCalledTimes(13);
   });
 
-  it('pedido:recebido põe o cartão na coluna Novo e toca o alerta uma vez (RF09, E2-6)', async () => {
+  it('pedido:recebido põe o cartão na coluna Novo sem tocar o alerta: ele é da casca (R4-23)', async () => {
     await abrirTela([pedidoPainelNovo]);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Ativar som' }));
 
@@ -96,10 +96,10 @@ describe('TelaPedidos: tempo real', () => {
 
     expect(numerosNaColuna('Novo')).toEqual(['Pedido #12', 'Pedido #20']);
     expect(within(coluna('Novo')).getByText('Diego Ramos')).toBeInTheDocument();
-    expect(alertasTocados()).toBe(1);
+    expect(alertasTocados()).toBe(0);
   });
 
-  it('pedido:recebido de pedido PIX pago entra em Novo com o selo e toca o alerta (seção 5.4)', async () => {
+  it('pedido:recebido de pedido PIX pago entra em Novo com o selo, sem tocar o alerta (R4-23)', async () => {
     await abrirTela([pedidoPainelNovo]);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Ativar som' }));
 
@@ -107,7 +107,7 @@ describe('TelaPedidos: tempo real', () => {
 
     expect(numerosNaColuna('Novo')).toEqual(['Pedido #12', 'Pedido #21']);
     expect(within(coluna('Novo')).getByText('PIX pago · Mercado Pago')).toBeInTheDocument();
-    expect(alertasTocados()).toBe(1);
+    expect(alertasTocados()).toBe(0);
   });
 
   it('pedido:atualizado troca o cartão de coluna, sem tocar som', async () => {
@@ -279,17 +279,5 @@ describe('TelaPedidos: ícone do som (item 6, R3-9 (a))', () => {
     ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
     expect(numerosNaColuna('Novo')).toEqual(['Pedido #20']);
     expect(alertasTocados()).toBe(0);
-  });
-
-  it('ligar de novo volta a tocar', async () => {
-    await ativarSom();
-    const usuario = userEvent.setup();
-    await usuario.click(screen.getByRole('button', { name: 'Desligar som' }));
-
-    await usuario.click(screen.getByRole('button', { name: 'Ligar som' }));
-
-    ultimoSocket().simularEvento('pedido:recebido', { pedido: pedidoQueChegou });
-    expect(alertasTocados()).toBe(1);
-    expect(screen.queryByText('Som desligado')).toBeNull();
   });
 });

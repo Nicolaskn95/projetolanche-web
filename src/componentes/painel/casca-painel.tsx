@@ -8,8 +8,10 @@ import { useContextoObrigatorio } from "@/ganchos/use-contexto-obrigatorio";
 import { destinoForaDoPainel } from "@/sessao/destino-da-sessao";
 import { useTelaLarga } from "@/ganchos/use-tela-larga";
 import { useSessao } from "@/sessao/provedor-sessao";
+import { ProvedorNotificacao } from "@/tempo-real/provedor-notificacao";
 import { ProvedorSom } from "@/tempo-real/provedor-som";
 
+import { AlertaPedidoNovo } from "./alerta-pedido-novo";
 import { AvisoSom } from "./aviso-som";
 import { BarraDeCima, BarraLateral, BarraSuperior } from "./barra-lateral";
 import { AvisoSemConexao, EsperaDaCasca } from "./casca-comum";
@@ -103,6 +105,8 @@ export function CascaPainel({ children }: { readonly children: ReactNode }) {
   return (
     <ContextoSessaoLojista.Provider value={estado.sessao}>
       <ProvedorSom>
+       <ProvedorNotificacao>
+        <AlertaPedidoNovo />
         <style>{REGRA_RESERVA_DA_BARRA}</style>
         <div className="flex min-h-dvh flex-col md:flex-row">
           <Navegacao sessao={estado.sessao} />
@@ -119,6 +123,7 @@ export function CascaPainel({ children }: { readonly children: ReactNode }) {
             </main>
           </div>
         </div>
+       </ProvedorNotificacao>
       </ProvedorSom>
     </ContextoSessaoLojista.Provider>
   );

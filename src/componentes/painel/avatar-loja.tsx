@@ -10,6 +10,7 @@ import { useSairDaSessao } from './casca-comum';
 import { useSessaoLojista } from './casca-painel';
 import { CLASSE_CABECALHO_DO_PAINEL, CLASSE_ITEM_DO_PAINEL, CLASSE_PAINEL_FLUTUANTE, FOCO_DA_BARRA } from './estilo-barra-de-cima';
 import { IconeNavegacao } from './icones-navegacao';
+import { PreferenciasDeAlerta } from './preferencias-de-alerta';
 
 const ESPESSURA_DO_TRACO = 1.75;
 
@@ -60,7 +61,7 @@ export function AvatarLoja({ nome, logoUrl }: { readonly nome: string; readonly 
         <IconeNavegacao nome="seta-baixo" className="size-4 text-texto-suave" espessura={ESPESSURA_DO_TRACO} />
       </button>
       {aberto && (
-        <div id={idMenu} className={`${CLASSE_PAINEL_FLUTUANTE} absolute right-0 mt-1 flex w-56 flex-col gap-0.5`}>
+        <div id={idMenu} className={`${CLASSE_PAINEL_FLUTUANTE} absolute right-0 mt-1 flex max-h-[calc(100dvh-4.5rem)] w-56 flex-col gap-0.5 overflow-y-auto`}>
           <div className={`${CLASSE_CABECALHO_DO_PAINEL} mb-1 min-w-0`}>
             <p className="truncate">{nome}</p>
             <p className="truncate text-xs font-normal text-texto-suave">{usuario.email}</p>
@@ -69,6 +70,8 @@ export function AvatarLoja({ nome, logoUrl }: { readonly nome: string; readonly 
             <IconeNavegacao nome="usuario" className="size-4 text-texto-suave" espessura={ESPESSURA_DO_TRACO} />
             Perfil
           </Link>
+          <div aria-hidden className="my-1 h-px bg-borda" />
+          <PreferenciasDeAlerta />
           <div aria-hidden className="my-1 h-px bg-borda" />
           <button
             type="button"

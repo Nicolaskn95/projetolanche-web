@@ -14,6 +14,7 @@ import { configurarBaseApi, FALHA_DE_REDE, simularRespostasApi } from '../../apo
 import { respostaErro, sessaoLojista } from '../../apoio/autenticacao';
 import { lojaPreenchida, lojaRecemCriada } from '../../apoio/lojas';
 import { roteadorSimulado } from '../../apoio/navegacao';
+import { instalarNotificacaoFalsa } from '../../apoio/notificacao';
 
 vi.mock('browser-image-compression', () => ({ default: vi.fn() }));
 vi.mock('next/navigation', async () => (await import('../../apoio/navegacao')).moduloNavegacaoSimulado);
@@ -204,12 +205,17 @@ describe.each([
   });
 
   it('Tab percorre os itens do menu', async () => {
+    instalarNotificacaoFalsa('granted');
     const usuario = userEvent.setup();
     await abrir([200, lojaRecemCriada]);
     await usuario.click(avatar());
 
     await usuario.tab();
     expect(within(menuAberto()).getByRole('link', { name: 'Perfil' })).toHaveFocus();
+    await usuario.tab();
+    expect(within(menuAberto()).getByRole('switch', { name: /Notificação de pedido novo/ })).toHaveFocus();
+    await usuario.tab();
+    expect(within(menuAberto()).getByRole('radio', { name: 'Bipe' })).toHaveFocus();
     await usuario.tab();
     expect(within(menuAberto()).getByRole('button', { name: 'Sair' })).toHaveFocus();
   });

@@ -29,7 +29,7 @@ export interface AuxiliaresDoPainel {
 
 /**
  * O canal `/painel` do Kanban (RF09, seção 11.12): a cada connect relê a lista; `pedido:recebido`
- * põe o pedido na lista e chama `aoChegarPedido` (o alerta, uma vez por pedido, E2-6);
+ * põe o pedido na lista (o alerta de pedido novo é da casca do painel, R4-23);
  * `pedido:atualizado` troca o pedido (recusado ou cancelado sai das colunas sozinho) e o entrega à
  * lista de estornos, que também é relida a cada connect. `pedido:cancelado_automaticamente` (RF38)
  * entrega o pedido à lista de cancelados, que avisa o lojista. A loja (faixas do Novo) também é relida a cada connect.
@@ -38,7 +38,6 @@ export interface AuxiliaresDoPainel {
  */
 export function useTempoRealPainel(
   { atualizar, recarregar }: AcoesRecurso<ListaPedidosPainel>,
-  aoChegarPedido: () => void,
   { estornos, cancelados, loja }: AuxiliaresDoPainel,
 ) {
   const trocar = useFuncaoEstavel((pedido: PedidoPainel) => atualizar((lista) => comPedidoAtual(lista, pedido)));
@@ -47,10 +46,6 @@ export function useTempoRealPainel(
     estornos.registrar(pedido);
   });
   const cancelou = useFuncaoEstavel((pedido: PedidoPainel) => cancelados.registrar(pedido));
-  const chegou = useFuncaoEstavel((pedido: PedidoPainel) => {
-    trocar(pedido);
-    aoChegarPedido();
-  });
 
   useOuvirCanalPainel(
     () => {
@@ -60,7 +55,7 @@ export function useTempoRealPainel(
       loja.recarregar();
     },
     () => [
-      ouvinte(eventoPedidoRecebido, ({ pedido }) => chegou(pedido)),
+      ouvinte(eventoPedidoRecebido, ({ pedido }) => trocar(pedido)),
       ouvinte(eventoPedidoAtualizadoPainel, ({ pedido }) => atualizou(pedido)),
       ouvinte(eventoPedidoCanceladoAutomaticamente, ({ pedido }) => cancelou(pedido)),
     ],

@@ -56,7 +56,7 @@ describe('ProvedorSom e AvisoSom', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Ativar som' }));
 
-    expect(guardado()).toEqual({ escolhido: true, ligado: true });
+    expect(guardado()).toEqual({ escolhido: true, ligado: true, som: 'bipe' });
     expect(aviso()).toBeNull();
     expect(ContextoAudioFalso.criados[0].retomadas).toBe(1);
     expect(screen.getByRole('button', { name: 'Desligar som' })).toBeVisible();
@@ -74,7 +74,7 @@ describe('ProvedorSom e AvisoSom', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Agora não' }));
 
-    expect(guardado()).toEqual({ escolhido: true, ligado: false });
+    expect(guardado()).toEqual({ escolhido: true, ligado: false, som: 'bipe' });
     expect(aviso()).toBeNull();
     expect(screen.getByRole('button', { name: 'Ligar som' })).toBeVisible();
     await usuario.click(screen.getByRole('button', { name: 'Tocar' }));
@@ -131,13 +131,13 @@ describe('ProvedorSom e AvisoSom', () => {
     render(<Painel />);
 
     await usuario.click(screen.getByRole('button', { name: 'Ligar som' }));
-    expect(guardado()).toEqual({ escolhido: true, ligado: true });
+    expect(guardado()).toEqual({ escolhido: true, ligado: true, som: 'bipe' });
     expect(ContextoAudioFalso.criados[0].retomadas).toBe(1);
     await usuario.click(screen.getByRole('button', { name: 'Tocar' }));
     expect(alertasTocados()).toBe(1);
 
     await usuario.click(screen.getByRole('button', { name: 'Desligar som' }));
-    expect(guardado()).toEqual({ escolhido: true, ligado: false });
+    expect(guardado()).toEqual({ escolhido: true, ligado: false, som: 'bipe' });
     await usuario.click(screen.getByRole('button', { name: 'Tocar' }));
     expect(alertasTocados()).toBe(1);
   });

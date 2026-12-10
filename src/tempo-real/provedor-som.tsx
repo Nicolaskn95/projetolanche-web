@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useCallback, useEffect, useMemo, useStat
 
 import { useContextoObrigatorio } from '@/ganchos/use-contexto-obrigatorio';
 
-import { criarAlertaSonoro } from './alerta-sonoro';
+import { criarAlertaSonoro, type NomeSom } from './alerta-sonoro';
 import { guardarPreferenciaSom, lerPreferenciaSom, type PreferenciaSom } from './preferencia-som';
 
 interface ValorSom {
@@ -16,6 +16,10 @@ interface ValorSom {
   readonly recusar: () => void;
   readonly ligado: boolean;
   readonly alternar: () => void;
+  /** O som de pedido novo que o lojista escolheu (R4-19). */
+  readonly som: NomeSom;
+  /** Escolhe o som e toca a prévia uma vez, mesmo com o som desligado; não muda `escolhido` nem `ligado`. */
+  readonly escolherSom: (som: NomeSom) => void;
   readonly tocar: () => void;
   readonly tocarCancelamento: () => void;
 }
@@ -33,7 +37,7 @@ export function ProvedorSom({ children }: { readonly children: ReactNode }) {
   const [alerta] = useState(criarAlertaSonoro);
   const [preferencia, setPreferencia] = useState(lerPreferenciaSom);
   const [liberado, setLiberado] = useState(false);
-  const { escolhido, ligado } = preferencia;
+  const { escolhido, ligado, som } = preferencia;
 
   const escolher = useCallback((nova: PreferenciaSom) => {
     guardarPreferenciaSom(nova);
@@ -45,15 +49,15 @@ export function ProvedorSom({ children }: { readonly children: ReactNode }) {
   }, [alerta]);
   const ativar = useCallback(() => {
     liberar();
-    escolher({ escolhido: true, ligado: true });
-  }, [liberar, escolher]);
-  const recusar = useCallback(() => escolher({ escolhido: true, ligado: false }), [escolher]);
+    escolher({ ...preferencia, escolhido: true, ligado: true });
+  }, [liberar, escolher, preferencia]);
+  const recusar = useCallback(() => escolher({ ...preferencia, escolhido: true, ligado: false }), [preferencia, escolher]);
   const alternar = useCallback(() => {
     if (!ligado) {
       liberar();
     }
-    escolher({ escolhido: true, ligado: !ligado });
-  }, [ligado, liberar, escolher]);
+    escolher({ ...preferencia, escolhido: true, ligado: !ligado });
+  }, [ligado, preferencia, liberar, escolher]);
 
   const esperaGesto = escolhido && ligado && !liberado;
   useEffect(() => {
@@ -68,11 +72,19 @@ export function ProvedorSom({ children }: { readonly children: ReactNode }) {
     };
   }, [esperaGesto, liberar]);
 
+  const escolherSom = useCallback(
+    (nome: NomeSom) => {
+      escolher({ ...preferencia, som: nome });
+      liberar();
+      alerta.tocar(nome);
+    },
+    [alerta, escolher, liberar, preferencia],
+  );
   const tocar = useCallback(() => {
     if (ligado) {
-      alerta.tocar();
+      alerta.tocar(som);
     }
-  }, [alerta, ligado]);
+  }, [alerta, ligado, som]);
   const tocarCancelamento = useCallback(() => {
     if (ligado) {
       alerta.tocarCancelamento();
@@ -80,8 +92,8 @@ export function ProvedorSom({ children }: { readonly children: ReactNode }) {
   }, [alerta, ligado]);
 
   const valor = useMemo(
-    () => ({ escolhido, ativar, recusar, ligado, alternar, tocar, tocarCancelamento }),
-    [escolhido, ativar, recusar, ligado, alternar, tocar, tocarCancelamento],
+    () => ({ escolhido, ativar, recusar, ligado, alternar, som, escolherSom, tocar, tocarCancelamento }),
+    [escolhido, ativar, recusar, ligado, alternar, som, escolherSom, tocar, tocarCancelamento],
   );
   return <ContextoSom.Provider value={valor}>{children}</ContextoSom.Provider>;
 }

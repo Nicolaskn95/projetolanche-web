@@ -1,6 +1,6 @@
 /*
  * O alerta de pedido novo do Kanban (RF09), gerado com a Web Audio API, sem arquivo de áudio
- * (seção 3.8): dois bipes curtos, o segundo mais agudo, fáceis de ouvir no barulho da cozinha.
+ * (seção 3.8): três sons à escolha (o bipe, a campainha e o sino), fáceis de ouvir no barulho da cozinha.
  * O navegador só toca som depois de um gesto do usuário; por isso o áudio só nasce em `ativar`.
  */
 
@@ -15,11 +15,24 @@ interface Som {
   readonly duracao: number;
 }
 
-/** Pedido novo: dois bipes curtos, o segundo mais agudo. */
-const BIPES: readonly Som[] = [
-  { frequencia: 880, atraso: 0, duracao: 0.125 },
-  { frequencia: 1320, atraso: 0.25, duracao: 0.125 },
-];
+/** Os três sons de pedido novo (R4-19, S4-21), todos agudos e sem descer de tom, para não se confundir com o do cancelamento. */
+export const NOMES_DOS_SONS = ['bipe', 'campainha', 'sino'] as const;
+export type NomeSom = (typeof NOMES_DOS_SONS)[number];
+
+const SONS_DO_PEDIDO_NOVO: Readonly<Record<NomeSom, readonly Som[]>> = {
+  /** Dois bipes curtos, o segundo mais agudo (o som de sempre). */
+  bipe: [
+    { frequencia: 880, atraso: 0, duracao: 0.125 },
+    { frequencia: 1320, atraso: 0.25, duracao: 0.125 },
+  ],
+  /** Quatro toques rápidos, como um "trim". */
+  campainha: [0, 0.1, 0.2, 0.3].map((atraso) => ({ frequencia: 1050, atraso, duracao: 0.06 })),
+  /** Uma batida com o harmônico soando junto, que decai devagar. */
+  sino: [
+    { frequencia: 1320, atraso: 0, duracao: 0.9 },
+    { frequencia: 2640, atraso: 0, duracao: 0.9 },
+  ],
+};
 
 /** Cancelamento automático (RF38): dois tons mais graves e longos, o segundo mais baixo. */
 const TONS_DO_CANCELAMENTO: readonly Som[] = [
@@ -30,8 +43,8 @@ const TONS_DO_CANCELAMENTO: readonly Som[] = [
 export interface AlertaSonoro {
   /** Libera o som. Chamada num gesto do usuário (toque, clique ou tecla); repetir não faz mal. */
   ativar(): void;
-  /** Toca o alerta de pedido novo uma vez; antes de `ativar`, não faz nada. */
-  tocar(): void;
+  /** Toca o som de pedido novo escolhido uma vez; antes de `ativar`, não faz nada. */
+  tocar(som: NomeSom): void;
   /** Toca o alerta próprio do cancelamento automático (RF38) uma vez; antes de `ativar`, não faz nada. */
   tocarCancelamento(): void;
 }
@@ -62,8 +75,8 @@ export function criarAlertaSonoro(): AlertaSonoro {
       contexto ??= new AudioContext();
       void contexto.resume();
     },
-    tocar() {
-      tocarSons(BIPES);
+    tocar(som) {
+      tocarSons(SONS_DO_PEDIDO_NOVO[som]);
     },
     tocarCancelamento() {
       tocarSons(TONS_DO_CANCELAMENTO);
