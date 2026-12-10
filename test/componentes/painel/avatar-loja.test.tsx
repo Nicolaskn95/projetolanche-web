@@ -162,6 +162,7 @@ describe.each([
     expect(within(menu).getByRole('link', { name: 'Perfil' })).toHaveClass('min-h-11', 'rounded-lg');
     const sair = within(menu).getByRole('button', { name: 'Sair' });
     expect(sair).toHaveClass('min-h-11', 'text-erro', 'hover:bg-erro-fundo');
+    expect(sair).not.toHaveClass('text-texto');
     expect(menu.querySelector('hr, [aria-hidden="true"].h-px')).not.toBeNull();
   });
 

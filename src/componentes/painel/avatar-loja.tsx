@@ -74,7 +74,7 @@ export function AvatarLoja({ nome, logoUrl }: { readonly nome: string; readonly 
             type="button"
             onClick={aoSair}
             disabled={saindo}
-            className={`${CLASSE_ITEM_DO_PAINEL} text-erro hover:bg-erro-fundo disabled:opacity-60`}
+            className={`${CLASSE_ITEM_DO_PAINEL.replace('text-texto', 'text-erro')} hover:bg-erro-fundo disabled:opacity-60`}
           >
             <IconeNavegacao nome="sair" className="size-4" espessura={ESPESSURA_DO_TRACO} />
             {saindo ? 'Saindo…' : 'Sair'}
