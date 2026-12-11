@@ -49,8 +49,9 @@ export function TelaRetornoConexao(propriedades: PropriedadesTelaRetornoConexao)
     }
     iniciou.current = true;
     chamarAutenticado((token) => concluirConexaoProvedorPix(token, entrada)).then(
-      () => {
-        guardarAvisoConexao();
+      (conexao) => {
+        // Concluída, a conexão sempre traz o provedor (`provedor` só é nulo em `desconectado`).
+        guardarAvisoConexao(conexao.provedor!);
         roteador.replace(CAMINHO_PAGAMENTOS);
       },
       (erro: unknown) => setAndamento({ situacao: 'falhou', mensagem: mensagemDoErro(erro) }),
@@ -61,7 +62,7 @@ export function TelaRetornoConexao(propriedades: PropriedadesTelaRetornoConexao)
     return (
       <QuadroAviso
         titulo="A conexão não foi concluída."
-        texto="O Mercado Pago não autorizou a conexão. Volte para Pagamentos e conecte de novo quando quiser."
+        texto="A conexão do PIX não foi autorizada. Volte para Pagamentos e conecte de novo quando quiser."
       >
         <LinkBotao href={CAMINHO_PAGAMENTOS} variante="secundario" className="self-start">
           Voltar para Pagamentos
@@ -71,7 +72,7 @@ export function TelaRetornoConexao(propriedades: PropriedadesTelaRetornoConexao)
   }
   if (andamento.situacao === 'falhou') {
     return (
-      <QuadroAviso titulo="Não foi possível conectar o Mercado Pago" texto={andamento.mensagem}>
+      <QuadroAviso titulo="Não foi possível conectar o PIX" texto={andamento.mensagem}>
         <LinkBotao href={CAMINHO_PAGAMENTOS} variante="secundario" className="self-start">
           Tentar de novo
         </LinkBotao>
@@ -81,7 +82,7 @@ export function TelaRetornoConexao(propriedades: PropriedadesTelaRetornoConexao)
   return (
     <p role="status" className="flex items-center gap-3 text-texto-suave">
       <Girador className="size-5" />
-      Concluindo a conexão com o Mercado Pago…
+      Concluindo a conexão do PIX…
     </p>
   );
 }

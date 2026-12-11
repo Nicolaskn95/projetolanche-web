@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 
-import { type ConexaoProvedorPix, type ConfiguracaoPixPlataforma, ROTULOS_PROVEDOR_PIX } from '@/contratos';
+import { type ConexaoProvedorPix, type ConfiguracaoPixPlataforma, type ProvedorPix, ROTULOS_PROVEDOR_PIX } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
 import { apagarAvisoConexao, lerAvisoConexao } from '@/pagamentos/aviso-conexao';
@@ -19,7 +19,7 @@ import { DialogoDesconexao } from './dialogo-desconexao';
 
 interface TextosSituacao {
   readonly titulo: string;
-  readonly texto: (conexao: ConexaoProvedorPix, pixDaPlataformaAtivo: boolean) => string;
+  readonly texto: (dados: DadosPagamentos) => string;
   /** Sem ação, não há botão de conectar (a loja já está conectada). */
   readonly acao?: string;
   /** Há conexão para desfazer (E3-6 (b)): mostra "Desconectar". */
@@ -34,22 +34,23 @@ const ESTILO_ALERTA = { cartao: 'border-alerta/50 bg-alerta-fundo', titulo: 'tex
 const TEXTOS: Record<ConexaoProvedorPix['situacao'], TextosSituacao> = {
   desconectado: {
     titulo: 'PIX não conectado',
-    texto: () =>
-      'Conecte sua conta do Mercado Pago para receber PIX; sem conexão, a loja aceita só Dinheiro e Cartão na Entrega.',
+    texto: ({ plataforma }) =>
+      `Conecte sua conta do ${ROTULOS_PROVEDOR_PIX[plataforma.provedor]} para receber PIX; sem conexão, a loja aceita só Dinheiro e Cartão na Entrega.`,
     acao: 'Conectar',
     estilo: { ...ESTILO_NORMAL, bolinha: 'border-2 border-texto-suave' },
   },
   conectado: {
     titulo: 'PIX conectado',
-    texto: ({ provedor, conectadoEm }, pixDaPlataformaAtivo) =>
+    texto: ({ conexao: { provedor, conectadoEm }, plataforma }) =>
       // `provedor` e `conectadoEm` só são nulos em `desconectado` (contrato).
-      `${ROTULOS_PROVEDOR_PIX[provedor!]}, conectado em ${dataEHoraNaLoja(conectadoEm!)}.${pixDaPlataformaAtivo ? ' O PIX aparece no checkout da sua loja.' : ''}`,
+      `${ROTULOS_PROVEDOR_PIX[provedor!]}, conectado em ${dataEHoraNaLoja(conectadoEm!)}.${plataforma.ativo ? ' O PIX aparece no checkout da sua loja.' : ''}`,
     podeDesconectar: true,
     estilo: { ...ESTILO_NORMAL, bolinha: 'bg-texto' },
   },
   reconectar: {
     titulo: 'PIX precisa ser reconectado',
-    texto: () => 'O Mercado Pago recusou a conexão. Conecte de novo para voltar a receber PIX.',
+    texto: ({ conexao }) =>
+      `O ${ROTULOS_PROVEDOR_PIX[conexao.provedor!]} recusou a conexão. Conecte de novo para voltar a receber PIX.`,
     acao: 'Conectar de novo',
     podeDesconectar: true,
     estilo: { ...ESTILO_ALERTA, bolinha: 'bg-alerta' },
@@ -68,7 +69,7 @@ async function obterDadosPagamentos(tokenAcesso: string): Promise<DadosPagamento
 }
 
 /** Aviso de conexão concluída, deixado pela página de retorno: aparece só nesta abertura da tela. */
-function useAvisoDeConexao(): boolean {
+function useAvisoDeConexao(): ProvedorPix | null {
   // A leitura não muda nada (vale também no Strict Mode); quem apaga é o efeito.
   const [mostrar] = useState(lerAvisoConexao);
   useEffect(apagarAvisoConexao, []);
@@ -95,7 +96,7 @@ function CartaoConexao({
       (token) => iniciarConexaoProvedorPix(token),
       ({ urlAutorizacao }) => {
         window.location.assign(urlAutorizacao);
-        return 'Abrindo o Mercado Pago…';
+        return `Abrindo o ${ROTULOS_PROVEDOR_PIX[plataforma.provedor]}…`;
       },
     );
   }
@@ -131,7 +132,7 @@ function CartaoConexao({
             />
             {textos.titulo}
           </h2>
-          <p className="max-w-prose text-base leading-relaxed text-texto-suave">{textos.texto(conexao, plataforma.ativo)}</p>
+          <p className="max-w-prose text-base leading-relaxed text-texto-suave">{textos.texto({ conexao, plataforma })}</p>
           {avisos.map((aviso) => (
             <p key={aviso} className="max-w-prose text-base leading-relaxed font-semibold text-alerta">
               {aviso}
@@ -160,6 +161,9 @@ function CartaoConexao({
         />
       )}
       <AvisoErro mensagem={aviso.erro} />
+      <p role="status" className="text-sm font-semibold text-texto-suave empty:hidden">
+        {aviso.anuncio}
+      </p>
     </section>
   );
 }
@@ -170,16 +174,19 @@ export function TelaPagamentos() {
   return (
     <TelaDoPainel
       titulo="Pagamentos"
-      descricao="Receba PIX direto na sua conta do Mercado Pago. Dinheiro e Cartão na Entrega continuam sempre aceitos."
+      descricao="Receba PIX direto na sua conta. Dinheiro e Cartão na Entrega continuam sempre aceitos."
+      descricaoCarregada={({ plataforma }) =>
+        `Receba PIX direto na sua conta do ${ROTULOS_PROVEDOR_PIX[plataforma.provedor]}. Dinheiro e Cartão na Entrega continuam sempre aceitos.`
+      }
       buscar={obterDadosPagamentos}
       textoCarregando="Carregando os pagamentos…"
       tituloFalha="Não foi possível abrir os pagamentos"
     >
       {(dados, { recarregar }) => (
         <>
-          {conectou && (
+          {conectou !== null && (
             <p role="status" className="rounded-xl border border-borda bg-superficie px-4 py-3 text-sm font-semibold">
-              Mercado Pago conectado.
+              {ROTULOS_PROVEDOR_PIX[conectou]} conectado.
             </p>
           )}
           <AreaAlteravel>

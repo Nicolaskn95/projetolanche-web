@@ -17,18 +17,46 @@ import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
 import { obterConfiguracaoPix, salvarConfiguracaoPix } from '@/servicos/configuracao-pix.servico';
 
 import { DialogoDesligarPix } from './dialogo-desligar-pix';
+import { DialogoTrocarProvedorPix } from './dialogo-trocar-provedor-pix';
 
 interface PropriedadesConfiguracaoPix {
   readonly configuracao: ConfiguracaoPixPlataforma;
   readonly acoes: AcoesRecurso<ConfiguracaoPixPlataforma>;
 }
 
-/** "PIX na plataforma" e o provedor, salvos juntos. Desligar pede confirmação, porque vale para todas as lojas. */
+type Confirmacao = 'desligar' | 'trocar';
+
+/** Desligar vale para todas as lojas, e trocar o provedor as deixa sem PIX até reconectar: ambos pedem confirmação. */
+function confirmacaoNecessaria(salvo: ConfiguracaoPixPlataforma, novo: ConfiguracaoPixPlataforma): Confirmacao | null {
+  if (salvo.ativo && !novo.ativo) {
+    return 'desligar';
+  }
+  return novo.ativo && novo.provedor !== salvo.provedor ? 'trocar' : null;
+}
+
+interface PropriedadesDialogoDaConfirmacao {
+  readonly tipo: Confirmacao;
+  readonly atual: ProvedorPix;
+  readonly novo: ProvedorPix;
+  readonly ocupado: boolean;
+  readonly aoConfirmar: () => void;
+  readonly aoFechar: () => void;
+}
+
+function DialogoDaConfirmacao({ tipo, atual, novo, ...resto }: PropriedadesDialogoDaConfirmacao) {
+  return tipo === 'desligar' ? (
+    <DialogoDesligarPix {...resto} />
+  ) : (
+    <DialogoTrocarProvedorPix atual={atual} novo={novo} {...resto} />
+  );
+}
+
+/** "PIX na plataforma" e o provedor, salvos juntos. Desligar e trocar o provedor pedem confirmação, porque valem para todas as lojas. */
 function ConfiguracaoPix({ configuracao, acoes: { atualizar } }: PropriedadesConfiguracaoPix) {
   const titulo = useRef<HTMLHeadingElement>(null);
   const [ativo, setAtivo] = useState(configuracao.ativo);
   const [provedor, setProvedor] = useState<ProvedorPix>(configuracao.provedor);
-  const [confirmando, setConfirmando] = useState(false);
+  const [confirmando, setConfirmando] = useState<Confirmacao | null>(null);
   const { ocupado, aviso, executar } = useAcaoPorVez();
 
   function gravar() {
@@ -43,8 +71,9 @@ function ConfiguracaoPix({ configuracao, acoes: { atualizar } }: PropriedadesCon
 
   function aoEnviar(evento: FormEvent) {
     evento.preventDefault();
-    if (configuracao.ativo && !ativo) {
-      setConfirmando(true);
+    const confirmacao = confirmacaoNecessaria(configuracao, { ativo, provedor });
+    if (confirmacao) {
+      setConfirmando(confirmacao);
       return;
     }
     void gravar();
@@ -82,17 +111,20 @@ function ConfiguracaoPix({ configuracao, acoes: { atualizar } }: PropriedadesCon
         </CampoSelecao>
         <Botao
           type="submit"
-          textoCarregando={ocupado && !confirmando ? 'Salvando…' : undefined}
+          textoCarregando={ocupado && confirmando === null ? 'Salvando…' : undefined}
           className="min-h-12 self-start"
         >
           Salvar
         </Botao>
       </form>
       {confirmando && (
-        <DialogoDesligarPix
+        <DialogoDaConfirmacao
+          tipo={confirmando}
+          atual={configuracao.provedor}
+          novo={provedor}
           ocupado={ocupado}
-          aoConfirmar={() => void gravar().then(() => setConfirmando(false))}
-          aoFechar={() => setConfirmando(false)}
+          aoConfirmar={() => void gravar().then(() => setConfirmando(null))}
+          aoFechar={() => setConfirmando(null)}
         />
       )}
     </SecaoCardapio>

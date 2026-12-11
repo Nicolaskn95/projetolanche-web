@@ -22,3 +22,8 @@ export const conexaoReconectar: ConexaoProvedorPix = { ...conexaoConectada, situ
 /** Definição de PIX da plataforma (seção 1.1, E6-11 (a)). */
 export const pixPlataformaLigado: ConfiguracaoPixPlataforma = { ativo: true, provedor: 'mercado_pago' };
 export const pixPlataformaDesligado: ConfiguracaoPixPlataforma = { ativo: false, provedor: 'mercado_pago' };
+
+/** O mesmo, com o PagBank como provedor (pós-lançamento, S5-7). */
+export const pixPlataformaPagBank: ConfiguracaoPixPlataforma = { ativo: true, provedor: 'pagbank' };
+export const conexaoConectadaPagBank: ConexaoProvedorPix = { ...conexaoConectada, provedor: 'pagbank' };
+export const conexaoReconectarPagBank: ConexaoProvedorPix = { ...conexaoConectadaPagBank, situacao: 'reconectar' };

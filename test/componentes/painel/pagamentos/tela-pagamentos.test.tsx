@@ -18,10 +18,13 @@ import {
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
 import {
   conexaoConectada,
+  conexaoConectadaPagBank,
   conexaoDesconectada,
   conexaoReconectar,
+  conexaoReconectarPagBank,
   pixPlataformaDesligado,
   pixPlataformaLigado,
+  pixPlataformaPagBank,
   URL_AUTORIZACAO,
 } from '../../../apoio/pagamentos';
 
@@ -221,19 +224,19 @@ describe('Desconectar', () => {
 
 describe('aviso de conexão concluída', () => {
   it('vindo do retorno, mostra "Mercado Pago conectado." uma única vez', async () => {
-    guardarAvisoConexao();
+    guardarAvisoConexao('mercado_pago');
     abrirTela([200, conexaoConectada]);
 
     expect(await screen.findByText('Mercado Pago conectado.')).toBeInTheDocument();
   });
 
   it('depois de mostrar, apaga o aviso: abrir a tela outra vez não o repete', async () => {
-    guardarAvisoConexao();
+    guardarAvisoConexao('mercado_pago');
     abrirTela([200, conexaoConectada]);
 
     await screen.findByText('Mercado Pago conectado.');
 
-    expect(lerAvisoConexao()).toBe(false);
+    expect(lerAvisoConexao()).toBeNull();
   });
 
   it('sem passar pelo retorno, não mostra o aviso', async () => {
@@ -303,5 +306,76 @@ describe('PIX definido pela plataforma (E6-11 (a))', () => {
 
     await screen.findByRole('alert');
     expect(fetchSimulado).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('nome do provedor nos textos (S5-7)', () => {
+  const DESCRICAO = (provedor: string) =>
+    `Receba PIX direto na sua conta do ${provedor}. Dinheiro e Cartão na Entrega continuam sempre aceitos.`;
+
+  it('enquanto carrega, a descrição não cita provedor', async () => {
+    abrirTela([200, conexaoDesconectada]);
+
+    expect(
+      await screen.findByText('Receba PIX direto na sua conta. Dinheiro e Cartão na Entrega continuam sempre aceitos.'),
+    ).toBeInTheDocument();
+  });
+
+  it('plataforma no Mercado Pago: descrição e convite citam o Mercado Pago', async () => {
+    abrirTela([200, conexaoDesconectada]);
+
+    expect(await screen.findByText(DESCRICAO('Mercado Pago'))).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Conecte sua conta do Mercado Pago para receber PIX; sem conexão/u),
+    ).toBeInTheDocument();
+  });
+
+  it('plataforma no PagBank: descrição e convite citam o PagBank', async () => {
+    abrirTelaCom(pixPlataformaPagBank, [200, conexaoDesconectada]);
+
+    expect(await screen.findByText(DESCRICAO('PagBank'))).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Conecte sua conta do PagBank para receber PIX; sem conexão, a loja aceita só Dinheiro e Cartão na Entrega.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('reconectar cita o provedor da conexão, não o da plataforma', async () => {
+    abrirTelaCom(pixPlataformaLigado, [200, conexaoReconectarPagBank]);
+
+    expect(
+      await screen.findByText('O PagBank recusou a conexão. Conecte de novo para voltar a receber PIX.'),
+    ).toBeInTheDocument();
+  });
+
+  it('loja no PagBank e plataforma no Mercado Pago: aviso da seção 11.40 e Conectar para o Mercado Pago', async () => {
+    abrirTelaCom(pixPlataformaLigado, [200, conexaoConectadaPagBank]);
+
+    expect(
+      await screen.findByText(
+        'Sua conta está conectada ao PagBank, mas a plataforma usa o Mercado Pago. Conecte sua conta no Mercado Pago para voltar a receber PIX.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^PagBank, conectado em/u)).toBeInTheDocument();
+  });
+
+  it('ao conectar diz que abre o provedor da plataforma', async () => {
+    abrirTelaCom(
+      pixPlataformaPagBank,
+      [200, conexaoDesconectada],
+      [200, { urlAutorizacao: URL_AUTORIZACAO }],
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Conectar' }));
+
+    expect(await screen.findByText('Abrindo o PagBank…')).toBeInTheDocument();
+  });
+
+  it('depois da volta, o aviso cita o provedor da conexão concluída', async () => {
+    guardarAvisoConexao('pagbank');
+    abrirTelaCom(pixPlataformaLigado, [200, conexaoConectadaPagBank]);
+
+    expect(await screen.findByText('PagBank conectado.')).toBeInTheDocument();
   });
 });

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { TelaRetornoConexao } from '@/componentes/painel/pagamentos/tela-retorno-conexao';
 
 /* O código do OAuth está na URL: a página não pode vazá-la pelo cabeçalho Referer (RNF08). */
-export const metadata: Metadata = { title: 'Conectando o Mercado Pago', referrer: 'no-referrer' };
+export const metadata: Metadata = { title: 'Conectando o PIX', referrer: 'no-referrer' };
 
 type Parametro = string | string[] | undefined;
 

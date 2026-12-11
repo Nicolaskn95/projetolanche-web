@@ -10,6 +10,8 @@ import { type AcoesRecurso, useRecursoDaSessao } from '@/ganchos/use-recurso-da-
 interface PropriedadesTelaDoPainel<T> {
   readonly titulo: string;
   readonly descricao: string;
+  /** Descrição que depende do recurso: vale depois de carregar; até lá fica `descricao`. */
+  readonly descricaoCarregada?: (valor: T) => string;
   /** Função de serviço que busca o que a tela mostra (a loja, o cardápio). */
   readonly buscar: (tokenAcesso: string) => Promise<T>;
   /** Texto enquanto o recurso carrega e título do aviso quando ele não abre. */
@@ -26,6 +28,7 @@ interface PropriedadesTelaDoPainel<T> {
 export function TelaDoPainel<T>({
   titulo,
   descricao,
+  descricaoCarregada,
   buscar,
   textoCarregando,
   tituloFalha,
@@ -60,7 +63,7 @@ export function TelaDoPainel<T>({
         <h1 className="font-titulo text-3xl leading-tight font-bold tracking-tight md:text-4xl">
           {titulo}
         </h1>
-        <p className="text-lg leading-relaxed text-texto-suave">{descricao}</p>
+        <p className="text-lg leading-relaxed text-texto-suave">{estado.situacao === 'pronto' && descricaoCarregada ? descricaoCarregada(estado.valor) : descricao}</p>
       </div>
       {conteudo()}
     </section>

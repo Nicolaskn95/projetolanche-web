@@ -10,7 +10,7 @@ import { ProvedorSessao } from '@/sessao/provedor-sessao';
 import { configurarBaseApi, simularRespostasApi } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
 import { roteadorSimulado } from '../../../apoio/navegacao';
-import { CODIGO_OAUTH, conexaoConectada, ESTADO_OAUTH } from '../../../apoio/pagamentos';
+import { CODIGO_OAUTH, conexaoConectada, conexaoConectadaPagBank, ESTADO_OAUTH } from '../../../apoio/pagamentos';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
@@ -52,7 +52,7 @@ describe('retorno com code e state', () => {
     const [, opcoes] = chamadasDeConclusao(fetchSimulado)[0];
     expect(opcoes.method).toBe('POST');
     expect(JSON.parse(String(opcoes.body))).toEqual({ codigo: CODIGO_OAUTH, estado: ESTADO_OAUTH });
-    expect(lerAvisoConexao()).toBe(true);
+    expect(lerAvisoConexao()).toBe('mercado_pago');
   });
 
   it('enquanto conclui, avisa que está concluindo', async () => {
@@ -68,7 +68,7 @@ describe('retorno com code e state', () => {
       </ProvedorSessao>,
     );
 
-    expect(await screen.findByText('Concluindo a conexão com o Mercado Pago…')).toBeInTheDocument();
+    expect(await screen.findByText('Concluindo a conexão do PIX…')).toBeInTheDocument();
   });
 
   it.each([
@@ -83,7 +83,21 @@ describe('retorno com code e state', () => {
     expect(await screen.findByText(mensagem)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Tentar de novo' })).toHaveAttribute('href', '/painel/pagamentos');
     expect(roteadorSimulado.replace).not.toHaveBeenCalled();
-    expect(lerAvisoConexao()).toBe(false);
+    expect(lerAvisoConexao()).toBeNull();
+  });
+
+  it('guarda o provedor da conexão concluída para o aviso', async () => {
+    abrirRetorno({ codigo: CODIGO_OAUTH, estado: ESTADO_OAUTH }, [200, conexaoConectadaPagBank]);
+
+    await waitFor(() => expect(roteadorSimulado.replace).toHaveBeenCalled());
+
+    expect(lerAvisoConexao()).toBe('pagbank');
+  });
+
+  it('falha sem nome de provedor no título', async () => {
+    abrirRetorno({ codigo: CODIGO_OAUTH, estado: ESTADO_OAUTH }, [503, respostaErro('PROVEDOR_PIX_INDISPONIVEL', 'Fora do ar.')]);
+
+    expect(await screen.findByText('Não foi possível conectar o PIX')).toBeInTheDocument();
   });
 
   it('nunca grava o código nem o estado no armazenamento do navegador', async () => {
@@ -107,6 +121,11 @@ describe('retorno sem conexão concluída', () => {
     const fetchSimulado = abrirRetorno(parametros);
 
     expect(await screen.findByText('A conexão não foi concluída.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'A conexão do PIX não foi autorizada. Volte para Pagamentos e conecte de novo quando quiser.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Voltar para Pagamentos' })).toHaveAttribute(
       'href',
       '/painel/pagamentos',
