@@ -2,7 +2,7 @@
 
 import { type ChangeEvent, type InputHTMLAttributes, type RefObject, useLayoutEffect, useReducer, useRef, useState } from 'react';
 
-import { mascaraDoTextoReais, mascararCep, mascararDinheiro, mascararTelefone, posicaoAposDigitos, textoReaisDaMascara } from '@/utilitarios/mascaras';
+import { mascaraDoTextoReais, mascararCep, mascararCpf, mascararDinheiro, mascararTelefone, posicaoAposDigitos, textoReaisDaMascara } from '@/utilitarios/mascaras';
 import { juntarClasses } from '@/utilitarios/juntar-classes';
 
 import { ESTILO_CONTROLE, MolduraCampo, type PropriedadesMolduraCampo } from './moldura-campo';
@@ -123,6 +123,13 @@ export const CampoCep = campoComMascara(mascararCep, {
   inputMode: 'numeric',
   autoComplete: 'postal-code',
   placeholder: '00000-000',
+});
+
+/** CPF: `000.000.000-00`. Quem o usa decide onde o texto fica (aqui nunca é guardado). */
+export const CampoCpf = campoComMascara(mascararCpf, {
+  inputMode: 'numeric',
+  autoComplete: 'off',
+  placeholder: '000.000.000-00',
 });
 
 type PropriedadesCampoDinheiro = Omit<PropriedadesMascara, 'valorInicial'>;

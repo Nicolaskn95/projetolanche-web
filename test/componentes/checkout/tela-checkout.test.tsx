@@ -19,6 +19,7 @@ import {
   zonaMooca,
 } from '../../apoio/entregas';
 import { roteadorSimulado } from '../../apoio/navegacao';
+import { gerarCpfValido } from '../../apoio/cpf';
 import { pedidoCriado, TOKEN_ACOMPANHAMENTO } from '../../apoio/pedidos';
 import { respostaErro } from '../../apoio/autenticacao';
 
@@ -943,6 +944,125 @@ describe('checkout: pagamento e envio (RF06, RF20, RF25, RNF10, seção 5.6)', (
     expect(screen.getByRole('alert')).toHaveTextContent('Faltam R$ 7,50 para o pedido mínimo de R$ 30,00.');
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
     expect(roteadorSimulado.replace).not.toHaveBeenCalled();
+  });
+
+  describe('CPF do PIX pelo PagBank (RF04, R5-5, S5-10)', () => {
+    const cpf = gerarCpfValido();
+    const cpfMascarado = `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}`;
+    const lojaPagBank = { pixDisponivel: true, pixExigeCpf: true } as const;
+    const campoCpf = () => screen.getByRole('textbox', { name: 'CPF' });
+
+    it('o campo só aparece com PIX escolhido e a loja exigindo o CPF', async () => {
+      const usuario = abrirCheckout('lanche-do-ze', lojaPagBank);
+      await ateOPagamento(usuario, /Dinheiro/u);
+      expect(screen.queryByLabelText('CPF')).toBeNull();
+      await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
+      expect(screen.queryByLabelText('CPF')).toBeNull();
+
+      await usuario.click(screen.getByRole('radio', { name: /PIX Online/u }));
+
+      expect(campoCpf()).toHaveAttribute('inputmode', 'numeric');
+      expect(campoCpf()).toHaveAttribute('autocomplete', 'off');
+      expect(screen.getByText('O serviço de pagamento desta loja pede o CPF de quem paga o PIX. Ele não fica guardado.')).toBeVisible();
+    });
+
+    it('sem a exigência (Mercado Pago), nenhum campo e o PIX vai só com a forma', async () => {
+      const fetchSimulado = simularRespostasApi([201, { ...pedidoCriado, status: 'aguardando_pagamento' }]);
+      const usuario = abrirCheckout('lanche-do-ze', { pixDisponivel: true, pixExigeCpf: false });
+      await ateOPagamento(usuario, /PIX Online/u);
+      expect(screen.queryByLabelText('CPF')).toBeNull();
+
+      await usuario.click(botaoFinalizar());
+
+      expect(corpoEnviado(fetchSimulado, 0).pagamento).toEqual({ forma: 'pix' });
+    });
+
+    it('a máscara aparece ao digitar, ao colar com pontuação e ao apagar', async () => {
+      const usuario = abrirCheckout('lanche-do-ze', lojaPagBank);
+      await ateOPagamento(usuario, /PIX Online/u);
+
+      await usuario.type(campoCpf(), '1234567890');
+      expect(campoCpf()).toHaveValue('123.456.789-0');
+      await usuario.clear(campoCpf());
+      await usuario.click(campoCpf());
+      await usuario.paste(cpfMascarado);
+      expect(campoCpf()).toHaveValue(cpfMascarado);
+      await usuario.type(campoCpf(), '{Backspace}{Backspace}');
+      expect(campoCpf()).toHaveValue(cpfMascarado.slice(0, 11));
+    });
+
+    it('CPF vazio ou inválido não envia: mensagem no campo, com o foco nele', async () => {
+      const fetchSimulado = simularRespostasApi([201, pedidoCriado]);
+      const usuario = abrirCheckout('lanche-do-ze', lojaPagBank);
+      await ateOPagamento(usuario, /PIX Online/u);
+
+      await usuario.click(botaoFinalizar());
+      expect(screen.getByText('Informe os 11 números do CPF.')).toBeVisible();
+      expect(campoCpf()).toHaveFocus();
+      expect(campoCpf()).toBeInvalid();
+
+      await usuario.type(campoCpf(), '12345678900');
+      await usuario.click(botaoFinalizar());
+      expect(campoCpf()).toHaveFocus();
+      expect(fetchSimulado).not.toHaveBeenCalled();
+    });
+
+    it('CPF válido envia só os 11 dígitos e nada do aparelho guarda o CPF', async () => {
+      const fetchSimulado = simularRespostasApi([201, { ...pedidoCriado, status: 'aguardando_pagamento' }]);
+      const usuario = abrirCheckout('lanche-do-ze', lojaPagBank);
+      await ateOPagamento(usuario, /PIX Online/u);
+      await usuario.type(campoCpf(), cpf);
+      expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(cpf);
+
+      await usuario.click(botaoFinalizar());
+
+      expect(corpoEnviado(fetchSimulado, 0).pagamento).toEqual({ forma: 'pix', cpf });
+      expect(roteadorSimulado.replace).toHaveBeenCalled();
+      expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(cpf);
+      expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(cpfMascarado);
+      expect(document.cookie).not.toContain(cpf);
+    });
+
+    it('CPF_PAGADOR_OBRIGATORIO põe a mensagem no campo e relê a loja; com a loja nova o campo aparece', async () => {
+      const fetchSimulado = simularRespostasApi([422, respostaErro('CPF_PAGADOR_OBRIGATORIO', 'Informe o CPF para pagar com PIX.')]);
+      const usuario = abrirCheckout('lanche-do-ze', { pixDisponivel: true, pixExigeCpf: false });
+      await ateOPagamento(usuario, /PIX Online/u);
+
+      await usuario.click(botaoFinalizar());
+
+      expect(roteadorSimulado.refresh).toHaveBeenCalled();
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Informe o CPF para pagar com PIX.')).toBeNull();
+    });
+
+    it('CPF_PAGADOR_OBRIGATORIO com o campo à vista mostra a mensagem do servidor nele', async () => {
+      simularRespostasApi([422, respostaErro('CPF_PAGADOR_OBRIGATORIO', 'Informe o CPF para pagar com PIX.')]);
+      const usuario = abrirCheckout('lanche-do-ze', lojaPagBank);
+      await ateOPagamento(usuario, /PIX Online/u);
+      await usuario.type(campoCpf(), cpf);
+
+      await usuario.click(botaoFinalizar());
+
+      expect(screen.getByText('Informe o CPF para pagar com PIX.')).toBeVisible();
+      expect(campoCpf()).toHaveFocus();
+      expect(campoCpf()).toHaveValue(cpfMascarado);
+    });
+
+    it('depois de PROVEDOR_PIX_INDISPONIVEL, "Tentar de novo" reenvia o mesmo CPF com a mesma chave (RNF10)', async () => {
+      const fetchSimulado = simularRespostasApi(
+        [503, respostaErro('PROVEDOR_PIX_INDISPONIVEL', 'Não foi possível gerar o PIX agora.')],
+        [201, pedidoCriado],
+      );
+      const usuario = abrirCheckout('lanche-do-ze', lojaPagBank);
+      await ateOPagamento(usuario, /PIX Online/u);
+      await usuario.type(campoCpf(), cpf);
+      await usuario.click(botaoFinalizar());
+
+      await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+      expect(corpoEnviado(fetchSimulado, 1).chaveIdempotencia).toBe(CHAVE);
+      expect(corpoEnviado(fetchSimulado, 1).pagamento).toEqual({ forma: 'pix', cpf });
+    });
   });
 
   describe('cupom de desconto (RF18, seções 5.2, 5.5 e 5.6)', () => {

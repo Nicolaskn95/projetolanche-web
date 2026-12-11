@@ -9,6 +9,7 @@ import { somenteDigitos } from './formatar-contato';
 
 const DIGITOS_TELEFONE = 11;
 const DIGITOS_CEP = 8;
+const DIGITOS_CPF = 11;
 const DIGITOS_DINHEIRO = 8;
 const DIGITOS_NUMERO = 10;
 
@@ -33,6 +34,14 @@ export function mascararTelefone(texto: string): string {
 export function mascararCep(texto: string): string {
   const digitos = somenteDigitos(texto).slice(0, DIGITOS_CEP);
   return digitos.length <= 5 ? digitos : `${digitos.slice(0, 5)}-${digitos.slice(5)}`;
+}
+
+/** `000.000.000-00`, aos poucos. */
+export function mascararCpf(texto: string): string {
+  const digitos = somenteDigitos(texto).slice(0, DIGITOS_CPF);
+  const grupos = [digitos.slice(0, 3), digitos.slice(3, 6), digitos.slice(6, 9)].filter((grupo) => grupo !== '');
+  const resto = digitos.slice(9);
+  return grupos.join('.') + (resto === '' ? '' : `-${resto}`);
 }
 
 /** `R$ 1.234,56` para centavos inteiros. */

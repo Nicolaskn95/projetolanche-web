@@ -162,6 +162,7 @@ export const cardapioLancheDoZe: CardapioPublico = {
     tempoEstimadoEntregaMinutos: 45,
     tempoEstimadoRetiradaMinutos: 20,
     pixDisponivel: false,
+    pixExigeCpf: false,
   },
   categorias: [
     { id: '65f1a2b3c4d5e6f708192a01', nome: 'Lanches', produtos: [produtoXBurguer, produtoXBacon] },

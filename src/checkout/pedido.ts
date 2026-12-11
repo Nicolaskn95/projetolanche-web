@@ -86,6 +86,8 @@ export interface ErrosPedido {
   readonly cupom?: string;
   /** O PIX foi recusado (PIX_INDISPONIVEL): a mensagem fica junto das formas de pagamento. */
   readonly pagamento?: string;
+  /** O servidor recusou o CPF do pagador (CPF_PAGADOR_OBRIGATORIO, `pagamento.cpf`): a mensagem fica no campo do CPF. */
+  readonly cpf?: string;
   /** Os dados da loja e do cardápio mudaram: relê do servidor. */
   readonly recarregar: boolean;
   /** Nada foi decidido sobre o pedido: enviar de novo, com a mesma chave, é seguro (RNF10). */
@@ -95,14 +97,18 @@ export interface ErrosPedido {
 export const SEM_ERROS_PEDIDO: ErrosPedido = { linhas: {}, recarregar: false, tentarDeNovo: false };
 
 /** Códigos cuja mensagem fica num campo do checkout, e não junto do botão. */
-const CAMPO_DO_CODIGO: Partial<Record<CodigoErro, 'bairro' | 'troco' | 'pagamento' | 'cupom'>> = {
+const CAMPO_DO_CODIGO: Partial<Record<CodigoErro, 'bairro' | 'troco' | 'pagamento' | 'cupom' | 'cpf'>> = {
   BAIRRO_NAO_ATENDIDO: 'bairro',
+  CPF_PAGADOR_OBRIGATORIO: 'cpf',
   CUPOM_INVALIDO: 'cupom',
   PIX_INDISPONIVEL: 'pagamento',
   TROCO_INSUFICIENTE: 'troco',
 };
 
-const CODIGOS_RECARREGAR: ReadonlySet<CodigoErro> = new Set(['CARRINHO_DESATUALIZADO', 'LOJA_INDISPONIVEL', 'PIX_INDISPONIVEL']);
+const CODIGOS_RECARREGAR: ReadonlySet<CodigoErro> = new Set(['CARRINHO_DESATUALIZADO', 'CPF_PAGADOR_OBRIGATORIO', 'LOJA_INDISPONIVEL', 'PIX_INDISPONIVEL']);
+
+/** O detalhe de uma recusa que pertence ao campo do CPF. */
+const CAMPO_DO_CPF = 'pagamento.cpf';
 
 const CAMPO_DE_LINHA = /^itens\.(\d+)$/u;
 
@@ -127,8 +133,10 @@ export function errosDoPedido(erro: unknown, idsEnviados: readonly string[]): Er
     return { ...SEM_ERROS_PEDIDO, geral: mensagemDoErro(erro), tentarDeNovo: true };
   }
   const campo = CAMPO_DO_CODIGO[erro.codigo];
+  const cpf = erro.detalhes.find((detalhe) => detalhe.campo === CAMPO_DO_CPF)?.mensagem;
   return {
     ...SEM_ERROS_PEDIDO,
+    ...(cpf === undefined ? {} : { cpf }),
     ...(campo === undefined ? { geral: erro.mensagem } : { [campo]: erro.mensagem }),
     linhas: mensagensDasLinhas(erro, idsEnviados),
     recarregar: CODIGOS_RECARREGAR.has(erro.codigo),

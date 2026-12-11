@@ -62,6 +62,7 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
   const [avisoBairro, setAvisoBairro] = useState<string | null>(null);
   const { pagamento, setPagamento, pixRecusado, recusarPix } = usePagamento();
   const [errosPagamento, setErrosPagamento] = useState(SEM_ERROS);
+  const [tentativas, setTentativas] = useState(0);
   const entrega = useEntrega(slug, registro.enderecos);
   const valorSubtotal = subtotal(itens);
   const cupom = useCupom(slug, valorSubtotal, cliente === null ? null : cliente.whatsapp);
@@ -87,7 +88,8 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
   }
 
   function aoFinalizar(dados: DadosConcluidos) {
-    const resultado = pagamentoEscolhido(pagamento);
+    const resultado = pagamentoEscolhido(pagamento, loja.pixExigeCpf);
+    setTentativas((anterior) => anterior + 1);
     setErrosPagamento(resultado.sucesso ? SEM_ERROS : resultado.erros);
     if (resultado.sucesso) {
       void envio.finalizar(dados, resultado.pagamento, cupomDoPedido(cupom.aplicado));
@@ -122,6 +124,9 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
           erroForma={errosPagamento.campos.forma}
           avisoPix={envio.erros.pagamento}
           erroTroco={errosPagamento.campos.trocoPara === undefined ? envio.erros.troco : errosPagamento.campos.trocoPara}
+          pixExigeCpf={loja.pixExigeCpf}
+          erroCpf={errosPagamento.campos.cpf === undefined ? envio.erros.cpf : errosPagamento.campos.cpf}
+          tentativas={tentativas}
         />
       </EtapaCheckout>
       <ResumoDoPedido itens={itens} entrega={entrega.estado} avisos={envio.erros.linhas} aoRemover={remover} cupom={cupom} />

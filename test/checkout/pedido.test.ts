@@ -149,6 +149,21 @@ describe('errosDoPedido (seção 5.6)', () => {
     });
   });
 
+  it('CPF_PAGADOR_OBRIGATORIO põe a mensagem no campo do CPF e pede para reler a loja (S5-10)', () => {
+    expect(errosDoPedido(erroApi('CPF_PAGADOR_OBRIGATORIO', [], 422), enviados)).toEqual({
+      linhas: {},
+      cpf: 'Mensagem de CPF_PAGADOR_OBRIGATORIO.',
+      recarregar: true,
+      tentarDeNovo: false,
+    });
+  });
+
+  it('VALIDACAO com detalhe em pagamento.cpf também põe a mensagem no campo do CPF', () => {
+    const erro = erroApi('VALIDACAO', [{ campo: 'pagamento.cpf', mensagem: 'Informe os 11 números do CPF.' }], 400);
+
+    expect(errosDoPedido(erro, enviados)).toMatchObject({ cpf: 'Informe os 11 números do CPF.', recarregar: false });
+  });
+
   it('PROVEDOR_PIX_INDISPONIVEL mostra a mensagem e oferece tentar de novo com a mesma chave (RNF10)', () => {
     expect(errosDoPedido(erroApi('PROVEDOR_PIX_INDISPONIVEL', [], 503), enviados)).toEqual({
       geral: 'Mensagem de PROVEDOR_PIX_INDISPONIVEL.',

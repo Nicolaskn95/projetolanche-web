@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   centavosDaMascara,
   mascararCep,
+  mascararCpf,
   mascararDinheiro,
   mascararTelefone,
   posicaoAposDigitos,
@@ -133,5 +134,24 @@ describe('número do endereço', () => {
     expect(numeroEnderecoGravado('12-B')).toBe('');
     expect(numeroEnderecoGravado('sem número')).toBe('');
     expect(numeroEnderecoGravado('12345678901')).toBe('');
+  });
+});
+
+describe('mascararCpf', () => {
+  it.each([
+    ['', ''],
+    ['1', '1'],
+    ['123', '123'],
+    ['1234', '123.4'],
+    ['123456', '123.456'],
+    ['1234567', '123.456.7'],
+    ['123456789', '123.456.789'],
+    ['1234567890', '123.456.789-0'],
+    ['12345678901', '123.456.789-01'],
+    ['123456789012345', '123.456.789-01'],
+    ['123.456.789-01', '123.456.789-01'],
+    ['12a3', '123'],
+  ])('mascara %j como %j', (digitado, esperado) => {
+    expect(mascararCpf(digitado)).toBe(esperado);
   });
 });
