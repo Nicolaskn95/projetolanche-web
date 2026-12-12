@@ -74,6 +74,7 @@ describe('TelaEntrega: modo de entrega', () => {
     expect(screen.getByRole('radio', { name: /Por raio/ })).not.toHaveAccessibleName(/Ativo/);
     expect(screen.getByRole('form', { name: 'Novo bairro' })).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Faixas de distância' })).toBeNull();
+    expect(screen.queryByText(/Tudo pronto/)).toBeNull();
   });
 
   it('trocar pede confirmação, avisa que o outro modo fica guardado e só então chama o servidor', async () => {

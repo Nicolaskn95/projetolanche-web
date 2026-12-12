@@ -114,6 +114,42 @@ function useLocalizacaoDoAparelho(slug: string, { iniciar, disparar }: Operacoes
   };
 }
 
+/** O endereço em texto: o CEP, que preenche o resto, e os campos. Mudar o local derruba o que valia para o anterior (S6-7). */
+function useTextoDoEndereco(slug: string, { iniciar, disparar }: Operacoes, setEstado: DefinirEstado) {
+  /** A resposta atrasada do pino ou da taxa do endereço anterior não vale para o novo (S6-7). */
+  function descartarLocal() {
+    iniciar('localizar');
+    iniciar('calculo');
+  }
+
+  function digitarCep(texto: string) {
+    const cep = somenteDigitos(texto).slice(0, DIGITOS_CEP);
+    const completo = cepSchema.safeParse(cep).success;
+    descartarLocal();
+    setEstado((atual) => ({ ...comOutroCep(atual, cep), trabalho: completo ? 'cep' : 'ocioso' }));
+    if (completo) {
+      disparar('cep', consultarCepRaio(slug, cep), (consulta) => (atual) => aplicarCepRaio(atual, consulta), comAviso);
+    } else {
+      iniciar('cep');
+    }
+  }
+
+  return {
+    digitarCep,
+    mudarCampo(nome: keyof CamposEndereco, valor: string) {
+      const outroLocal = mudaOLocal(nome);
+      if (outroLocal) {
+        descartarLocal();
+      }
+      setEstado((atual) => ({ ...(outroLocal ? semLocalConfirmado(atual) : atual), campos: { ...atual.campos, [nome]: valor } }));
+    },
+    mudarLugar(nome: keyof LugarRaio, valor: string) {
+      descartarLocal();
+      setEstado((atual) => ({ ...semLocalConfirmado(atual), lugar: { ...atual.lugar, [nome]: valor } }));
+    },
+  };
+}
+
 /**
  * A entrega por raio do checkout (RF05, RF16, RF20): o endereço em texto, o pino, a posição do aparelho e a taxa
  * da faixa.
@@ -124,6 +160,7 @@ export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrad
   const { iniciar, disparar, cancelarTudo } = operacoes;
   const calcular = useCalculo(slug, operacoes, setEstado);
   const usarLocalizacao = useLocalizacaoDoAparelho(slug, operacoes, setEstado);
+  const texto = useTextoDoEndereco(slug, operacoes, setEstado);
 
   function localizarDe(de: EstadoRaio) {
     const endereco = enderecoParaLocalizar(de);
@@ -150,24 +187,6 @@ export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrad
     }
   }
 
-  /** A resposta atrasada do pino ou da taxa do endereço anterior não vale para o novo (S6-7). */
-  function descartarLocal() {
-    iniciar('localizar');
-    iniciar('calculo');
-  }
-
-  function digitarCep(texto: string) {
-    const cep = somenteDigitos(texto).slice(0, DIGITOS_CEP);
-    const completo = cepSchema.safeParse(cep).success;
-    descartarLocal();
-    setEstado((atual) => ({ ...comOutroCep(atual, cep), trabalho: completo ? 'cep' : 'ocioso' }));
-    if (completo) {
-      disparar('cep', consultarCepRaio(slug, cep), (consulta) => (atual) => aplicarCepRaio(atual, consulta), comAviso);
-    } else {
-      iniciar('cep');
-    }
-  }
-
   /** Calcula a taxa pelo pino de agora (se houver): "Confirmar local" (p6) e, em silêncio, a conferência da p23. */
   function calcularDoPino(silencioso: boolean) {
     if (estado.pino !== null) {
@@ -178,19 +197,8 @@ export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrad
   return {
     estado,
     escolherOrigem,
-    digitarCep,
+    ...texto,
     usarLocalizacao,
-    mudarCampo(nome: keyof CamposEndereco, valor: string) {
-      const outroLocal = mudaOLocal(nome);
-      if (outroLocal) {
-        descartarLocal();
-      }
-      setEstado((atual) => ({ ...(outroLocal ? semLocalConfirmado(atual) : atual), campos: { ...atual.campos, [nome]: valor } }));
-    },
-    mudarLugar(nome: keyof LugarRaio, valor: string) {
-      descartarLocal();
-      setEstado((atual) => ({ ...semLocalConfirmado(atual), lugar: { ...atual.lugar, [nome]: valor } }));
-    },
     localizar: () => localizarDe(estado),
     moverPino(coordenadas: Coordenadas) {
       iniciar('calculo');

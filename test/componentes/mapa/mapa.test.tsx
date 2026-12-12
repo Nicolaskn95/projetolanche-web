@@ -387,5 +387,6 @@ describe('Mapa: toque', () => {
     await abrir();
 
     expect(document.querySelector('.leaflet-bottom.leaflet-left .leaflet-control-zoom')).not.toBeNull();
+    expect(document.querySelectorAll('.leaflet-control-zoom')).toHaveLength(1);
   });
 });

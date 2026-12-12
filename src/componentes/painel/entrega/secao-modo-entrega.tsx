@@ -38,6 +38,38 @@ function faltasDoErro(erro: ErroApi): Falta[] {
   return (['pontoLoja', 'faixas'] as const).filter((falta) => erro.detalhes.some((detalhe) => detalhe.campo === falta));
 }
 
+const ATALHO_DA_FALTA: Record<Falta, { readonly href: string; readonly texto: string }> = {
+  pontoLoja: { href: '/painel/loja', texto: 'Confirme o ponto da loja no mapa' },
+  faixas: { href: '#faixas-entrega', texto: 'Cadastre pelo menos uma faixa' },
+};
+
+/** O que o servidor disse que falta para ligar o raio; a faixa deixa de faltar assim que é salva nesta tela. */
+function OQueFalta({ faltas, temFaixas }: { readonly faltas: readonly Falta[]; readonly temFaixas: boolean }) {
+  if (faltas.length === 0) {
+    return null;
+  }
+  const restantes = faltas.filter((falta) => falta !== 'faixas' || !temFaixas);
+  if (restantes.length === 0) {
+    return (
+      <p role="status" className="rounded-xl border border-borda bg-fundo px-4 py-3 text-base font-semibold">
+        Tudo pronto. Escolha “Por raio” de novo para ligar.
+      </p>
+    );
+  }
+  return (
+    <div role="alert" className="flex flex-col gap-2 rounded-xl border border-alerta/40 bg-alerta-fundo px-4 py-3 text-alerta">
+      <p className="font-semibold">Falta pouco para entregar por raio:</p>
+      <ul className="flex list-disc flex-col gap-1 pl-5">
+        {restantes.map((falta) => (
+          <li key={falta}>
+            <LinkTexto href={ATALHO_DA_FALTA[falta].href}>{ATALHO_DA_FALTA[falta].texto}</LinkTexto>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Escolha entre entrega por bairro e por raio (RF11, p2, p14): mostra o modo ativo e confirma a troca. */
 export function SecaoModoEntrega({ modo, temFaixas, aoTrocar, aoFaltar }: PropriedadesSecaoModo) {
   const nome = useId();
@@ -45,8 +77,7 @@ export function SecaoModoEntrega({ modo, temFaixas, aoTrocar, aoFaltar }: Propri
   const [pendente, setPendente] = useState<ModoEntrega | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string>();
-  const [faltasDoServidor, setFaltas] = useState<Falta[]>([]);
-  const faltas = faltasDoServidor.filter((falta) => falta !== 'faixas' || !temFaixas);
+  const [faltas, setFaltas] = useState<Falta[]>([]);
 
   async function trocar(novo: ModoEntrega) {
     setEnviando(true);
@@ -117,28 +148,7 @@ export function SecaoModoEntrega({ modo, temFaixas, aoTrocar, aoFaltar }: Propri
       )}
 
       <AvisoErro mensagem={erro} />
-      {faltasDoServidor.length > 0 && faltas.length === 0 && (
-        <p role="status" className="rounded-xl border border-borda bg-fundo px-4 py-3 text-base font-semibold">
-          Tudo pronto. Escolha “Por raio” de novo para ligar.
-        </p>
-      )}
-      {faltas.length > 0 && (
-        <div role="alert" className="flex flex-col gap-2 rounded-xl border border-alerta/40 bg-alerta-fundo px-4 py-3 text-alerta">
-          <p className="font-semibold">Falta pouco para entregar por raio:</p>
-          <ul className="flex list-disc flex-col gap-1 pl-5">
-            {faltas.includes('pontoLoja') && (
-              <li>
-                <LinkTexto href="/painel/loja">Confirme o ponto da loja no mapa</LinkTexto>
-              </li>
-            )}
-            {faltas.includes('faixas') && (
-              <li>
-                <LinkTexto href="#faixas-entrega">Cadastre pelo menos uma faixa</LinkTexto>
-              </li>
-            )}
-          </ul>
-        </div>
-      )}
+      <OQueFalta faltas={faltas} temFaixas={temFaixas} />
     </section>
   );
 }
