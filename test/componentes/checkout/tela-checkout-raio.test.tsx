@@ -985,6 +985,8 @@ describe('checkout no modo raio: endereço lembrado no aparelho (p13)', () => {
 
     expect(await screen.findByText(AVISO_APROXIMADO)).toBeVisible();
     expect(caminhoDaChamada(fetchSimulado, 0)).toBe('/localizacao');
+    expect(screen.queryByRole('button', { name: 'Confirmar local' })).toBeNull();
+    await usuario.click(botao('Soltar o pino'));
     expect(botao('Confirmar local')).toBeVisible();
     expect(screen.getByLabelText('Rua')).toHaveValue('Praça da Sé');
   });

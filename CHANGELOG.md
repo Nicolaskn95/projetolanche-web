@@ -6,6 +6,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- Entrega por raio no painel: escolha entre bairro e raio, faixas de distância com valor, raio no mapa para arrastar ou digitar e prévia do que muda antes de salvar (RF11).
+- Ponto da loja no mapa, no endereço da loja (RF11, RF23).
+- Checkout no modo raio: "Usar minha localização", endereço com pino no mapa, taxa da faixa depois de confirmar o local e aviso quando a taxa muda antes de finalizar (RF05, RF16, RF20).
+- Variáveis `NEXT_PUBLIC_MAPA_URL_TILES` e `NEXT_PUBLIC_MAPA_ATRIBUICAO`, gravadas na imagem na construção.
+
 ### Alterado
 
 - Tela do WhatsApp: o aviso antes do QR Code diz que o risco de banimento existe mesmo com uso correto e traz três recomendações para reduzi-lo; a caixa de confirmação cita a restrição ou o bloqueio do número (RNF04).

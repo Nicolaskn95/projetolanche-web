@@ -22,10 +22,14 @@ const DESLOCAMENTO_DA_TECLA: Readonly<Record<string, readonly [number, number]>>
   ArrowRight: [1, 0],
 };
 
+/*
+ * Pino e alça têm cor fixa: as imagens do mapa são sempre claras, e as cores do tema escuro sumiriam nelas.
+ */
+
 /** A ponta é o canto de baixo à direita, que o giro põe para baixo: por isso ele, e não o meio, fica no ponto. */
 const ICONE_DO_PINO = L.divIcon({
   className: '',
-  html: '<span class="block size-8 -translate-x-full -translate-y-full rounded-full rounded-br-none border-4 border-white bg-erro shadow-md rotate-45 origin-bottom-right"></span>',
+  html: '<span class="block size-8 -translate-x-full -translate-y-full rounded-full rounded-br-none border-4 border-white bg-[#b3261e] shadow-md rotate-45 origin-bottom-right"></span>',
   iconSize: [0, 0],
 });
 
@@ -36,7 +40,7 @@ const METROS_POR_GRAU = 111_195;
 
 const ICONE_DA_ALCA = L.divIcon({
   className: '',
-  html: '<span class="flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center"><span class="block size-5 rounded-full border-4 border-white bg-texto shadow-md"></span></span>',
+  html: '<span class="flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center"><span class="block size-5 rounded-full border-4 border-white bg-[#17211c] shadow-md"></span></span>',
   iconSize: [0, 0],
 });
 
