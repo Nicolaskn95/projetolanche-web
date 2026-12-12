@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.6] - 2026-12-12
+
+Sexta candidata à 1.0.0: entrega por raio no painel e no checkout (F82 a F86).
+
 ### Adicionado
 
 - Entrega por raio no painel: escolha entre bairro e raio, faixas de distância com valor, raio no mapa para arrastar ou digitar e prévia do que muda antes de salvar (RF11).
