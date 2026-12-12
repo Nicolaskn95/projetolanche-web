@@ -2,10 +2,10 @@
 
 import { useId, useRef, useState } from 'react';
 
-import type { ListaZonasEntrega, ZonaEntrega } from '@/contratos';
+import type { ConfiguracaoEntrega, ListaZonasEntrega, ZonaEntrega } from '@/contratos';
 import { useAcaoPorVez } from '@/ganchos/use-acao-por-vez';
 import type { AcoesRecurso } from '@/ganchos/use-recurso-da-sessao';
-import { criarZonaEntrega, excluirZonaEntrega, listarZonasEntrega } from '@/servicos/entregas.servico';
+import { criarZonaEntrega, excluirZonaEntrega, listarZonasEntrega, obterConfiguracaoEntrega } from '@/servicos/entregas.servico';
 import { comZonaSalva, nomeDaZona, semZona } from '@/utilitarios/zonas-entrega';
 
 import { ListaVazia, SecaoCardapio } from '../cardapio/secao-cardapio';
@@ -13,6 +13,8 @@ import { AreaAlteravel } from '../area-alteravel';
 import { TelaDoPainel } from '../tela-do-painel';
 import { FormularioZona } from './formulario-zona';
 import { LinhaZona } from './linha-zona';
+import { SecaoFaixasEntrega } from './secao-faixas-entrega';
+import { SecaoModoEntrega } from './secao-modo-entrega';
 
 const TITULO_LISTA = 'Bairros atendidos';
 
@@ -56,7 +58,6 @@ function ZonasDaLoja({ zonas, acoes: { atualizar, recarregar } }: PropriedadesZo
   }
 
   return (
-    <AreaAlteravel>
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <section
         aria-labelledby={idNovo}
@@ -109,21 +110,61 @@ function ZonasDaLoja({ zonas, acoes: { atualizar, recarregar } }: PropriedadesZo
         )}
       </SecaoCardapio>
     </div>
+  );
+}
+
+/** O que a tela mostra: as zonas do modo bairro e a configuração do modo e das faixas (RF11). */
+interface DadosEntrega {
+  readonly zonas: ListaZonasEntrega;
+  readonly configuracao: ConfiguracaoEntrega;
+}
+
+async function buscarDadosEntrega(tokenAcesso: string): Promise<DadosEntrega> {
+  const [zonas, configuracao] = await Promise.all([listarZonasEntrega(tokenAcesso), obterConfiguracaoEntrega(tokenAcesso)]);
+  return { zonas, configuracao };
+}
+
+function ConteudoEntrega({ dados, acoes }: { readonly dados: DadosEntrega; readonly acoes: AcoesRecurso<DadosEntrega> }) {
+  const { zonas, configuracao } = dados;
+  // O raio ainda não pôde ser ligado: as faixas aparecem, mesmo no modo bairro, para o lojista completar o que falta.
+  const [preparandoRaio, setPreparandoRaio] = useState(false);
+  const acoesZonas: AcoesRecurso<ListaZonasEntrega> = {
+    atualizar: (transformar) => acoes.atualizar((atual) => ({ ...atual, zonas: transformar(atual.zonas) })),
+    recarregar: acoes.recarregar,
+  };
+  const guardarConfiguracao = (nova: ConfiguracaoEntrega) => acoes.atualizar((atual) => ({ ...atual, configuracao: nova }));
+  return (
+    <AreaAlteravel>
+      <div className="flex flex-col gap-6">
+        <SecaoModoEntrega
+          modo={configuracao.modoEntrega}
+          aoTrocar={(nova) => {
+            guardarConfiguracao(nova);
+            setPreparandoRaio(false);
+          }}
+          aoFaltar={() => setPreparandoRaio(true)}
+        />
+        {configuracao.modoEntrega === 'bairro' && !preparandoRaio ? (
+          <ZonasDaLoja zonas={zonas.zonas} acoes={acoesZonas} />
+        ) : (
+          <SecaoFaixasEntrega configuracao={configuracao} aoSalvar={guardarConfiguracao} />
+        )}
+      </div>
     </AreaAlteravel>
   );
 }
 
-/** Zonas de entrega da loja (RF11): os bairros atendidos e a taxa de cada um. */
+/** Entrega da loja (RF11): o modo (bairro ou raio) e a configuração dele. */
 export function TelaEntrega() {
   return (
     <TelaDoPainel
       titulo="Entrega"
-      descricao="Os bairros onde a loja entrega e a taxa cobrada em cada um."
-      buscar={listarZonasEntrega}
-      textoCarregando="Carregando os bairros…"
-      tituloFalha="Não foi possível abrir os bairros de entrega"
+      descricao="Escolha se a taxa de entrega é por bairro ou por distância (raio) e cadastre os valores."
+      buscar={buscarDadosEntrega}
+      textoCarregando="Carregando a entrega…"
+      tituloFalha="Não foi possível abrir a entrega"
     >
-      {(lista, acoes) => <ZonasDaLoja zonas={lista.zonas} acoes={acoes} />}
+      {(dados, acoes) => <ConteudoEntrega dados={dados} acoes={acoes} />}
     </TelaDoPainel>
   );
 }

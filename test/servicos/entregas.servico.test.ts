@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ErroApi, ErroRespostaForaDoContrato } from '@/servicos/api/erro-api';
 import {
   atualizarZonaEntrega,
+  definirModoEntrega,
+  obterConfiguracaoEntrega,
+  salvarFaixasDistancia,
   criarZonaEntrega,
   excluirZonaEntrega,
   listarZonasEntrega,
@@ -12,7 +15,7 @@ import {
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
 import { entradaDadosLoja } from '../apoio/lojas';
-import { zonaCentro, zonaMooca } from '../apoio/entregas';
+import { configuracaoRaioTresFaixas, zonaCentro, zonaMooca } from '../apoio/entregas';
 
 const entrada = { cidade: 'São Paulo', bairro: 'Centro', taxa: 500 };
 
@@ -59,6 +62,36 @@ const servicos = [
     metodo: 'PUT',
     caminho: `/api/painel/zonas-entrega/${zonaCentro.id}`,
     corpoEnviado: entrada,
+  },
+  {
+    nome: 'obterConfiguracaoEntrega',
+    chamar: () => obterConfiguracaoEntrega('token-acesso'),
+    resposta: configuracaoRaioTresFaixas,
+    foraDoContrato: { ...configuracaoRaioTresFaixas, modoEntrega: 'distancia' },
+    status: 200,
+    metodo: 'GET',
+    caminho: '/api/painel/entrega/configuracao',
+    corpoEnviado: undefined,
+  },
+  {
+    nome: 'salvarFaixasDistancia',
+    chamar: () => salvarFaixasDistancia('token-acesso', configuracaoRaioTresFaixas.faixas),
+    resposta: configuracaoRaioTresFaixas,
+    foraDoContrato: { ...configuracaoRaioTresFaixas, raioMetros: 'oito' },
+    status: 200,
+    metodo: 'PUT',
+    caminho: '/api/painel/entrega/faixas',
+    corpoEnviado: { faixas: configuracaoRaioTresFaixas.faixas },
+  },
+  {
+    nome: 'definirModoEntrega',
+    chamar: () => definirModoEntrega('token-acesso', 'raio'),
+    resposta: configuracaoRaioTresFaixas,
+    foraDoContrato: { ...configuracaoRaioTresFaixas, faixas: 'nenhuma' },
+    status: 200,
+    metodo: 'PUT',
+    caminho: '/api/painel/entrega/modo',
+    corpoEnviado: { modoEntrega: 'raio' },
   },
 ] as const;
 

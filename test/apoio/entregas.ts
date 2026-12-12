@@ -1,4 +1,4 @@
-import type { ConsultaCep, ContagemEntregasPeriodo, Entregador, ZonaEntrega } from '@/contratos';
+import type { ConfiguracaoEntrega, ConsultaCep, ContagemEntregasPeriodo, Entregador, ZonaEntrega } from '@/contratos';
 
 /** Zonas no formato de `zonaEntregaSchema`, na ordem em que a API devolve a lista. */
 export const zonaCentro: ZonaEntrega = {
@@ -54,4 +54,27 @@ export const contagemNoPeriodo: ContagemEntregasPeriodo = {
     { entregadorId: entregadorJoao.id, nome: 'João Motoboy', ativo: true, entregasConcluidas: 7 },
     { entregadorId: entregadorPedro.id, nome: 'Pedro Veloz', ativo: false, entregasConcluidas: 0 },
   ],
+};
+
+/** Ponto público (Praça da Sé), nunca a localização de uma pessoa. */
+export const pontoLojaDeTeste = { latitude: -23.5503, longitude: -46.6339 };
+
+/** Configuração de entrega (configuracaoEntregaSchema) no modo bairro, sem ponto nem faixas. */
+export const configuracaoBairroVazia: ConfiguracaoEntrega = {
+  modoEntrega: 'bairro',
+  pontoLoja: null,
+  faixas: [],
+  raioMetros: null,
+};
+
+/** Modo raio com três faixas: até 2 km, até 5 km e até 8 km. */
+export const configuracaoRaioTresFaixas: ConfiguracaoEntrega = {
+  modoEntrega: 'raio',
+  pontoLoja: pontoLojaDeTeste,
+  faixas: [
+    { tetoMetros: 2000, taxa: 300 },
+    { tetoMetros: 5000, taxa: 500 },
+    { tetoMetros: 8000, taxa: 800 },
+  ],
+  raioMetros: 8000,
 };

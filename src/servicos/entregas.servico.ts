@@ -1,8 +1,14 @@
 import {
+  type ConfiguracaoEntrega,
+  type DefinirModoEntregaEntrada,
   type EnderecoLojaEntrada,
+  type FaixaDistancia,
   type ListaZonasEntrega,
   type LocalizacaoEnderecoLoja,
+  rotaDefinirModoEntrega,
   rotaLocalizarEnderecoLoja,
+  rotaObterConfiguracaoEntrega,
+  rotaSalvarFaixasDistancia,
   rotaAtualizarZonaEntrega,
   rotaCriarZonaEntrega,
   rotaExcluirZonaEntrega,
@@ -46,4 +52,19 @@ export function excluirZonaEntrega(tokenAcesso: string, zonaId: string): Promise
  */
 export function localizarEnderecoLoja(tokenAcesso: string, endereco: EnderecoLojaEntrada): Promise<LocalizacaoEnderecoLoja> {
   return chamarRotaComCorpo(rotaLocalizarEnderecoLoja, { tokenAcesso, corpo: { endereco } });
+}
+
+/** `GET /api/painel/entrega/configuracao`: modo ativo, Ponto da loja, faixas guardadas e raio (RF11). */
+export function obterConfiguracaoEntrega(tokenAcesso: string): Promise<ConfiguracaoEntrega> {
+  return chamarRotaComCorpo(rotaObterConfiguracaoEntrega, { tokenAcesso });
+}
+
+/** `PUT /api/painel/entrega/faixas`: substitui as faixas de distância; vale só a lista final (p8). */
+export function salvarFaixasDistancia(tokenAcesso: string, faixas: readonly FaixaDistancia[]): Promise<ConfiguracaoEntrega> {
+  return chamarRotaComCorpo(rotaSalvarFaixasDistancia, { tokenAcesso, corpo: { faixas: [...faixas] } });
+}
+
+/** `PUT /api/painel/entrega/modo`: troca o modo ativo; a configuração do outro modo fica guardada (p14). */
+export function definirModoEntrega(tokenAcesso: string, modoEntrega: DefinirModoEntregaEntrada['modoEntrega']): Promise<ConfiguracaoEntrega> {
+  return chamarRotaComCorpo(rotaDefinirModoEntrega, { tokenAcesso, corpo: { modoEntrega } });
 }

@@ -15,14 +15,14 @@ import {
   simularRespostasApi,
 } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
-import { zonaCentro, zonaMooca } from '../../../apoio/entregas';
+import { configuracaoBairroVazia, zonaCentro, zonaMooca } from '../../../apoio/entregas';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
 /* Zonas de entrega em /painel/entrega (RF11). */
 
 async function abrirTela(zonas: readonly ZonaEntrega[], ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { zonas }], ...depois);
+  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, { zonas }], [200, configuracaoBairroVazia], ...depois);
   render(
     <ProvedorSessao>
       <CascaPainel>
@@ -94,7 +94,7 @@ describe('TelaEntrega: lista', () => {
   });
 
   it('sem conseguir buscar as zonas, mostra a mensagem e deixa tentar de novo', async () => {
-    simularRespostasApi([200, sessaoLojista], FALHA_DE_REDE, [200, { zonas: [zonaCentro] }]);
+    simularRespostasApi([200, sessaoLojista], FALHA_DE_REDE, [200, configuracaoBairroVazia], [200, { zonas: [zonaCentro] }], [200, configuracaoBairroVazia]);
     render(
       <ProvedorSessao>
         <CascaPainel>
@@ -116,12 +116,12 @@ describe('TelaEntrega: novo bairro', () => {
 
   it('envia a taxa digitada em reais como centavos e põe na lista a zona que a API devolveu', async () => {
     const devolvida = { ...zonaCentro, cidade: 'São Paulo', bairro: 'Centro', taxa: 450 };
-    const fetchSimulado = await abrirTela([], [201, devolvida], [200, { zonas: [devolvida] }]);
+    const fetchSimulado = await abrirTela([], [201, devolvida], [200, { zonas: [devolvida] }], [200, configuracaoBairroVazia]);
 
     await preencher(formularioNovo(), { cidade: '  são paulo ', bairro: 'centro', taxa: '450' });
     await userEvent.click(botao('Adicionar bairro'));
 
-    expect(envio(fetchSimulado, 2)).toEqual({
+    expect(envio(fetchSimulado, 3)).toEqual({
       caminho: '/api/painel/zonas-entrega',
       metodo: 'POST',
       corpo: { cidade: 'são paulo', bairro: 'centro', taxa: 450 },
@@ -136,13 +136,13 @@ describe('TelaEntrega: novo bairro', () => {
 
   it('depois de criar, busca a lista de novo e mostra na ordem da API', async () => {
     const mooca = { ...zonaMooca, bairro: 'Mooca' };
-    const fetchSimulado = await abrirTela([zonaCentro], [201, mooca], [200, { zonas: [mooca, zonaCentro] }]);
+    const fetchSimulado = await abrirTela([zonaCentro], [201, mooca], [200, { zonas: [mooca, zonaCentro] }], [200, configuracaoBairroVazia]);
 
     await preencher(formularioNovo(), { cidade: 'São Paulo', bairro: 'Mooca', taxa: '0' });
     await userEvent.click(botao('Adicionar bairro'));
 
-    await waitFor(() => expect(fetchSimulado).toHaveBeenCalledTimes(4));
-    expect(envio(fetchSimulado, 3)).toMatchObject({ caminho: '/api/painel/zonas-entrega', metodo: 'GET' });
+    await waitFor(() => expect(fetchSimulado).toHaveBeenCalledTimes(6));
+    expect(envio(fetchSimulado, 4)).toMatchObject({ caminho: '/api/painel/zonas-entrega', metodo: 'GET' });
     const nomes = within(screen.getByRole('list', { name: 'Bairros atendidos' }))
       .getAllByRole('listitem')
       .map((item) => item.getAttribute('aria-label'));
@@ -150,12 +150,12 @@ describe('TelaEntrega: novo bairro', () => {
   });
 
   it.each(['0', '000'])('aceita a taxa "%s" como entrega grátis, enviando zero', async (taxa) => {
-    const fetchSimulado = await abrirTela([], [201, zonaMooca], [200, { zonas: [zonaMooca] }]);
+    const fetchSimulado = await abrirTela([], [201, zonaMooca], [200, { zonas: [zonaMooca] }], [200, configuracaoBairroVazia]);
 
     await preencher(formularioNovo(), { cidade: 'São Paulo', bairro: 'Mooca', taxa });
     await userEvent.click(botao('Adicionar bairro'));
 
-    expect(envio(fetchSimulado, 2).corpo).toEqual({ cidade: 'São Paulo', bairro: 'Mooca', taxa: 0 });
+    expect(envio(fetchSimulado, 3).corpo).toEqual({ cidade: 'São Paulo', bairro: 'Mooca', taxa: 0 });
     expect(await screen.findByRole('listitem', { name: 'Mooca, São Paulo' })).toHaveTextContent('Grátis');
   });
 
@@ -168,7 +168,7 @@ describe('TelaEntrega: novo bairro', () => {
     const taxa = within(formularioNovo()).getByLabelText('Taxa de entrega');
     expect(taxa).toHaveAccessibleDescription(expect.stringContaining('Informe a taxa.'));
     expect(taxa).toHaveFocus();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
   it('mostra no bairro a recusa de zona duplicada, com o foco nele', async () => {
@@ -195,7 +195,7 @@ describe('TelaEntrega: novo bairro', () => {
     expect(screen.getByText('Informe a cidade.')).toBeInTheDocument();
     expect(screen.getByText('Informe o bairro.')).toBeInTheDocument();
     expect(within(formularioNovo()).getByLabelText('Cidade')).toHaveFocus();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
   it('o campo da taxa mostra o que se digita como dinheiro, da direita para a esquerda', async () => {
@@ -218,6 +218,7 @@ describe('TelaEntrega: editar', () => {
       [zonaCentro, zonaMooca],
       [200, devolvida],
       [200, { zonas: [devolvida, zonaMooca] }],
+      [200, configuracaoBairroVazia],
     );
 
     await userEvent.click(botao('Editar Centro, São Paulo'));
@@ -231,7 +232,7 @@ describe('TelaEntrega: editar', () => {
     await preencher(formulario, { cidade: 'São Paulo', bairro: 'centro histórico', taxa: '700' });
     await userEvent.click(campos.getByRole('button', { name: 'Salvar bairro' }));
 
-    expect(envio(fetchSimulado, 2)).toEqual({
+    expect(envio(fetchSimulado, 3)).toEqual({
       caminho: `/api/painel/zonas-entrega/${zonaCentro.id}`,
       metodo: 'PUT',
       corpo: { cidade: 'São Paulo', bairro: 'centro histórico', taxa: 700 },
@@ -250,7 +251,7 @@ describe('TelaEntrega: editar', () => {
 
     expect(screen.queryByRole('form', { name: 'Editar Centro, São Paulo' })).toBeNull();
     expect(botao('Editar Centro, São Paulo')).toHaveFocus();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
   it('mostra no bairro a recusa de zona duplicada e continua editando', async () => {
@@ -286,7 +287,7 @@ describe('TelaEntrega: excluir', () => {
     await userEvent.click(botao('Cancelar'));
 
     expect(botao('Excluir Centro, São Paulo')).toHaveFocus();
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
   it('confirmada, exclui a zona, tira da lista e anuncia', async () => {
@@ -295,7 +296,7 @@ describe('TelaEntrega: excluir', () => {
     await userEvent.click(botao('Excluir Centro, São Paulo'));
     await userEvent.click(botao('Confirmar exclusão'));
 
-    expect(envio(fetchSimulado, 2)).toEqual({
+    expect(envio(fetchSimulado, 3)).toEqual({
       caminho: `/api/painel/zonas-entrega/${zonaCentro.id}`,
       metodo: 'DELETE',
       corpo: undefined,

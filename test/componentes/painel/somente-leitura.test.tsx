@@ -19,7 +19,7 @@ import { configurarBaseApi, type RespostaSimulada, simularRespostasApi } from '.
 import { sessaoLojista } from '../../apoio/autenticacao';
 import { cardapioPreenchido } from '../../apoio/cardapio';
 import { cupomFrete } from '../../apoio/cupons';
-import { contagemNoPeriodo, entregadorJoao, zonaCentro } from '../../apoio/entregas';
+import { configuracaoBairroVazia, contagemNoPeriodo, entregadorJoao, zonaCentro } from '../../apoio/entregas';
 import { lojaPreenchida } from '../../apoio/lojas';
 import { conexaoDesconectada, pixPlataformaLigado } from '../../apoio/pagamentos';
 import { pedidoPainelNovo } from '../../apoio/pedidos';
@@ -48,7 +48,7 @@ const telasDeAlteracao: ReadonlyArray<readonly [string, ReactElement, RespostaSi
   ['loja', <TelaLoja key="b" />, [[200, lojaPreenchida]], 'Contato e endereço'],
   ['aparência', <TelaAparencia key="c" />, [[200, lojaPreenchida]], 'Cor principal'],
   ['cupons', <TelaCupons key="d" />, [[200, { cupons: [cupomFrete] }]], 'Novo cupom'],
-  ['entrega', <TelaEntrega key="e" />, [[200, { zonas: [zonaCentro] }]], 'Novo bairro'],
+  ['entrega', <TelaEntrega key="e" />, [[200, { zonas: [zonaCentro] }], [200, configuracaoBairroVazia]], 'Novo bairro'],
   [
     'entregadores',
     <TelaEntregadores key="f" />,
