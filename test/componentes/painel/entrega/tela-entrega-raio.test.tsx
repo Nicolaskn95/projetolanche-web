@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,7 +7,7 @@ import { CascaPainel } from '@/componentes/painel/casca-painel';
 import { TelaEntrega } from '@/componentes/painel/entrega/tela-entrega';
 import { ProvedorSessao } from '@/sessao/provedor-sessao';
 
-import { mapaRenderizado } from '../../../apoio/mapa-falso';
+import { arrastarAlcaDoRaio, mapaRenderizado } from '../../../apoio/mapa-falso';
 import { chamadaFeita, configurarBaseApi, type RespostaSimulada, simularRespostasApi } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
 import { configuracaoBairroVazia, configuracaoRaioTresFaixas, pontoLojaDeTeste } from '../../../apoio/entregas';
@@ -41,6 +41,12 @@ function envio(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: nu
 const botao = (nome: string) => screen.getByRole('button', { name: nome });
 const raio = () => screen.getByLabelText('Raio (km)');
 const faixa = (numero: number) => screen.getByRole('listitem', { name: new RegExp(`^Faixa ${numero}`) });
+
+/** A alça do mapa solta em tal distância do ponto da loja. */
+async function arrastar(metros: number) {
+  await screen.findByTestId('alca-do-raio');
+  act(() => arrastarAlcaDoRaio(metros));
+}
 
 async function digitarRaio(texto: string) {
   await userEvent.clear(raio());
@@ -264,6 +270,51 @@ describe('TelaEntrega: faixas e raio', () => {
     expect(within(faixa(3)).getByLabelText('Valor da entrega, faixa 3')).toHaveValue('R$ 8,00');
     expect(screen.queryByText('Ajustada para 3 km')).toBeNull();
     expect(screen.getByTestId('circulo')).toHaveTextContent('8000');
+  });
+
+  it('arrastar a alça do círculo muda o campo, a prévia e o círculo, sem chamar o servidor', async () => {
+    const fetchSimulado = await abrirTela(configuracaoRaioTresFaixas);
+    await arrastar(3040);
+
+    expect(raio()).toHaveValue('3');
+    expect(within(faixa(2)).getByText('Ajustada para 3 km')).toBeInTheDocument();
+    expect(within(faixa(3)).getByText('Removida: fica acima do novo raio')).toBeInTheDocument();
+    expect(screen.getByTestId('circulo')).toHaveTextContent('3000');
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+  });
+
+  it('digitar no campo move o círculo e voltar o raio ao original, arrastando, não perde faixa', async () => {
+    await abrirTela(configuracaoRaioTresFaixas);
+
+    await digitarRaio('3');
+    expect(screen.getByTestId('circulo')).toHaveTextContent('3000');
+    await arrastar(8000);
+
+    expect(raio()).toHaveValue('8');
+    expect(within(faixa(3)).getByLabelText('Valor da entrega, faixa 3')).toHaveValue('R$ 8,00');
+    expect(screen.queryByText('Ajustada para 3 km')).toBeNull();
+  });
+
+  it.each([
+    [10, '0,1', '100'],
+    [90_000, '50', '50000'],
+  ])('arrastar a alça até %i m respeita os limites do campo (%s km)', async (metros, campo, circulo) => {
+    await abrirTela(configuracaoRaioTresFaixas);
+
+    await arrastar(metros);
+
+    expect(raio()).toHaveValue(campo);
+    expect(screen.getByTestId('circulo')).toHaveTextContent(circulo);
+  });
+
+  it('Salvar depois de arrastar pergunta com o resumo e só então envia', async () => {
+    const fetchSimulado = await abrirTela(configuracaoRaioTresFaixas);
+    await arrastar(3000);
+
+    await userEvent.click(botao('Salvar faixas'));
+
+    expect(screen.getByRole('group', { name: 'Confirmar alteração das faixas' })).toBeInTheDocument();
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
   it('aumentar o raio estende a última faixa mantendo o valor', async () => {

@@ -189,6 +189,101 @@ describe('Mapa: círculo', () => {
   });
 });
 
+describe('Mapa: alça do raio', () => {
+  const alca = () => screen.getByRole('button', { name: /Alça do raio/ });
+
+  function marcadoresCriados() {
+    const criados: L.Marker[] = [];
+    const adicionar = L.Marker.prototype.addTo;
+    vi.spyOn(L.Marker.prototype, 'addTo').mockImplementation(function (this: L.Marker, mapa) {
+      criados.push(this);
+      return adicionar.call(this, mapa);
+    });
+    return criados;
+  }
+
+  it('só aparece quando a tela pede (círculo e quem ouça o raio)', async () => {
+    const { rerender } = await abrir({ circuloMetros: 3000 });
+    expect(screen.queryByRole('button', { name: /Alça do raio/ })).toBeNull();
+
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={17} aoMudarCirculo={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /Alça do raio/ })).toBeNull();
+
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={17} circuloMetros={3000} aoMudarCirculo={vi.fn()} />);
+    expect(alca()).toHaveAttribute('tabindex', '0');
+    expect(alca()).toHaveAccessibleName('Alça do raio: 3 km. Use as setas para mudar o raio.');
+  });
+
+  it('a alça fica na borda do círculo, à distância do raio, e pode ser arrastada', async () => {
+    const criados = marcadoresCriados();
+    const { rerender } = await abrir({ circuloMetros: 3000, aoMudarCirculo: vi.fn() });
+
+    const mapa = criados[0];
+    const distancia = () => L.latLng(centro.latitude, centro.longitude).distanceTo(mapa.getLatLng());
+    expect(distancia()).toBeGreaterThan(2990);
+    expect(distancia()).toBeLessThan(3010);
+    expect(mapa.getLatLng().lng).toBeGreaterThan(centro.longitude);
+    expect(alca().closest('.leaflet-marker-icon')).toHaveClass('leaflet-marker-draggable');
+
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={17} circuloMetros={5000} aoMudarCirculo={vi.fn()} />);
+    expect(distancia()).toBeGreaterThan(4990);
+    expect(distancia()).toBeLessThan(5010);
+  });
+
+  it('arrastar a alça avisa o raio em metros pela distância dela ao centro, durante o arraste', async () => {
+    const aoMudarCirculo = vi.fn();
+    const criados = marcadoresCriados();
+    await abrir({ circuloMetros: 3000, aoMudarCirculo });
+
+    const marcador = criados[0];
+    const deslocamento = 2000 / (111_195 * Math.cos((centro.latitude * Math.PI) / 180));
+    marcador.setLatLng([centro.latitude, centro.longitude + deslocamento]);
+    marcador.fire('drag');
+
+    expect(aoMudarCirculo).toHaveBeenCalledTimes(1);
+    expect(aoMudarCirculo.mock.calls[0][0]).toBeGreaterThan(1990);
+    expect(aoMudarCirculo.mock.calls[0][0]).toBeLessThan(2010);
+  });
+
+  it.each([
+    ['ArrowRight', false, 3100],
+    ['ArrowUp', false, 3100],
+    ['ArrowLeft', false, 2900],
+    ['ArrowDown', false, 2900],
+    ['ArrowRight', true, 4000],
+    ['ArrowLeft', true, 2000],
+  ])('a seta %s (Shift: %s) muda o raio para %i m', async (key, shiftKey, esperado) => {
+    const aoMudarCirculo = vi.fn();
+    await abrir({ circuloMetros: 3000, aoMudarCirculo });
+
+    fireEvent.keyDown(alca(), { key, shiftKey });
+
+    expect(aoMudarCirculo).toHaveBeenCalledWith(esperado);
+  });
+
+  it('outras teclas não mudam o raio', async () => {
+    const aoMudarCirculo = vi.fn();
+    await abrir({ circuloMetros: 3000, aoMudarCirculo });
+
+    fireEvent.keyDown(alca(), { key: 'a' });
+
+    expect(aoMudarCirculo).not.toHaveBeenCalled();
+  });
+
+  it('a alça acompanha o círculo quando a tela muda o raio, e some com ele', async () => {
+    const aoMudarCirculo = vi.fn();
+    const { rerender } = await abrir({ circuloMetros: 3000, aoMudarCirculo });
+
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={17} circuloMetros={5000} aoMudarCirculo={aoMudarCirculo} />);
+    expect(alca()).toHaveAccessibleName('Alça do raio: 5 km. Use as setas para mudar o raio.');
+    fireEvent.keyDown(alca(), { key: 'ArrowRight' });
+    expect(aoMudarCirculo).toHaveBeenCalledWith(5100);
+
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={17} aoMudarCirculo={aoMudarCirculo} />);
+    expect(screen.queryByRole('button', { name: /Alça do raio/ })).toBeNull();
+  });
+});
+
 describe('Mapa: ciclo de vida', () => {
   it('ao sair da tela o mapa é desmontado', async () => {
     const { unmount } = await abrir({ pino: { coordenadas: centro, arrastavel: true } });

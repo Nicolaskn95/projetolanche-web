@@ -19,6 +19,8 @@ import {
   LINHA_FAIXA_VAZIA,
   type LinhaFaixa as TextosFaixa,
   linhaDaFaixa,
+  metrosEmKm,
+  raioDaAlca,
   resumoDaAlteracao,
   zoomParaRaio,
 } from '@/utilitarios/faixas-entrega';
@@ -45,7 +47,13 @@ function camposDeErro(quantidade: number): string[] {
 }
 
 /** Mapa do raio: o Ponto da loja fixo e o círculo (p4, p21); sem o ponto, o que falta e o atalho. */
-function MapaDoRaio({ pontoLoja, raioMetros }: { readonly pontoLoja: ConfiguracaoEntrega['pontoLoja']; readonly raioMetros: number | undefined }) {
+interface PropriedadesMapaDoRaio {
+  readonly pontoLoja: ConfiguracaoEntrega['pontoLoja'];
+  readonly raioMetros: number | undefined;
+  readonly aoArrastarRaio: (metros: number) => void;
+}
+
+function MapaDoRaio({ pontoLoja, raioMetros, aoArrastarRaio }: PropriedadesMapaDoRaio) {
   if (pontoLoja === null) {
     return (
       <p role="note" className="rounded-xl border border-alerta/40 bg-alerta-fundo px-4 py-3 text-sm font-medium text-alerta">
@@ -63,6 +71,7 @@ function MapaDoRaio({ pontoLoja, raioMetros }: { readonly pontoLoja: Configuraca
         zoom={raioMetros === undefined ? ZOOM_SEM_RAIO : zoomParaRaio(raioMetros, pontoLoja.latitude)}
         pino={{ coordenadas: pontoLoja, arrastavel: false }}
         circuloMetros={raioMetros}
+        aoMudarCirculo={aoArrastarRaio}
       />
       <p className="text-sm text-texto-suave">{LEGENDA_DO_RAIO}</p>
     </div>
@@ -217,7 +226,7 @@ export function SecaoFaixasEntrega({ configuracao, aoSalvar }: PropriedadesSecao
             <AcrescentarFaixa quantidade={linhasMostradas.length} aoAcrescentar={() => editar((atuais) => [...atuais, LINHA_FAIXA_VAZIA])} />
           </div>
           <div className="lg:sticky lg:top-22">
-            <MapaDoRaio pontoLoja={configuracao.pontoLoja} raioMetros={raioMetros} />
+            <MapaDoRaio pontoLoja={configuracao.pontoLoja} raioMetros={raioMetros} aoArrastarRaio={(metros) => mudarRaio(metrosEmKm(raioDaAlca(metros)))} />
           </div>
         </div>
 

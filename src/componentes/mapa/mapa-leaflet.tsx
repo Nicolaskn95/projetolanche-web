@@ -7,6 +7,7 @@ import { type RefObject, useEffect, useRef } from 'react';
 
 import { configuracaoDoMapa } from '@/configuracao/mapa';
 import type { Coordenadas } from '@/contratos';
+import { metrosEmKm } from '@/utilitarios/faixas-entrega';
 
 import type { PropriedadesAdaptadorMapa } from './propriedades-mapa';
 
@@ -24,6 +25,17 @@ const DESLOCAMENTO_DA_TECLA: Readonly<Record<string, readonly [number, number]>>
 const ICONE_DO_PINO = L.divIcon({
   className: '',
   html: '<span class="block size-8 -translate-x-1/2 -translate-y-full rounded-full rounded-br-none border-4 border-white bg-erro shadow-md rotate-45 origin-bottom-right"></span>',
+  iconSize: [0, 0],
+});
+
+/** Passo do raio pelas setas, em metros (o do campo); com Shift, 1 km. */
+const PASSO_RAIO_METROS = 100;
+const PASSO_RAIO_GRANDE_METROS = 1000;
+const METROS_POR_GRAU = 111_195;
+
+const ICONE_DA_ALCA = L.divIcon({
+  className: '',
+  html: '<span class="flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center"><span class="block size-5 rounded-full border-4 border-white bg-texto shadow-md"></span></span>',
   iconSize: [0, 0],
 });
 
@@ -124,6 +136,60 @@ function useCirculoLeaflet(mapa: RefObject<L.Map>, centro: Coordenadas, circuloM
   }, [mapa, latitude, longitude, circuloMetros]);
 }
 
+/** A alça fica na borda leste do círculo. */
+function pontoDaAlca({ latitude, longitude }: Coordenadas, raioMetros: number): L.LatLngExpression {
+  return [latitude, longitude + raioMetros / (METROS_POR_GRAU * Math.cos((latitude * Math.PI) / 180))];
+}
+
+type AoMudarCirculo = { current: ((metros: number) => void) | undefined };
+
+/** Setas: direita e cima aumentam o raio; esquerda e baixo diminuem (WCAG 2.1.1). */
+function raioPelaTecla(raioAtual: number, evento: KeyboardEvent): number | undefined {
+  const sentido = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[evento.key];
+  if (sentido === undefined) {
+    return undefined;
+  }
+  evento.preventDefault();
+  return raioAtual + sentido * (evento.shiftKey ? PASSO_RAIO_GRANDE_METROS : PASSO_RAIO_METROS);
+}
+
+function criarAlca(mapa: L.Map, centro: RefObject<Coordenadas>, raio: RefObject<number>, aoMudar: AoMudarCirculo): L.Marker {
+  const alca = L.marker(pontoDaAlca(centro.current, raio.current), { icon: ICONE_DA_ALCA, keyboard: true, draggable: true }).addTo(mapa);
+  // A alça só existe enquanto há quem ouça (`useAlcaLeaflet`), então o aviso nunca fica sem destino.
+  const avisar = (metros: number) => (aoMudar.current as (metros: number) => void)(metros);
+  alca.on('drag', () => avisar(mapa.distance([centro.current.latitude, centro.current.longitude], alca.getLatLng())));
+  (alca.getElement() as HTMLElement).addEventListener('keydown', (evento) => {
+    const novo = raioPelaTecla(raio.current, evento);
+    if (novo !== undefined) {
+      avisar(novo);
+    }
+  });
+  return alca;
+}
+
+/** Alça do raio: existe só com círculo e com quem ouça; fica na borda do círculo e o acompanha. */
+function useAlcaLeaflet(mapa: RefObject<L.Map>, centro: Coordenadas, circuloMetros: number | undefined, aoMudar: AoMudarCirculo) {
+  const alca = useRef<L.Marker | null>(null);
+  const centroAtual = useRef(centro);
+  const raioAtual = useRef(circuloMetros as number);
+  const ativa = circuloMetros !== undefined && aoMudar.current !== undefined;
+  useEffect(() => {
+    centroAtual.current = centro;
+    raioAtual.current = circuloMetros as number;
+    if (!ativa) {
+      alca.current?.remove();
+      alca.current = null;
+      return;
+    }
+    if (alca.current === null || !mapa.current.hasLayer(alca.current)) {
+      alca.current = criarAlca(mapa.current, centroAtual, raioAtual, aoMudar);
+    }
+    alca.current.setLatLng(pontoDaAlca(centro, raioAtual.current));
+    const elemento = alca.current.getElement() as HTMLElement;
+    elemento.setAttribute('aria-label', `Alça do raio: ${metrosEmKm(raioAtual.current)} km. Use as setas para mudar o raio.`);
+  }, [mapa, centro, circuloMetros, ativa, aoMudar]);
+}
+
 /**
  * Adaptador do Leaflet: o único arquivo que conhece o provedor do mapa. Fala só `PropriedadesAdaptadorMapa`.
  */
@@ -135,6 +201,7 @@ export default function MapaLeaflet({
   pino,
   circuloMetros,
   aoMoverPino,
+  aoMudarCirculo,
 }: PropriedadesAdaptadorMapa) {
   const recipiente = useRef<HTMLDivElement>(null);
   const mapa = useMapaLeaflet(recipiente);
@@ -142,11 +209,16 @@ export default function MapaLeaflet({
   useEffect(() => {
     aoMover.current = aoMoverPino;
   });
+  const aoMudar = useRef(aoMudarCirculo);
+  useEffect(() => {
+    aoMudar.current = aoMudarCirculo;
+  });
   const { latitude, longitude } = centro;
   useEffect(() => {
     mapa.current.setView([latitude, longitude], zoom);
   }, [mapa, latitude, longitude, zoom]);
   usePinoLeaflet(mapa, pino, rotuloPino, aoMover);
   useCirculoLeaflet(mapa, centro, circuloMetros);
+  useAlcaLeaflet(mapa, centro, circuloMetros, aoMudar);
   return <div ref={recipiente} role="group" aria-label={rotulo} className="size-full" />;
 }

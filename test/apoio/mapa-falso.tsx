@@ -17,7 +17,7 @@ export function MapaFalso(propriedades: PropriedadesMapa) {
   useEffect(() => {
     mapaRenderizado.atual = propriedades;
   });
-  const { rotulo, aviso, pino, circuloMetros, aoMoverPino } = propriedades;
+  const { rotulo, aviso, pino, circuloMetros, aoMoverPino, aoMudarCirculo } = propriedades;
   return (
     <div role="group" aria-label={rotulo}>
       {aviso !== undefined && <p role="status">{aviso}</p>}
@@ -27,6 +27,7 @@ export function MapaFalso(propriedades: PropriedadesMapa) {
         </p>
       )}
       {circuloMetros !== undefined && <p data-testid="circulo">{circuloMetros}</p>}
+      {aoMudarCirculo !== undefined && <p data-testid="alca-do-raio">Alça do raio</p>}
       {pino?.arrastavel === true && (
         <button type="button" onClick={() => aoMoverPino?.(PONTO_SOLTO_NO_TESTE)}>
           Soltar o pino
@@ -34,4 +35,9 @@ export function MapaFalso(propriedades: PropriedadesMapa) {
       )}
     </div>
   );
+}
+
+/** Arrasta a alça do raio: entrega os metros a `aoMudarCirculo`, como o adaptador faria. */
+export function arrastarAlcaDoRaio(metros: number) {
+  (mapaRenderizado.atual as PropriedadesMapa).aoMudarCirculo?.(metros);
 }

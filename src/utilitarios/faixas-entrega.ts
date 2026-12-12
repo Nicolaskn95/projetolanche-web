@@ -105,6 +105,12 @@ export function kmEmMetros(texto: string): number | undefined {
   return metros >= TETO_MINIMO_FAIXA_METROS && metros <= RAIO_MAXIMO_METROS ? metros : undefined;
 }
 
+/** O raio que a alça do mapa pede, na mesma precisão e nos mesmos limites do campo "Raio (km)". */
+export function raioDaAlca(metros: number): number {
+  const passos = Math.round(metros / PASSO_TETO_FAIXA_METROS);
+  return Math.min(RAIO_MAXIMO_METROS, Math.max(TETO_MINIMO_FAIXA_METROS, passos * PASSO_TETO_FAIXA_METROS));
+}
+
 /** Metros como km para ler e digitar: "2", "2,5". */
 export function metrosEmKm(metros: number): string {
   return (metros / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 });

@@ -20,6 +20,8 @@ export interface PropriedadesMapa {
   readonly pino?: PinoMapa;
   /** Raio, em metros, do círculo ao redor do centro (F84). */
   readonly circuloMetros?: number;
+  /** Com o círculo, liga a alça na borda dele: avisa o raio, em metros, durante o arraste e a cada passo das setas. */
+  readonly aoMudarCirculo?: (metros: number) => void;
   /** Texto sobre o mapa (ex.: "Arraste o pino até a loja."), anunciado pelo leitor de tela. */
   readonly aviso?: string;
   /** Chamado ao soltar o pino, com o mouse, o toque ou as setas do teclado. */
