@@ -6,6 +6,19 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.5] - 2026-12-12
+
+Quinta candidata à 1.0.0: PagBank como segundo provedor de PIX (F80, F81).
+
+### Adicionado
+
+- Campo de CPF no checkout, só quando o PIX da loja é pelo PagBank, com máscara e validação; o CPF não fica guardado no aparelho.
+- Confirmação ao trocar o provedor de PIX em `/admin/pix`, com PagBank na lista.
+
+### Alterado
+
+- As telas de pagamentos do lojista mostram o nome do provedor ativo (Mercado Pago ou PagBank) em vez de "Mercado Pago" fixo; a página de volta da conexão não cita provedor.
+
 ## [1.0.0-rc.4] - 2026-12-10
 
 Quarta candidata à 1.0.0: pedidos do dono de 07/12 a 10/12 no painel do lojista (F70 a F79). Só front; a API muda só de versão.
