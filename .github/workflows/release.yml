@@ -59,7 +59,8 @@ jobs:
           fi
 
   # Imagem de producao (RNF12): publicada no GitHub Container Registry na tag v*.
-  # NEXT_PUBLIC_URL_API, NEXT_PUBLIC_URL_SITE e NEXT_PUBLIC_URL_PAINEL_ERROS sao gravadas no codigo na construcao; saem das
+  # NEXT_PUBLIC_URL_API, NEXT_PUBLIC_URL_SITE, NEXT_PUBLIC_URL_PAINEL_ERROS, NEXT_PUBLIC_MAPA_URL_TILES e
+  # NEXT_PUBLIC_MAPA_ATRIBUICAO sao gravadas no codigo na construcao; saem das
   # variaveis do repositorio (Settings > Secrets and variables > Actions > Variables).
   imagem:
     if: github.event_name == 'push'
@@ -93,3 +94,5 @@ jobs:
             NEXT_PUBLIC_URL_API=${{ vars.NEXT_PUBLIC_URL_API }}
             NEXT_PUBLIC_URL_SITE=${{ vars.NEXT_PUBLIC_URL_SITE }}
             NEXT_PUBLIC_URL_PAINEL_ERROS=${{ vars.NEXT_PUBLIC_URL_PAINEL_ERROS }}
+            NEXT_PUBLIC_MAPA_URL_TILES=${{ vars.NEXT_PUBLIC_MAPA_URL_TILES }}
+            NEXT_PUBLIC_MAPA_ATRIBUICAO=${{ vars.NEXT_PUBLIC_MAPA_ATRIBUICAO }}
