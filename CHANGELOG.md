@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Alterado
+
+- Tela do WhatsApp: o aviso antes do QR Code diz que o risco de banimento existe mesmo com uso correto e traz três recomendações para reduzi-lo; a caixa de confirmação cita a restrição ou o bloqueio do número (RNF04).
+
 ## [1.0.0-rc.5] - 2026-12-12
 
 Quinta candidata à 1.0.0: PagBank como segundo provedor de PIX (F80, F81).

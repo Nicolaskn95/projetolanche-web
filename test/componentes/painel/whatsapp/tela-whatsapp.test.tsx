@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,7 +40,8 @@ async function abrirTela(conexao: ConexaoWhatsapp, ...depois: RespostaSimulada[]
 }
 
 const botaoGerar = () => screen.getByRole('button', { name: 'Gerar QR Code' });
-const caixaRisco = () => screen.getByRole('checkbox', { name: 'Li e entendi o risco' });
+const ACEITE = 'Li e entendi que o número pode ser restringido ou bloqueado pelo WhatsApp.';
+const caixaRisco = () => screen.getByRole('checkbox', { name: ACEITE });
 async function pedirQrCode() {
   await userEvent.click(caixaRisco());
   await userEvent.click(botaoGerar());
@@ -58,6 +59,7 @@ describe('situação da conexão', () => {
     expect(screen.getByRole('heading', { name: 'WhatsApp conectado: (11) 98765-4321' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Gerar QR Code' })).not.toBeInTheDocument();
     expect(screen.queryByText(AVISO_RISCO_WHATSAPP)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Antes de conectar seu WhatsApp' })).not.toBeInTheDocument();
   });
 
   it('desconectado: explica que os pedidos seguem normais e mostra o aviso de risco acima do botão (RNF04)', async () => {
@@ -71,6 +73,20 @@ describe('situação da conexão', () => {
     expect(aviso.compareDocumentPosition(botaoGerar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(imagemQr()).not.toBeInTheDocument();
+  });
+
+  it('antes de conectar, diz que o risco existe mesmo com uso correto e como reduzi-lo (RNF04)', async () => {
+    await abrirTela(whatsappDesconectado);
+
+    expect(screen.getByRole('heading', { name: 'Antes de conectar seu WhatsApp' })).toBeInTheDocument();
+    expect(AVISO_RISCO_WHATSAPP).toContain('não é a API oficial');
+    expect(AVISO_RISCO_WHATSAPP).toContain('mesmo com uso correto');
+    const cartao = screen.getByRole('region', { name: 'Conexão do WhatsApp' });
+    expect(within(cartao).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Evite chip recém-criado: use um número com histórico de conversas reais e perfil comercial preenchido (foto, nome e endereço).',
+      'Não faça disparos em massa: o PagMenu envia só mensagens de pedidos. Evite usar o mesmo número para promoções a quem não falou com a loja.',
+      'Use o WhatsApp no celular com frequência: depois de cerca de 14 dias sem uso, o WhatsApp desconecta o sistema e os avisos param.',
+    ]);
   });
 
   it('conectando sem QR Code na tela: dá a instrução de leitura e deixa gerar um novo', async () => {
@@ -132,7 +148,7 @@ describe('confirmação do risco (RNF04, E4-2 (b))', () => {
   it('o rótulo da caixa fica junto do aviso e marcar não grava nada no aparelho', async () => {
     await abrirTela(whatsappDesconectado);
 
-    await userEvent.click(screen.getByText('Li e entendi o risco'));
+    await userEvent.click(screen.getByText(ACEITE));
 
     expect(caixaRisco()).toBeChecked();
     expect(JSON.stringify({ ...localStorage })).toBe('{}');

@@ -18,6 +18,22 @@ import { TelaDoPainel } from '../tela-do-painel';
 
 const INSTRUCAO_LEITURA = 'Abra o WhatsApp no celular da loja, toque em Aparelhos conectados e leia o código.';
 
+const DICAS_RISCO = [
+  {
+    titulo: 'Evite chip recém-criado:',
+    texto: 'use um número com histórico de conversas reais e perfil comercial preenchido (foto, nome e endereço).',
+  },
+  {
+    titulo: 'Não faça disparos em massa:',
+    texto:
+      'o PagMenu envia só mensagens de pedidos. Evite usar o mesmo número para promoções a quem não falou com a loja.',
+  },
+  {
+    titulo: 'Use o WhatsApp no celular com frequência:',
+    texto: 'depois de cerca de 14 dias sem uso, o WhatsApp desconecta o sistema e os avisos param.',
+  },
+] as const;
+
 /**
  * Onde está o QR Code: `ausente` (nada pedido), `gerando` (pedido, esperando o evento), `exibido` ou
  * `venceu` (o QR Code que estava na tela venceu sem leitura). O código nunca sai da memória (RNF08).
@@ -75,6 +91,24 @@ function AreaQrCode({ qr }: { readonly qr: QrCode }) {
   ) : null;
 }
 
+/** O risco da conexão e como reduzi-lo, antes do QR Code (RNF04). */
+function AvisoRisco() {
+  return (
+    <div className="flex max-w-prose flex-col gap-3 rounded-xl border border-borda bg-fundo px-4 py-3 text-sm leading-relaxed">
+      <h3 className="text-base font-bold">Antes de conectar seu WhatsApp</h3>
+      <p>{AVISO_RISCO_WHATSAPP}</p>
+      <p>Para reduzir esse risco:</p>
+      <ul className="flex list-disc flex-col gap-2 pl-5">
+        {DICAS_RISCO.map(({ titulo, texto }) => (
+          <li key={titulo}>
+            <strong>{titulo}</strong> {texto}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 interface PropriedadesCartao {
   readonly conexao: ConexaoWhatsapp;
   readonly acoes: AcoesRecurso<ConexaoWhatsapp>;
@@ -116,9 +150,7 @@ function CartaoWhatsapp({ conexao, acoes }: PropriedadesCartao) {
       </div>
       {!conectado && (
         <>
-          <p className="max-w-prose rounded-xl border border-borda bg-fundo px-4 py-3 text-sm leading-relaxed">
-            {AVISO_RISCO_WHATSAPP}
-          </p>
+          <AvisoRisco />
           <label className="flex min-h-12 max-w-prose cursor-pointer items-center gap-3 text-base font-semibold">
             <input
               type="checkbox"
@@ -126,7 +158,7 @@ function CartaoWhatsapp({ conexao, acoes }: PropriedadesCartao) {
               onChange={(evento) => setRiscoEntendido(evento.target.checked)}
               className="size-6 shrink-0 cursor-pointer accent-texto focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-texto"
             />
-            Li e entendi o risco
+            Li e entendi que o número pode ser restringido ou bloqueado pelo WhatsApp.
           </label>
           <Botao
             onClick={gerarQrCode}
