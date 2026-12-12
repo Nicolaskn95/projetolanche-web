@@ -2,18 +2,26 @@
 
 import { type InputHTMLAttributes, useRef, useState } from 'react';
 
-import { atualizarDadosLojaEntradaSchema, type EnderecoLoja, type LojaPainel } from '@/contratos';
+import {
+  atualizarDadosLojaEntradaSchema,
+  type EnderecoLoja,
+  enderecoLojaEntradaSchema,
+  type LojaPainel,
+} from '@/contratos';
 import { CampoCep, CampoTelefone } from '@/componentes/base/campo-mascarado';
 import { CampoNumeroEndereco } from '@/componentes/base/campo-numero-endereco';
 import { CampoTexto } from '@/componentes/base/campo-texto';
+import { usePontoLoja } from '@/ganchos/use-ponto-loja';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
 import { AVISOS_CEP, useConsultaCepLoja } from '@/ganchos/use-consulta-cep-loja';
 import { atualizarDadosLoja } from '@/servicos/lojas.servico';
 import { useSessao } from '@/sessao/provedor-sessao';
 import { formatarCep, formatarTelefone, somenteDigitos } from '@/utilitarios/formatar-contato';
 import { numeroEnderecoGravado } from '@/utilitarios/mascaras';
+import { enderecoMudou, motivoSalvarTravado, notasDoMapa } from '@/utilitarios/ponto-loja';
 
 import { CartaoFormulario } from './cartao-formulario';
+import { SecaoMapaLoja } from './secao-mapa-loja';
 
 /** Id do cartão: alvo do link do aviso "Falta o endereço da loja" (R4-2). */
 export const ANCORA_CONTATO_ENDERECO = 'contato-e-endereco';
@@ -72,6 +80,7 @@ const CAMPOS = [
   'endereco.cep',
   'endereco.numero',
   ...CAMPOS_DE_TEXTO.map((campo) => campo.nome),
+  'pontoLoja',
 ];
 
 /** Loja que ainda não preencheu o endereço: os campos começam em branco. */
@@ -132,12 +141,25 @@ export function FormularioDadosLoja({ loja, aoSalvar }: PropriedadesFormularioDa
   const { chamarAutenticado } = useSessao();
   const [valores, setValores] = useState(() => valoresIniciais(loja));
   const campoNumero = useRef<HTMLInputElement>(null);
+  const dadosDaTela = montarDadosLoja(valores);
+  const enderecoDaTela = enderecoLojaEntradaSchema.safeParse(dadosDaTela.endereco);
+  const endereco = enderecoDaTela.success ? enderecoDaTela.data : null;
+  const ponto = usePontoLoja(loja, endereco);
+  const { pino } = ponto.visao;
+  const mudou = enderecoMudou(endereco, loja.endereco);
   const { erros, enviando, concluido, aoEnviar, limparAvisos } = useEnvioFormulario({
     esquema: atualizarDadosLojaEntradaSchema,
     campos: CAMPOS,
-    montarEntrada: montarDadosLoja,
+    // O pino vai junto só quando o lojista o conferiu (p12); sem ele, o servidor decide pelo modo (S6-3).
+    montarEntrada: (campos) => ({
+      ...montarDadosLoja(campos),
+      ...(ponto.confirmado && pino !== null ? { pontoLoja: pino } : {}),
+    }),
     enviar: (entrada) => chamarAutenticado((token) => atualizarDadosLoja(token, entrada)),
-    aoConcluir: aoSalvar,
+    aoConcluir: (salva) => {
+      ponto.aoSalvar(salva);
+      aoSalvar(salva);
+    },
     continuaNaTela: true,
   });
   const consulta = useConsultaCepLoja(({ logradouro, bairro, cidade, uf }) => {
@@ -164,6 +186,7 @@ export function FormularioDadosLoja({ loja, aoSalvar }: PropriedadesFormularioDa
       descricao="Aparecem no cardápio para o cliente saber como falar com você e onde fica a loja."
       erroGeral={erros.geral}
       enviando={enviando}
+      motivoTravado={motivoSalvarTravado(loja.modoEntrega, mudou, ponto.confirmado)}
       avisoConcluido={concluido ? 'Dados salvos.' : undefined}
       rotuloBotao="Salvar dados"
       textoEnviando="Salvando…"
@@ -225,6 +248,26 @@ export function FormularioDadosLoja({ loja, aoSalvar }: PropriedadesFormularioDa
             erro={erros.campos[nome]}
           />
         ))}
+        {(loja.endereco !== null || endereco !== null) && (
+          <SecaoMapaLoja
+            visao={ponto.visao}
+            confirmado={ponto.confirmado}
+            aoConfirmar={ponto.setConfirmado}
+            aoMoverPino={ponto.moverPino}
+            aoLocalizar={ponto.localizar}
+            localizando={ponto.localizando}
+            podeLocalizar={endereco !== null}
+            erro={erros.campos.pontoLoja}
+            notas={notasDoMapa({
+              modo: loja.modoEntrega,
+              lojaTemEndereco: loja.endereco !== null,
+              pontoGravado: loja.pontoLoja,
+              pino,
+              mudou,
+              confirmado: ponto.confirmado,
+            })}
+          />
+        )}
       </div>
     </CartaoFormulario>
   );

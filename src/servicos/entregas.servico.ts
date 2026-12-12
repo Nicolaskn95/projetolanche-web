@@ -1,5 +1,8 @@
 import {
+  type EnderecoLojaEntrada,
   type ListaZonasEntrega,
+  type LocalizacaoEnderecoLoja,
+  rotaLocalizarEnderecoLoja,
   rotaAtualizarZonaEntrega,
   rotaCriarZonaEntrega,
   rotaExcluirZonaEntrega,
@@ -35,4 +38,12 @@ export const atualizarZonaEntrega = alterarPeloId<ZonaEntrega, SalvarZonaEntrega
 /** `DELETE /api/painel/zonas-entrega/:zonaId`: o bairro passa a ficar fora da área de entrega. */
 export function excluirZonaEntrega(tokenAcesso: string, zonaId: string): Promise<void> {
   return chamarRotaSemCorpo(rotaExcluirZonaEntrega, { tokenAcesso, parametros: { zonaId } });
+}
+
+/**
+ * `POST /api/painel/entrega/localizacao`: onde o endereço da loja fica no mapa (RF11, p11). Não grava nada; serviço
+ * de mapas fora do ar volta como `nao_encontrado`, nunca como erro. As coordenadas só vão no corpo (S6-6).
+ */
+export function localizarEnderecoLoja(tokenAcesso: string, endereco: EnderecoLojaEntrada): Promise<LocalizacaoEnderecoLoja> {
+  return chamarRotaComCorpo(rotaLocalizarEnderecoLoja, { tokenAcesso, corpo: { endereco } });
 }

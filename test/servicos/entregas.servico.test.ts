@@ -6,15 +6,30 @@ import {
   criarZonaEntrega,
   excluirZonaEntrega,
   listarZonasEntrega,
+  localizarEnderecoLoja,
 } from '@/servicos/entregas.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
+import { entradaDadosLoja } from '../apoio/lojas';
 import { zonaCentro, zonaMooca } from '../apoio/entregas';
 
 const entrada = { cidade: 'São Paulo', bairro: 'Centro', taxa: 500 };
 
+const enderecoLoja = entradaDadosLoja.endereco;
+const pracaDaSe = { latitude: -23.5503, longitude: -46.6339 };
+
 const servicos = [
+  {
+    nome: 'localizarEnderecoLoja',
+    chamar: () => localizarEnderecoLoja('token-acesso', enderecoLoja),
+    resposta: { situacao: 'encontrado', coordenadas: pracaDaSe },
+    foraDoContrato: { situacao: 'encontrado', coordenadas: { latitude: 95, longitude: 0 } },
+    status: 200,
+    metodo: 'POST',
+    caminho: '/api/painel/entrega/localizacao',
+    corpoEnviado: { endereco: enderecoLoja },
+  },
   {
     nome: 'listarZonasEntrega',
     chamar: () => listarZonasEntrega('token-acesso'),

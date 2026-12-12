@@ -9,6 +9,9 @@ import { socketsCriados } from './tempo-real';
 // Nenhum teste chega à rede pelo tempo real: o `socket.io-client` é o emissor falso (seção 3.8).
 vi.mock('socket.io-client', async () => (await import('./tempo-real')).moduloSocketFalso);
 
+// Nenhum teste de tela desenha mapa nem chama serviço de mapas: o `Mapa` é o dublê (o teste do Mapa desfaz isto).
+vi.mock('@/componentes/mapa/mapa', async () => ({ Mapa: (await import('./mapa-falso')).MapaFalso }));
+
 // O jsdom não tem Web Audio; o alerta sonoro do Kanban (RF09) toca num contexto falso.
 globalThis.AudioContext = ContextoAudioFalso as unknown as typeof AudioContext;
 

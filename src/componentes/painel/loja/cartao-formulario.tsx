@@ -11,6 +11,8 @@ interface PropriedadesCartaoFormulario {
   readonly enviando: boolean;
   /** Trava o botão de salvar enquanto outra ação do mesmo cartão está em andamento. */
   readonly travado?: boolean;
+  /** Presente, o botão fica travado e este texto, ao lado dele, diz por quê. */
+  readonly motivoTravado?: string;
   /** Presente, aparece ao lado do botão como confirmação do último envio. */
   readonly avisoConcluido?: string;
   readonly rotuloBotao: string;
@@ -33,6 +35,7 @@ export function CartaoFormulario({
   erroGeral,
   enviando,
   travado,
+  motivoTravado,
   avisoConcluido,
   rotuloBotao,
   textoEnviando,
@@ -42,6 +45,7 @@ export function CartaoFormulario({
   ancora,
 }: PropriedadesCartaoFormulario) {
   const idGerado = useId();
+  const idMotivo = `${idGerado}-motivo`;
   const idTitulo = ancora === undefined ? idGerado : `${ancora}-titulo`;
   return (
     <form
@@ -64,9 +68,19 @@ export function CartaoFormulario({
       <AvisoErro mensagem={erroGeral} />
       {children}
       <div className="flex flex-col gap-3 border-t border-borda pt-6 sm:flex-row sm:items-center">
-        <Botao type="submit" disabled={travado} textoCarregando={enviando ? textoEnviando : undefined}>
+        <Botao
+          type="submit"
+          disabled={travado || motivoTravado !== undefined}
+          aria-describedby={motivoTravado === undefined ? undefined : idMotivo}
+          textoCarregando={enviando ? textoEnviando : undefined}
+        >
           {rotuloBotao}
         </Botao>
+        {motivoTravado !== undefined && (
+          <p id={idMotivo} className="text-sm font-semibold text-texto-suave">
+            {motivoTravado}
+          </p>
+        )}
         <p role="status" className="text-sm font-semibold text-texto-suave">
           {avisoConcluido}
         </p>
