@@ -158,7 +158,7 @@ export function aplicarCepRaio(estado: EstadoRaio, consulta: ConsultaCepRaio): E
 }
 
 const AVISO_ACHADO = 'Confira se o pino está no local da entrega.';
-const AVISO_APROXIMADO = 'Não achamos o endereço exato no mapa. Arraste o pino até o local da entrega.';
+const AVISO_APROXIMADO = 'Não achamos o endereço exato no mapa. Toque no local da entrega ou arraste o pino até ele.';
 
 /** Aviso sobre o mapa enquanto o local não foi confirmado; confirmado, some. */
 export function avisoDoMapa(estado: EstadoRaio): string | undefined {
@@ -166,6 +166,14 @@ export function avisoDoMapa(estado: EstadoRaio): string | undefined {
     return undefined;
   }
   return estado.pino.origem === 'aproximado' ? AVISO_APROXIMADO : AVISO_ACHADO;
+}
+
+/**
+ * O local só se confirma com um pino que aponta para ele: o `aproximado` abre na região (ou na própria loja, com o
+ * serviço de mapas fora do ar) e o cliente precisa levá-lo antes (p6).
+ */
+export function podeConfirmarLocal({ pino }: EstadoRaio): boolean {
+  return pino !== null && pino.origem !== 'aproximado';
 }
 
 /** O pino abre onde o servidor localizou o endereço (p6); a taxa anterior deixa de valer. */

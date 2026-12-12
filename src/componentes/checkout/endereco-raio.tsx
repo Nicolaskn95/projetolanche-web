@@ -1,6 +1,6 @@
 'use client';
 
-import { avisoDoMapa, enderecoParaLocalizar, localNoMapa, type EstadoRaio } from '@/checkout/entrega-raio';
+import { avisoDoMapa, enderecoParaLocalizar, localNoMapa, podeConfirmarLocal, type EstadoRaio } from '@/checkout/entrega-raio';
 import type { EnderecoLembrado } from '@/checkout/registro-cliente';
 import type { EntregaRaio } from '@/checkout/use-entrega-raio';
 import { CampoCep } from '@/componentes/base/campo-mascarado';
@@ -177,6 +177,7 @@ function LocalDaEntrega({ raio, aoRetirar }: { readonly raio: EntregaRaio; reado
           pino={{ coordenadas: local.pino.coordenadas, arrastavel: true }}
           aviso={avisoDoMapa(estado)}
           aoMoverPino={raio.moverPino}
+          aoTocarMapa={estado.calculo.etapa === 'nenhum' ? raio.moverPino : undefined}
         />
       )}
       <SituacaoDoLocal raio={raio} aoRetirar={aoRetirar} />
@@ -185,7 +186,7 @@ function LocalDaEntrega({ raio, aoRetirar }: { readonly raio: EntregaRaio; reado
 }
 
 function SituacaoDoLocal({ raio, aoRetirar }: { readonly raio: EntregaRaio; readonly aoRetirar: () => void }) {
-  const { calculo, pino } = raio.estado;
+  const { calculo } = raio.estado;
   switch (calculo.etapa) {
     case 'calculando':
       return (
@@ -219,7 +220,7 @@ function SituacaoDoLocal({ raio, aoRetirar }: { readonly raio: EntregaRaio; read
     default:
       return (
         <div className="flex flex-col gap-3">
-          {pino !== null && (
+          {podeConfirmarLocal(raio.estado) && (
             <button type="button" onClick={raio.confirmar} className={`${ESTILO_ACAO_LOJA} self-stretch md:self-start`}>
               Confirmar local
             </button>

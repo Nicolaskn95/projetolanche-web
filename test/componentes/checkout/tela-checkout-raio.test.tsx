@@ -22,7 +22,7 @@ vi.mock('next/navigation', async () => (await import('../../apoio/navegacao')).m
 const CHAVE = '3b241101-e2bb-4255-8caf-4136c566a962';
 const SLUG = 'lanche-do-ze';
 const AVISO_ACHADO = 'Confira se o pino está no local da entrega.';
-const AVISO_APROXIMADO = 'Não achamos o endereço exato no mapa. Arraste o pino até o local da entrega.';
+const AVISO_APROXIMADO = 'Não achamos o endereço exato no mapa. Toque no local da entrega ou arraste o pino até ele.';
 
 type Usuario = ReturnType<typeof userEvent.setup>;
 type FetchSimulado = ReturnType<typeof simularRespostasApi>;
@@ -253,6 +253,37 @@ describe('checkout no modo raio: pino e confirmação do local (p6, p19)', () =>
     await localizar(usuario);
 
     expect(screen.getByText(AVISO_APROXIMADO)).toBeVisible();
+  });
+
+  it('endereço aproximado só se confirma depois de o cliente levar o pino: ele pode ter aberto na própria loja (p6)', async () => {
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, aproximado], [200, atendido(700)]);
+    const { usuario } = abrirCheckout();
+    await identificar(usuario);
+    await escolherDelivery(usuario);
+    await preencherEndereco(usuario);
+    await localizar(usuario);
+    expect(screen.queryByRole('button', { name: 'Confirmar local' })).toBeNull();
+
+    await usuario.click(botao('Tocar no mapa'));
+    await confirmarLocal(usuario);
+
+    expect(await screen.findByText('Local confirmado.')).toBeVisible();
+    expect(corpoDaChamada(fetchSimulado, 2)).toEqual({ pontoEntrega: PONTO_SOLTO_NO_TESTE });
+  });
+
+  it('confirmado o local, um toque no mapa não mexe no pino; arrastar, sim', async () => {
+    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
+    const { usuario } = abrirCheckout();
+    await identificar(usuario);
+    await escolherDelivery(usuario);
+    await preencherEndereco(usuario);
+    await localizar(usuario);
+    expect(botao('Tocar no mapa')).toBeVisible();
+    await confirmarLocal(usuario);
+    await screen.findByText('Local confirmado.');
+
+    expect(screen.queryByRole('button', { name: 'Tocar no mapa' })).toBeNull();
+    expect(botao('Soltar o pino')).toBeVisible();
   });
 
   it('falha ao localizar: mostra a mensagem e o botão serve para tentar de novo', async () => {

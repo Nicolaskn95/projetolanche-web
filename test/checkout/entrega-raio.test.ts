@@ -144,7 +144,7 @@ describe('pino e vista (p6)', () => {
     expect(avisoDoMapa(completo)).toBeUndefined();
     expect(avisoDoMapa(achado)).toBe('Confira se o pino está no local da entrega.');
     expect(avisoDoMapa(comPinoMovido(perto, outroPonto))).toBe('Confira se o pino está no local da entrega.');
-    expect(avisoDoMapa(perto)).toBe('Não achamos o endereço exato no mapa. Arraste o pino até o local da entrega.');
+    expect(avisoDoMapa(perto)).toBe('Não achamos o endereço exato no mapa. Toque no local da entrega ou arraste o pino até ele.');
     expect(avisoDoMapa({ ...achado, calculo: { etapa: 'atendido', taxa: 0 } })).toBeUndefined();
     expect(avisoDoMapa({ ...achado, calculo: { etapa: 'calculando' } })).toBeUndefined();
   });
