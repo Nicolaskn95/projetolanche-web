@@ -26,6 +26,8 @@ type Falta = 'pontoLoja' | 'faixas';
 
 interface PropriedadesSecaoModo {
   readonly modo: ModoEntrega;
+  /** Já há faixa guardada: deixa de faltar assim que o lojista a salva na mesma tela. */
+  readonly temFaixas: boolean;
   /** A configuração que o servidor devolveu depois de trocar o modo. */
   readonly aoTrocar: (configuracao: ConfiguracaoEntrega) => void;
   /** O raio não pôde ligar: a tela abre as faixas para o lojista completar. */
@@ -37,13 +39,14 @@ function faltasDoErro(erro: ErroApi): Falta[] {
 }
 
 /** Escolha entre entrega por bairro e por raio (RF11, p2, p14): mostra o modo ativo e confirma a troca. */
-export function SecaoModoEntrega({ modo, aoTrocar, aoFaltar }: PropriedadesSecaoModo) {
+export function SecaoModoEntrega({ modo, temFaixas, aoTrocar, aoFaltar }: PropriedadesSecaoModo) {
   const nome = useId();
   const { chamarAutenticado } = useSessao();
   const [pendente, setPendente] = useState<ModoEntrega | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string>();
-  const [faltas, setFaltas] = useState<Falta[]>([]);
+  const [faltasDoServidor, setFaltas] = useState<Falta[]>([]);
+  const faltas = faltasDoServidor.filter((falta) => falta !== 'faixas' || !temFaixas);
 
   async function trocar(novo: ModoEntrega) {
     setEnviando(true);
@@ -114,6 +117,11 @@ export function SecaoModoEntrega({ modo, aoTrocar, aoFaltar }: PropriedadesSecao
       )}
 
       <AvisoErro mensagem={erro} />
+      {faltasDoServidor.length > 0 && faltas.length === 0 && (
+        <p role="status" className="rounded-xl border border-borda bg-fundo px-4 py-3 text-base font-semibold">
+          Tudo pronto. Escolha “Por raio” de novo para ligar.
+        </p>
+      )}
       {faltas.length > 0 && (
         <div role="alert" className="flex flex-col gap-2 rounded-xl border border-alerta/40 bg-alerta-fundo px-4 py-3 text-alerta">
           <p className="font-semibold">Falta pouco para entregar por raio:</p>

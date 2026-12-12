@@ -138,6 +138,7 @@ function ConteudoEntrega({ dados, acoes }: { readonly dados: DadosEntrega; reado
       <div className="flex flex-col gap-6">
         <SecaoModoEntrega
           modo={configuracao.modoEntrega}
+          temFaixas={configuracao.faixas.length > 0}
           aoTrocar={(nova) => {
             guardarConfiguracao(nova);
             setPreparandoRaio(false);

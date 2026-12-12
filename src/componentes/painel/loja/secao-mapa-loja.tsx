@@ -38,7 +38,8 @@ export function SecaoMapaLoja({
             Ponto da loja no mapa
           </h4>
           <p className="max-w-prose text-sm leading-relaxed text-texto-suave">
-            Arraste o pino até a porta da loja. Com o pino no lugar certo, a entrega por raio mede a distância daí.
+            Toque no mapa ou arraste o pino até a porta da loja. Com o pino no lugar certo, a entrega por raio mede a
+            distância daí.
           </p>
         </div>
         <Botao
@@ -59,6 +60,7 @@ export function SecaoMapaLoja({
         pino={visao.pino === null ? undefined : { coordenadas: visao.pino, arrastavel: true }}
         aviso={visao.aviso}
         aoMoverPino={aoMoverPino}
+        aoTocarMapa={aoMoverPino}
       />
       <label className="flex min-h-12 cursor-pointer items-center gap-3 text-base font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-60">
         <input

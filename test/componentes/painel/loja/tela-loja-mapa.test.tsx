@@ -149,7 +149,7 @@ describe('Mapa do endereço da loja: localizar', () => {
 
     await userEvent.click(botaoLocalizar());
 
-    expect(await screen.findByText('Não conseguimos localizar o endereço. Arraste o pino até a loja.')).toBeVisible();
+    expect(await screen.findByText('Não conseguimos localizar o endereço. Aproxime o mapa e toque onde fica a loja.')).toBeVisible();
     expect(pinoNaTela()).toBe(`${praca.latitude},${praca.longitude}`);
   });
 
@@ -158,7 +158,7 @@ describe('Mapa do endereço da loja: localizar', () => {
 
     await userEvent.click(botaoLocalizar());
 
-    expect(await screen.findByText('Não conseguimos localizar o endereço. Arraste o pino até a loja.')).toBeVisible();
+    expect(await screen.findByText('Não conseguimos localizar o endereço. Aproxime o mapa e toque onde fica a loja.')).toBeVisible();
     expect(pinoNaTela()).toBeUndefined();
     expect(mapaRenderizado.atual?.zoom).toBe(4);
   });
@@ -168,7 +168,7 @@ describe('Mapa do endereço da loja: localizar', () => {
 
     await userEvent.click(botaoLocalizar());
 
-    expect(await screen.findByText('Não conseguimos localizar o endereço. Arraste o pino até a loja.')).toBeVisible();
+    expect(await screen.findByText('Não conseguimos localizar o endereço. Aproxime o mapa e toque onde fica a loja.')).toBeVisible();
     expect(screen.queryByText('Mensagem da API.')).toBeNull();
   });
 
@@ -277,14 +277,33 @@ describe('Mapa do endereço da loja: o que vai no Salvar', () => {
     expect(corpoDe(fetchSimulado, 2).pontoLoja).toEqual(PONTO_SOLTO_NO_TESTE);
   });
 
+  it('sem endereço achado e sem pino, tocar no mapa põe o pino, que confirmado vai no Salvar (p11)', async () => {
+    const fetchSimulado = await abrirTela(
+      lojaPreenchida,
+      [200, { situacao: 'nao_encontrado' }],
+      [200, { ...lojaPreenchida, pontoLoja: PONTO_SOLTO_NO_TESTE }],
+    );
+    await userEvent.click(botaoLocalizar());
+    await screen.findByText('Não conseguimos localizar o endereço. Aproxime o mapa e toque onde fica a loja.');
+
+    await userEvent.click(formulario().getByRole('button', { name: 'Tocar no mapa' }));
+
+    expect(pinoNaTela()).toBe(`${PONTO_SOLTO_NO_TESTE.latitude},${PONTO_SOLTO_NO_TESTE.longitude}`);
+    expect(screen.queryByText(/Não conseguimos localizar/)).toBeNull();
+    await userEvent.click(caixaConfirmar());
+    await userEvent.click(botaoSalvar());
+    await formulario().findByText('Dados salvos.');
+    expect(corpoDe(fetchSimulado, 3).pontoLoja).toEqual(PONTO_SOLTO_NO_TESTE);
+  });
+
   it('soltar o pino tira o aviso do mapa', async () => {
     await abrirTela(lojaBairroComPonto, [200, { situacao: 'nao_encontrado' }]);
     await userEvent.click(botaoLocalizar());
-    await screen.findByText('Não conseguimos localizar o endereço. Arraste o pino até a loja.');
+    await screen.findByText('Não conseguimos localizar o endereço. Aproxime o mapa e toque onde fica a loja.');
 
     await userEvent.click(formulario().getByRole('button', { name: 'Soltar o pino' }));
 
-    expect(screen.queryByText('Não conseguimos localizar o endereço. Arraste o pino até a loja.')).toBeNull();
+    expect(screen.queryByText('Não conseguimos localizar o endereço. Aproxime o mapa e toque onde fica a loja.')).toBeNull();
   });
 
   it('sem confirmar, o pino não vai: a loja só manda o ponto que o lojista conferiu', async () => {

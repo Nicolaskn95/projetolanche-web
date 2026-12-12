@@ -51,7 +51,7 @@ export function LinhaFaixa({
       </div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-start">
         <CampoTexto
-          rotulo={`Distância até (km), faixa ${numero}`}
+          rotulo={`Até (km), faixa ${numero}`}
           nome={`faixas.${numero - 1}.tetoMetros`}
           inputMode="decimal"
           autoComplete="off"

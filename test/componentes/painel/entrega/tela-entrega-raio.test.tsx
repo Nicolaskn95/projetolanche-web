@@ -171,6 +171,23 @@ describe('TelaEntrega: modo de entrega', () => {
     expect(within(aviso).getByRole('link', { name: 'Cadastre pelo menos uma faixa' })).toBeInTheDocument();
   });
 
+  it('salvar a faixa que faltava tira o aviso e diz que já dá para ligar o raio', async () => {
+    const comPonto = { ...configuracaoBairroVazia, pontoLoja: pontoLojaDeTeste };
+    await abrirTela(comPonto, erroDeRaioIncompleto(['faixas']), [200, { ...comPonto, faixas: [{ tetoMetros: 2000, taxa: 500 }], raioMetros: 2000 }]);
+    await userEvent.click(screen.getByRole('radio', { name: /Por raio/ }));
+    await userEvent.click(botao('Confirmar troca'));
+    await screen.findByRole('link', { name: 'Cadastre pelo menos uma faixa' });
+    expect(screen.queryByText(/Tudo pronto/)).toBeNull();
+
+    await userEvent.type(screen.getByLabelText('Até (km), faixa 1'), '2');
+    await userEvent.type(screen.getByLabelText('Valor da entrega, faixa 1'), '500');
+    await userEvent.click(botao('Salvar faixas'));
+    await userEvent.click(botao('Confirmar e salvar'));
+
+    expect(await screen.findByText('Tudo pronto. Escolha “Por raio” de novo para ligar.')).toBeVisible();
+    expect(screen.queryByText('Falta pouco para entregar por raio:')).toBeNull();
+  });
+
   it('MODO_RAIO_INCOMPLETO só pelo ponto da loja não pede faixa', async () => {
     await abrirTela(configuracaoRaioTresFaixas, erroDeRaioIncompleto(['pontoLoja']));
 
@@ -205,7 +222,7 @@ describe('TelaEntrega: faixas e raio', () => {
     expect(within(faixa(2)).getByText('Acima de 2 km até 5 km')).toBeInTheDocument();
     expect(within(faixa(3)).getByText('Acima de 5 km até 8 km')).toBeInTheDocument();
     expect(within(faixa(2)).getByLabelText('Valor da entrega, faixa 2')).toHaveValue('R$ 5,00');
-    expect(screen.getByLabelText('Distância até (km), faixa 1')).toHaveAttribute('name', 'faixas.0.tetoMetros');
+    expect(screen.getByLabelText('Até (km), faixa 1')).toHaveAttribute('name', 'faixas.0.tetoMetros');
     expect(screen.getByLabelText('Valor da entrega, faixa 1')).toHaveAttribute('name', 'faixas.0.taxa');
     expect(raio()).toHaveValue('8');
     expect(raio()).toHaveAccessibleDescription('Mude o raio para ver o que acontece com as faixas antes de salvar.');
@@ -229,7 +246,7 @@ describe('TelaEntrega: faixas e raio', () => {
     const excluir = botao('Excluir faixa 1');
     expect(excluir).toHaveAttribute('aria-disabled', 'true');
     expect(excluir).toHaveAccessibleDescription('A última faixa não pode ser excluída: o raio precisa de pelo menos uma faixa.');
-    expect(screen.getByLabelText('Distância até (km), faixa 1')).toHaveValue('3');
+    expect(screen.getByLabelText('Até (km), faixa 1')).toHaveValue('3');
     expect(screen.getByText('A última faixa não pode ser excluída: o raio precisa de pelo menos uma faixa.')).toBeInTheDocument();
     await userEvent.click(excluir);
     expect(faixa(1)).toBeInTheDocument();
@@ -401,7 +418,7 @@ describe('TelaEntrega: faixas e raio', () => {
     await abrirTela(configuracaoRaioTresFaixas);
 
     await userEvent.click(botao('Acrescentar faixa'));
-    await userEvent.type(screen.getByLabelText('Distância até (km), faixa 4'), '9');
+    await userEvent.type(screen.getByLabelText('Até (km), faixa 4'), '9');
     await userEvent.type(screen.getByLabelText('Valor da entrega, faixa 4'), '1000');
     await userEvent.click(botao('Salvar faixas'));
 
@@ -440,7 +457,7 @@ describe('TelaEntrega: faixas e raio', () => {
 
     await screen.findByRole('form', { name: 'Faixas de distância' });
 
-    expect(screen.getByLabelText('Distância até (km), faixa 1')).toHaveValue('');
+    expect(screen.getByLabelText('Até (km), faixa 1')).toHaveValue('');
     expect(within(faixa(1)).getByText('Faixa 1')).toBeInTheDocument();
     expect(screen.queryByRole('listitem', { name: 'Faixa 2' })).toBeNull();
   });
@@ -468,8 +485,8 @@ describe('TelaEntrega: faixas e raio', () => {
 
   it('faixas fora de ordem são recusadas no navegador, pelo contrato', async () => {
     const fetchSimulado = await abrirTela(configuracaoRaioTresFaixas);
-    await userEvent.clear(screen.getByLabelText('Distância até (km), faixa 2'));
-    await userEvent.type(screen.getByLabelText('Distância até (km), faixa 2'), '1');
+    await userEvent.clear(screen.getByLabelText('Até (km), faixa 2'));
+    await userEvent.type(screen.getByLabelText('Até (km), faixa 2'), '1');
 
     await userEvent.click(botao('Salvar faixas'));
 
@@ -485,7 +502,7 @@ describe('TelaEntrega: faixas e raio', () => {
 
     await userEvent.click(botao('Confirmar e salvar'));
 
-    await waitFor(() => expect(screen.getByLabelText('Distância até (km), faixa 2')).toHaveAccessibleDescription('Teto repetido.'));
+    await waitFor(() => expect(screen.getByLabelText('Até (km), faixa 2')).toHaveAccessibleDescription('Teto repetido.'));
     expect(screen.getByText('Dados inválidos.')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Confirmar alteração das faixas' })).toBeNull();
   });

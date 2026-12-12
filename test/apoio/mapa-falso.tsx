@@ -17,7 +17,7 @@ export function MapaFalso(propriedades: PropriedadesMapa) {
   useEffect(() => {
     mapaRenderizado.atual = propriedades;
   });
-  const { rotulo, aviso, pino, circuloMetros, aoMoverPino, aoMudarCirculo } = propriedades;
+  const { rotulo, aviso, pino, circuloMetros, aoMoverPino, aoMudarCirculo, aoTocarMapa } = propriedades;
   return (
     <div role="group" aria-label={rotulo}>
       {aviso !== undefined && <p role="status">{aviso}</p>}
@@ -31,6 +31,11 @@ export function MapaFalso(propriedades: PropriedadesMapa) {
       {pino?.arrastavel === true && (
         <button type="button" onClick={() => aoMoverPino?.(PONTO_SOLTO_NO_TESTE)}>
           Soltar o pino
+        </button>
+      )}
+      {aoTocarMapa !== undefined && (
+        <button type="button" onClick={() => aoTocarMapa(PONTO_SOLTO_NO_TESTE)}>
+          Tocar no mapa
         </button>
       )}
     </div>

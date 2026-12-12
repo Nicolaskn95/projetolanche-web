@@ -284,6 +284,47 @@ describe('Mapa: alça do raio', () => {
   });
 });
 
+describe('Mapa: vista', () => {
+  function vistasPedidas() {
+    return vi.spyOn(L.Map.prototype, 'setView');
+  }
+
+  it('vai ao centro e ao zoom da tela sem animar (o Leaflet ignora o zoom pedido durante outra animação)', async () => {
+    const setView = vistasPedidas();
+    const { rerender } = await abrir();
+
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={11} />);
+
+    expect(setView).toHaveBeenCalledTimes(2);
+    expect(setView).toHaveBeenLastCalledWith([centro.latitude, centro.longitude], 11, expect.objectContaining({ animate: false }));
+  });
+
+  it('enquanto a alça é arrastada o zoom fica parado; ao soltar, vai ao último pedido', async () => {
+    const criados: L.Marker[] = [];
+    const adicionar = L.Marker.prototype.addTo;
+    vi.spyOn(L.Marker.prototype, 'addTo').mockImplementation(function (this: L.Marker, mapa) {
+      criados.push(this);
+      return adicionar.call(this, mapa);
+    });
+    const aoMudarCirculo = vi.fn();
+    const { rerender } = await abrir({ circuloMetros: 3000, aoMudarCirculo });
+    const setView = vistasPedidas();
+    setView.mockClear();
+
+    criados[0].fire('dragstart');
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={12} circuloMetros={5000} aoMudarCirculo={aoMudarCirculo} />);
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={11} circuloMetros={8000} aoMudarCirculo={aoMudarCirculo} />);
+    expect(setView).not.toHaveBeenCalled();
+
+    criados[0].fire('dragend');
+    expect(setView).toHaveBeenCalledTimes(1);
+    expect(setView).toHaveBeenLastCalledWith([centro.latitude, centro.longitude], 11, expect.objectContaining({ animate: false }));
+
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={10} circuloMetros={12000} aoMudarCirculo={aoMudarCirculo} />);
+    expect(setView).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('Mapa: ciclo de vida', () => {
   it('ao sair da tela o mapa é desmontado', async () => {
     const { unmount } = await abrir({ pino: { coordenadas: centro, arrastavel: true } });
@@ -291,5 +332,60 @@ describe('Mapa: ciclo de vida', () => {
     act(() => unmount());
 
     expect(document.querySelector('.leaflet-container')).toBeNull();
+  });
+});
+
+describe('Mapa: toque', () => {
+  const recipiente = () => screen.getByRole('group', { name: 'Mapa da loja' });
+
+  it('tocar no mapa devolve onde o toque caiu', async () => {
+    const aoTocarMapa = vi.fn();
+    await abrir({ aoTocarMapa });
+
+    fireEvent.click(recipiente(), { clientX: 0, clientY: 0 });
+
+    expect(aoTocarMapa).toHaveBeenCalledTimes(1);
+    const { latitude, longitude } = aoTocarMapa.mock.calls[0][0] as typeof centro;
+    expect(latitude).toBeCloseTo(centro.latitude, 2);
+    expect(longitude).toBeCloseTo(centro.longitude, 2);
+  });
+
+  it('Enter com o foco no mapa devolve o centro da vista; outra tecla, não', async () => {
+    const aoTocarMapa = vi.fn();
+    await abrir({ aoTocarMapa });
+
+    fireEvent.keyDown(recipiente(), { key: 'a' });
+    expect(aoTocarMapa).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(recipiente(), { key: 'Enter' })).toBe(false);
+
+    const { latitude, longitude } = aoTocarMapa.mock.calls[0][0] as typeof centro;
+    expect(latitude).toBeCloseTo(centro.latitude, 4);
+    expect(longitude).toBeCloseTo(centro.longitude, 4);
+  });
+
+  it('Enter no pino não é toque no mapa', async () => {
+    const aoTocarMapa = vi.fn();
+    await abrir({ aoTocarMapa, pino: { coordenadas: centro, arrastavel: true } });
+
+    fireEvent.keyDown(pinoDoMapa() as HTMLElement, { key: 'Enter' });
+
+    expect(aoTocarMapa).not.toHaveBeenCalled();
+  });
+
+  it('quem deixa de ouvir não é mais avisado', async () => {
+    const aoTocarMapa = vi.fn();
+    const { rerender } = await abrir({ aoTocarMapa });
+
+    rerender(<Mapa rotulo="Mapa da loja" centro={centro} zoom={17} />);
+    fireEvent.click(recipiente(), { clientX: 0, clientY: 0 });
+    fireEvent.keyDown(recipiente(), { key: 'Enter' });
+
+    expect(aoTocarMapa).not.toHaveBeenCalled();
+  });
+
+  it('o zoom fica embaixo, longe do aviso', async () => {
+    await abrir();
+
+    expect(document.querySelector('.leaflet-bottom.leaflet-left .leaflet-control-zoom')).not.toBeNull();
   });
 });

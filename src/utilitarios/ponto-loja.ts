@@ -19,7 +19,7 @@ const ZOOM_ENCONTRADO = 17;
 const ZOOM_APROXIMADO = 14;
 
 export const AVISO_APROXIMADO = 'Não achamos o endereço exato. Arraste o pino até a porta da loja.';
-export const AVISO_NAO_ENCONTRADO = 'Não conseguimos localizar o endereço. Arraste o pino até a loja.';
+export const AVISO_NAO_ENCONTRADO = 'Não conseguimos localizar o endereço. Aproxime o mapa e toque onde fica a loja.';
 export const AVISO_PONTO_SERA_APAGADO =
   'O ponto da loja no mapa será apagado; confirme o pino para a entrega por raio.';
 export const MOTIVO_CONFIRMAR_PINO = 'Confirme o pino no mapa para salvar o novo endereço.';

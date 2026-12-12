@@ -26,6 +26,11 @@ export interface PropriedadesMapa {
   readonly aviso?: string;
   /** Chamado ao soltar o pino, com o mouse, o toque ou as setas do teclado. */
   readonly aoMoverPino?: (coordenadas: Coordenadas) => void;
+  /**
+   * Liga o toque no mapa, para pôr ou levar o pino sem arrastar: avisa onde o toque caiu; pelo teclado, Enter com o
+   * foco no mapa avisa o centro da vista.
+   */
+  readonly aoTocarMapa?: (coordenadas: Coordenadas) => void;
 }
 
 /** O que o adaptador do provedor recebe: tudo, menos o aviso, que é da moldura do mapa. */

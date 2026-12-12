@@ -55,7 +55,7 @@ describe('visão do mapa', () => {
       pino: praca,
       aviso: AVISO_NAO_ENCONTRADO,
     });
-    expect(AVISO_NAO_ENCONTRADO).toBe('Não conseguimos localizar o endereço. Arraste o pino até a loja.');
+    expect(AVISO_NAO_ENCONTRADO).toBe('Não conseguimos localizar o endereço. Aproxime o mapa e toque onde fica a loja.');
   });
 
   it('não encontrado e sem ponto abre no Brasil, com o aviso e sem pino', () => {
