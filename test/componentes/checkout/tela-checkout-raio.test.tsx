@@ -347,6 +347,79 @@ describe('checkout no modo raio: pino e confirmação do local (p6, p19)', () =>
     expect(corpoDaChamada(fetchSimulado, 3)).toEqual({ pontoEntrega: PONTO_SOLTO_NO_TESTE });
   });
 
+  it.each(['Rua', 'Número', 'Bairro', 'Cidade'])('mudar %s depois de confirmar invalida a taxa e mantém o pino (S6-7)', async (campo) => {
+    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)], [200, atendido(1000)]);
+    const { usuario } = abrirCheckout();
+    await ateOLocalConfirmado(usuario);
+    await usuario.type(screen.getByLabelText(campo), '1');
+
+    expect(screen.queryByText('Local confirmado.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
+    expect(taxaDoResumo()).toHaveTextContent('A calcular');
+    expect(screen.getByTestId('pino')).toBeVisible();
+    await confirmarLocal(usuario);
+    expect(await screen.findByText('Taxa de entrega: R$ 10,00')).toBeVisible();
+  });
+
+  it('mudar o CEP depois de confirmar tira o pino e a taxa até localizar de novo (S6-7)', async () => {
+    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
+    const { usuario } = abrirCheckout();
+    await ateOLocalConfirmado(usuario);
+    await usuario.type(screen.getByLabelText('CEP'), '{Backspace}');
+
+    expect(screen.queryByTestId('pino')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
+    expect(taxaDoResumo()).toHaveTextContent('A calcular');
+    expect(botao('Localizar no mapa')).toBeVisible();
+  });
+
+  it.each(['Complemento', 'Ponto de referência'])('mudar %s não muda o local: a taxa continua', async (campo) => {
+    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
+    const { usuario } = abrirCheckout();
+    await ateOLocalConfirmado(usuario);
+    await usuario.type(screen.getByLabelText(new RegExp(campo, 'u')), 'Fundos');
+
+    expect(screen.getByText('Local confirmado.')).toBeVisible();
+    expect(botao('Continuar')).toBeVisible();
+  });
+
+  it('a taxa atrasada do endereço anterior não vale para o endereço mudado', async () => {
+    simularRespostasApi([200, cepDaSe], [200, achado]);
+    const { usuario } = abrirCheckout();
+    await identificar(usuario);
+    await escolherDelivery(usuario);
+    await preencherEndereco(usuario);
+    await localizar(usuario);
+    const responder = simularRespostaAdiada();
+    await confirmarLocal(usuario);
+    await usuario.type(screen.getByLabelText('Número'), '1');
+    await act(async () => {
+      responder(atendido(700));
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText('Local confirmado.')).toBeNull();
+    expect(taxaDoResumo()).toHaveTextContent('A calcular');
+  });
+
+  it('o local atrasado do endereço anterior não põe pino no endereço mudado, e dá para localizar de novo', async () => {
+    simularRespostasApi([200, cepDaSe]);
+    const { usuario } = abrirCheckout();
+    await identificar(usuario);
+    await escolherDelivery(usuario);
+    await preencherEndereco(usuario);
+    const responder = simularRespostaAdiada();
+    await usuario.click(botao('Localizar no mapa'));
+    await usuario.type(screen.getByLabelText('Número'), '1');
+    await act(async () => {
+      responder(achado);
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByTestId('pino')).toBeNull();
+    expect(botao('Localizar no mapa')).toBeEnabled();
+  });
+
   it('o mapa não recentra ao arrastar o pino (só ao localizar)', async () => {
     simularRespostasApi([200, cepDaSe], [200, achado]);
     const { usuario } = abrirCheckout();
@@ -481,9 +554,9 @@ describe('checkout no modo raio: "Usar minha localização" (p5, S6-12)', () => 
     await usuario.click(botao('Usar minha localização'));
     await screen.findByText('Não achamos o endereço deste ponto. Digite o endereço.');
     await preencherEndereco(usuario);
+    expect(screen.getByTestId('pino')).toHaveTextContent(`${aparelho.latitude}`);
     await localizar(usuario);
-
-    expect(screen.getByTestId('pino')).toHaveTextContent(`${pontoLojaDeTeste.latitude}`);
+    await waitFor(() => expect(screen.getByTestId('pino')).toHaveTextContent(`${pontoLojaDeTeste.latitude}`));
   });
 });
 
@@ -525,7 +598,7 @@ describe('checkout no modo raio: finalizar (RF05, seção 5.6, p19, p23)', () =>
   });
 
   it('campos obrigatórios faltando: "Continuar" mostra o que falta e não conclui', async () => {
-    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
+    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
     await identificar(usuario);
     await escolherDelivery(usuario);
@@ -536,6 +609,8 @@ describe('checkout no modo raio: finalizar (RF05, seção 5.6, p19, p23)', () =>
     await confirmarLocal(usuario);
     await screen.findByText('Local confirmado.');
     await usuario.clear(screen.getByLabelText('Rua'));
+    await confirmarLocal(usuario);
+    await screen.findByText('Local confirmado.');
     await usuario.click(botao('Continuar'));
 
     expect(screen.getByText('Informe a rua.')).toBeVisible();

@@ -186,6 +186,27 @@ export function comPinoMovido(estado: EstadoRaio, coordenadas: Coordenadas): Est
   return { ...estado, pino: { coordenadas, origem: 'movido' }, calculo: { etapa: 'nenhum' } };
 }
 
+/** Partes do texto que dizem onde é a entrega; complemento e referência não mudam o local. */
+const CAMPOS_DO_LOCAL: readonly (keyof CamposEndereco)[] = ['logradouro', 'numero'];
+
+export function mudaOLocal(nome: keyof CamposEndereco): boolean {
+  return CAMPOS_DO_LOCAL.includes(nome);
+}
+
+/**
+ * O cliente mudou o endereço em texto: o local confirmado era de outro endereço, então a taxa deixa de valer. O
+ * pino fica onde está, esperando novo "Confirmar local" ou "Localizar no mapa" (S6-7).
+ */
+export function semLocalConfirmado(estado: EstadoRaio): EstadoRaio {
+  return { ...estado, calculo: { etapa: 'nenhum' }, trabalho: estado.trabalho === 'localizando' ? 'ocioso' : estado.trabalho };
+}
+
+/** Outro CEP é outro lugar: o pino sai até localizar de novo (S6-7), menos o do aparelho, que não veio do texto (p5). */
+export function comOutroCep(estado: EstadoRaio, cep: string): EstadoRaio {
+  const semConfirmar: EstadoRaio = { ...semLocalConfirmado(estado), origem: 'outro', cep, aviso: null };
+  return estado.pino?.origem === 'aparelho' ? semConfirmar : { ...semConfirmar, pino: null, vista: null };
+}
+
 /** O pino nas coordenadas do aparelho (p5): nunca vem confirmado. */
 export function comPosicaoDoAparelho(estado: EstadoRaio, coordenadas: Coordenadas): EstadoRaio {
   return {

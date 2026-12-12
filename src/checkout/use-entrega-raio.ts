@@ -18,13 +18,16 @@ import {
   aplicarLocalizacao,
   AVISO_SEM_LOCALIZACAO,
   comEnderecoLembrado,
+  comOutroCep,
   comPinoMovido,
   comPosicaoDoAparelho,
   enderecoParaLocalizar,
   estadoRaioInicial,
   foraDoRaio,
+  mudaOLocal,
   paraOutroEnderecoRaio,
   semearDoBairro,
+  semLocalConfirmado,
   type EstadoRaio,
   type LugarRaio,
 } from './entrega-raio';
@@ -147,10 +150,17 @@ export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrad
     }
   }
 
+  /** A resposta atrasada do pino ou da taxa do endereço anterior não vale para o novo (S6-7). */
+  function descartarLocal() {
+    iniciar('localizar');
+    iniciar('calculo');
+  }
+
   function digitarCep(texto: string) {
     const cep = somenteDigitos(texto).slice(0, DIGITOS_CEP);
     const completo = cepSchema.safeParse(cep).success;
-    setEstado((atual) => ({ ...atual, origem: 'outro', cep, aviso: null, trabalho: completo ? 'cep' : 'ocioso' }));
+    descartarLocal();
+    setEstado((atual) => ({ ...comOutroCep(atual, cep), trabalho: completo ? 'cep' : 'ocioso' }));
     if (completo) {
       disparar('cep', consultarCepRaio(slug, cep), (consulta) => (atual) => aplicarCepRaio(atual, consulta), comAviso);
     } else {
@@ -170,10 +180,17 @@ export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrad
     escolherOrigem,
     digitarCep,
     usarLocalizacao,
-    mudarCampo: (nome: keyof CamposEndereco, valor: string) =>
-      setEstado((atual) => ({ ...atual, campos: { ...atual.campos, [nome]: valor } })),
-    mudarLugar: (nome: keyof LugarRaio, valor: string) =>
-      setEstado((atual) => ({ ...atual, lugar: { ...atual.lugar, [nome]: valor } })),
+    mudarCampo(nome: keyof CamposEndereco, valor: string) {
+      const outroLocal = mudaOLocal(nome);
+      if (outroLocal) {
+        descartarLocal();
+      }
+      setEstado((atual) => ({ ...(outroLocal ? semLocalConfirmado(atual) : atual), campos: { ...atual.campos, [nome]: valor } }));
+    },
+    mudarLugar(nome: keyof LugarRaio, valor: string) {
+      descartarLocal();
+      setEstado((atual) => ({ ...semLocalConfirmado(atual), lugar: { ...atual.lugar, [nome]: valor } }));
+    },
     localizar: () => localizarDe(estado),
     moverPino(coordenadas: Coordenadas) {
       iniciar('calculo');
