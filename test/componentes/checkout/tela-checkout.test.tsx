@@ -935,6 +935,130 @@ describe('checkout: pagamento e envio (RF06, RF20, RF25, RNF10, seção 5.6)', (
     expect(screen.getByText('Você retira o pedido na loja.')).toBeVisible();
   });
 
+  it('todo Delivery leva a taxa esperada igual à do resumo e nenhum ponto de entrega no modo bairro (S6-13)', async () => {
+    const fetchSimulado = simularRespostasApi([200, consultaCentroAtendido], [201, pedidoCriado]);
+    const usuario = abrirCheckout('lanche-do-ze', { pedidoMinimo: 0 });
+    await ateOPagamentoNoDelivery(usuario);
+    expect(screen.getByRole('status', { name: 'Taxa de entrega' })).toHaveTextContent('R$ 5,00');
+
+    await usuario.click(botaoFinalizar());
+
+    const { entrega } = corpoEnviado(fetchSimulado, 1) as { entrega: Record<string, unknown> };
+    expect(entrega.taxaEsperada).toBe(500);
+    expect(entrega).not.toHaveProperty('pontoEntrega');
+  });
+
+  it('TAXA_ENTREGA_ALTERADA refaz a consulta, mostra a taxa nova e o aviso junto do total, e o envio seguinte leva a taxa nova com a mesma chave (p23)', async () => {
+    const mensagem = 'A taxa de entrega mudou de R$ 5,00 para R$ 8,00. Confira o total e finalize de novo.';
+    const fetchSimulado = simularRespostasApi(
+      [200, consultaCentroAtendido],
+      [409, respostaErro('TAXA_ENTREGA_ALTERADA', mensagem)],
+      [200, { ...consultaCentroAtendido, zona: { ...zonaCentro, taxa: 800 } }],
+      [201, pedidoCriado],
+    );
+    const usuario = abrirCheckout('lanche-do-ze', { pedidoMinimo: 0 });
+    await ateOPagamentoNoDelivery(usuario);
+    await usuario.click(botaoFinalizar());
+
+    expect(chamadaFeita(fetchSimulado, 2).url).toBe(`${URL_API_TESTE}/api/publico/lojas/lanche-do-ze/entrega/cep/01001000`);
+    expect(screen.getByRole('status', { name: 'Taxa de entrega' })).toHaveTextContent('R$ 8,00');
+    expect(total()).toHaveTextContent('R$ 20,00');
+    expect(within(screen.getByRole('region', { name: 'Resumo do pedido' })).getByRole('alert')).toHaveTextContent(mensagem);
+    expect(roteadorSimulado.refresh).not.toHaveBeenCalled();
+    expect(botaoFinalizar()).toBeEnabled();
+
+    await usuario.click(botaoFinalizar());
+
+    expect(corpoEnviado(fetchSimulado, 3)).toMatchObject({ chaveIdempotencia: CHAVE, entrega: { taxaEsperada: 800 } });
+    expect(screen.queryByText(mensagem)).toBeNull();
+  });
+
+  it('TAXA_ENTREGA_ALTERADA com o bairro da lista mantém o bairro escolhido e usa a taxa nova dele', async () => {
+    const mensagem = 'A taxa de entrega mudou.';
+    const fetchSimulado = simularRespostasApi(
+      [200, consultaEscolherBairro],
+      [200, { bairros: [zonaCentro, zonaMooca] }],
+      [409, respostaErro('TAXA_ENTREGA_ALTERADA', mensagem)],
+      [200, consultaEscolherBairro],
+      [200, { bairros: [zonaCentro, { ...zonaMooca, taxa: 300 }] }],
+      [201, pedidoCriado],
+    );
+    const usuario = abrirCheckout('lanche-do-ze', { pedidoMinimo: 0 });
+    await identificar(usuario);
+    await escolherDelivery(usuario);
+    await digitarCep(usuario);
+    await usuario.selectOptions(screen.getByLabelText('Bairro'), zonaMooca.id);
+    await usuario.type(screen.getByLabelText('Rua'), 'Rua A');
+    await usuario.type(screen.getByLabelText('Número'), '1');
+    await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+    await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
+    await usuario.click(botaoFinalizar());
+
+    expect(screen.getByRole('status', { name: 'Taxa de entrega' })).toHaveTextContent('R$ 3,00');
+    await usuario.click(botaoFinalizar());
+
+    expect(corpoEnviado(fetchSimulado, 5)).toMatchObject({ entrega: { taxaEsperada: 300, endereco: { bairro: 'Mooca' } } });
+  });
+
+  it('ENDERECO_FORA_DO_RAIO bloqueia o Delivery como bairro não atendido e oferece a Retirada (RF20)', async () => {
+    simularRespostasApi([200, consultaCentroAtendido], [422, respostaErro('ENDERECO_FORA_DO_RAIO', 'Este endereço está fora da área de entrega. Você pode retirar na loja.')]);
+    const usuario = abrirCheckout('lanche-do-ze', { pedidoMinimo: 0 });
+    await ateOPagamentoNoDelivery(usuario);
+    await usuario.click(botaoFinalizar());
+
+    expect(screen.getByRole('alert')).toHaveTextContent('fora da área de entrega');
+    await usuario.click(screen.getByRole('button', { name: 'Retirar na loja' }));
+    expect(screen.getByRole('radio', { name: /Retirada no local/u })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: /Delivery/u })).not.toBeNull();
+  });
+
+  describe('troca do modo de entrega com a tela aberta (S6-14)', () => {
+    const AVISO = 'A forma de calcular a entrega desta loja mudou. Confira o endereço e a taxa.';
+
+    it('na criação do pedido, relê a loja e volta ao passo do endereço; com a loja no modo raio só a Retirada, e o texto digitado fica', async () => {
+      const fetchSimulado = simularRespostasApi(
+        [200, consultaCentroAtendido],
+        [409, respostaErro('MODO_ENTREGA_DIFERENTE', 'O modo mudou.')],
+        [201, pedidoCriado],
+      );
+      const usuario = userEvent.setup();
+      const tela = renderizarNaLoja(<TelaCheckout loja={{ ...cardapioLancheDoZe.loja, pedidoMinimo: 0 }} />);
+      await ateOPagamentoNoDelivery(usuario);
+      await usuario.click(botaoFinalizar());
+
+      expect(roteadorSimulado.refresh).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(AVISO)).toBeVisible();
+      expect(screen.getByLabelText('Número')).toHaveValue('10');
+
+      tela.rerender(<TelaCheckout loja={{ ...cardapioLancheDoZe.loja, pedidoMinimo: 0, modoEntrega: 'raio' }} />);
+
+      expect(screen.getByText(AVISO)).toBeVisible();
+      expect(screen.queryByRole('radio', { name: /Delivery/u })).toBeNull();
+      expect(screen.queryByLabelText('CEP')).toBeNull();
+      expect(screen.getByRole('radio', { name: /Retirada no local/u })).not.toBeChecked();
+      expect(screen.queryByRole('status', { name: 'Taxa de entrega' })).toBeNull();
+
+      await usuario.click(screen.getByRole('radio', { name: /Retirada no local/u }));
+      await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+      expect(screen.queryByText(AVISO)).toBeNull();
+      await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
+      await usuario.click(botaoFinalizar());
+
+      expect(corpoEnviado(fetchSimulado, 2)).toMatchObject({ chaveIdempotencia: CHAVE, entrega: { tipo: 'retirada' } });
+    });
+
+    it('na consulta do CEP, relê a loja e mostra o mesmo aviso', async () => {
+      simularRespostasApi([409, respostaErro('MODO_ENTREGA_DIFERENTE', 'O modo mudou.')]);
+      const usuario = abrirCheckout();
+      await identificar(usuario);
+      await escolherDelivery(usuario);
+      await digitarCep(usuario);
+
+      expect(roteadorSimulado.refresh).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(AVISO)).toBeVisible();
+    });
+  });
+
   it('PEDIDO_MINIMO_NAO_ATINGIDO mostra a mensagem junto do resumo, sem tentar de novo', async () => {
     simularRespostasApi([200, consultaCentroAtendido], [422, respostaErro('PEDIDO_MINIMO_NAO_ATINGIDO', 'Faltam R$ 7,50 para o pedido mínimo de R$ 30,00.')]);
     const usuario = abrirCheckout('lanche-do-ze', { pedidoMinimo: 0 });

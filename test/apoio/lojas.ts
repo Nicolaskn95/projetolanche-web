@@ -23,6 +23,8 @@ export const lojaRecemCriada: LojaPainel = {
   tempoEstimadoRetiradaMinutos: null,
   prazoAceiteMinutos: 15,
   faixasAceite: { percentualAmarelo: 20, percentualVermelho: 40 },
+  modoEntrega: 'bairro',
+  pontoLoja: null,
 };
 
 export const entradaDadosLoja: AtualizarDadosLojaEntrada = {

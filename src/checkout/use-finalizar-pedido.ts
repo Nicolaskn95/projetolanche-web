@@ -20,11 +20,18 @@ import { gravarRegistroCliente } from './registro-cliente';
  */
 interface AvisosDoEnvio {
   readonly aoBairroNaoAtendido: (mensagem: string) => void;
+  /** A taxa mudou (TAXA_ENTREGA_ALTERADA, p23): consultar de novo; a mensagem fica junto do total. */
+  readonly aoTaxaAlterada: () => void;
+  /** A loja trocou o modo de entrega (MODO_ENTREGA_DIFERENTE, S6-14). */
+  readonly aoModoEntregaDiferente: () => void;
   readonly aoCupomInvalido: (mensagem: string) => void;
   readonly aoPixIndisponivel: () => void;
 }
 
-export function useFinalizarPedido(slug: string, { aoBairroNaoAtendido, aoCupomInvalido, aoPixIndisponivel }: AvisosDoEnvio) {
+export function useFinalizarPedido(
+  slug: string,
+  { aoBairroNaoAtendido, aoTaxaAlterada, aoModoEntregaDiferente, aoCupomInvalido, aoPixIndisponivel }: AvisosDoEnvio,
+) {
   const router = useRouter();
   const { itens, chaveIdempotencia, esvaziar } = useCarrinho();
   const [enviando, setEnviando] = useState(false);
@@ -54,6 +61,12 @@ export function useFinalizarPedido(slug: string, { aoBairroNaoAtendido, aoCupomI
     }
     if (novos.bairro !== undefined) {
       aoBairroNaoAtendido(novos.bairro);
+    }
+    if (novos.taxa !== undefined) {
+      aoTaxaAlterada();
+    }
+    if (novos.modoEntrega !== undefined) {
+      aoModoEntregaDiferente();
     }
     if (novos.cupom !== undefined) {
       aoCupomInvalido(novos.cupom);

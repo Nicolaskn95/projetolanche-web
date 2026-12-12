@@ -1,33 +1,44 @@
 import { useRef, useState } from 'react';
 
 import { cepSchema, type EnderecoEntrega } from '@/contratos';
+import { temCodigo } from '@/servicos/api/erro-api';
 import { mensagemDoErro } from '@/utilitarios/erros-formulario';
 import { somenteDigitos } from '@/utilitarios/formatar-contato';
 
 import { buscarEndereco } from './buscar-endereco';
 import {
   aplicarBusca,
+  aplicarRecarga,
   comEnderecoGuardado,
   estadoInicial,
   paraOutroEndereco,
   type CamposEndereco,
   type EstadoEntrega,
+  type ResultadoBusca,
   type TipoEntrega,
 } from './entrega';
 
 /** Dígitos do CEP; o resto do que for colado é ignorado. */
 const DIGITOS_CEP = 8;
 
+function avisarModoDiferente(erro: unknown, aoModoDiferente: () => void) {
+  if (temCodigo(erro, 'MODO_ENTREGA_DIFERENTE')) {
+    aoModoDiferente();
+  }
+}
+
 /**
  * A entrega do checkout (RF05, RF16): o tipo, o endereço lembrado ou digitado e a busca do CEP.
  * Só a resposta da última busca vale: uma resposta atrasada de um CEP que o cliente já trocou
- * é descartada.
+ * é descartada. `aoModoDiferente` roda quando o servidor diz que a loja trocou o modo de calcular
+ * a entrega (MODO_ENTREGA_DIFERENTE, S6-14); `recarregarTaxa` consulta de novo o mesmo CEP, sem
+ * apagar o que está na tela, para o resumo ficar com a taxa de agora (seção 5.6, p23).
  */
-export function useEntrega(slug: string, enderecos: readonly EnderecoEntrega[]) {
+export function useEntrega(slug: string, enderecos: readonly EnderecoEntrega[], aoModoDiferente: () => void) {
   const [estado, setEstado] = useState(() => estadoInicial(enderecos.length));
   const ultimaBusca = useRef<object | null>(null);
 
-  function buscar(cep: string, guardado: EnderecoEntrega | null) {
+  function buscar(cep: string, aplicar: (atual: EstadoEntrega, resultado: ResultadoBusca) => EstadoEntrega) {
     const estaBusca = {};
     ultimaBusca.current = estaBusca;
     const seForAUltima = (mudar: (atual: EstadoEntrega) => EstadoEntrega) => {
@@ -36,9 +47,16 @@ export function useEntrega(slug: string, enderecos: readonly EnderecoEntrega[]) 
       }
     };
     buscarEndereco(slug, cep).then(
-      (resultado) => seForAUltima((atual) => aplicarBusca(atual, resultado, guardado)),
-      (erro: unknown) => seForAUltima((atual) => ({ ...atual, busca: { etapa: 'falha', mensagem: mensagemDoErro(erro) } })),
+      (resultado) => seForAUltima((atual) => aplicar(atual, resultado)),
+      (erro: unknown) => {
+        seForAUltima((atual) => ({ ...atual, busca: { etapa: 'falha', mensagem: mensagemDoErro(erro) } }));
+        avisarModoDiferente(erro, aoModoDiferente);
+      },
     );
+  }
+
+  function buscarDoZero(cep: string, guardado: EnderecoEntrega | null) {
+    buscar(cep, (atual, resultado) => aplicarBusca(atual, resultado, guardado));
   }
 
   function guardadoDa(origem: EstadoEntrega['origem']): EnderecoEntrega | null {
@@ -56,7 +74,7 @@ export function useEntrega(slug: string, enderecos: readonly EnderecoEntrega[]) 
         return;
       }
       setEstado((atual) => comEnderecoGuardado(atual, guardado, Number(origem)));
-      buscar(guardado.cep, guardado);
+      buscarDoZero(guardado.cep, guardado);
     },
     digitarCep(texto: string) {
       const cep = somenteDigitos(texto).slice(0, DIGITOS_CEP);
@@ -64,7 +82,7 @@ export function useEntrega(slug: string, enderecos: readonly EnderecoEntrega[]) 
       ultimaBusca.current = null;
       setEstado((atual) => ({ ...atual, origem: 'outro', cep, busca: { etapa: completo ? 'buscando' : 'sem_cep' } }));
       if (completo) {
-        buscar(cep, null);
+        buscarDoZero(cep, null);
       }
     },
     mudarCampo: (nome: keyof CamposEndereco, valor: string) =>
@@ -77,8 +95,9 @@ export function useEntrega(slug: string, enderecos: readonly EnderecoEntrega[]) 
       ),
     tentarDeNovo() {
       setEstado((atual) => ({ ...atual, busca: { etapa: 'buscando' } }));
-      buscar(estado.cep, guardadoDa(estado.origem));
+      buscarDoZero(estado.cep, guardadoDa(estado.origem));
     },
+    recarregarTaxa: () => buscar(estado.cep, aplicarRecarga),
   };
 }
 

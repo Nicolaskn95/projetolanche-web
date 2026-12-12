@@ -129,6 +129,8 @@ describe('errosDoPedido (seção 5.6)', () => {
 
   it.each([
     ['BAIRRO_NAO_ATENDIDO', 'bairro'],
+    ['ENDERECO_FORA_DO_RAIO', 'bairro'],
+    ['TAXA_ENTREGA_ALTERADA', 'taxa'],
     ['TROCO_INSUFICIENTE', 'troco'],
     ['CUPOM_INVALIDO', 'cupom'],
   ] as const)('%s vai para o campo %s, e não para o topo', (codigo, campo) => {
@@ -136,6 +138,15 @@ describe('errosDoPedido (seção 5.6)', () => {
       linhas: {},
       [campo]: `Mensagem de ${codigo}.`,
       recarregar: false,
+      tentarDeNovo: false,
+    });
+  });
+
+  it('MODO_ENTREGA_DIFERENTE pede para reler a loja e não mostra a mensagem do servidor no topo (S6-14)', () => {
+    expect(errosDoPedido(erroApi('MODO_ENTREGA_DIFERENTE'), enviados)).toEqual({
+      linhas: {},
+      modoEntrega: 'Mensagem de MODO_ENTREGA_DIFERENTE.',
+      recarregar: true,
       tentarDeNovo: false,
     });
   });

@@ -4,8 +4,11 @@ import {
   aplicarBusca,
   CAMPOS_VAZIOS,
   comEnderecoGuardado,
+  aplicarRecarga,
   entregaEscolhida,
+  entregaVigente,
   estadoInicial,
+  estadoNoModo,
   paraOutroEndereco,
   podeContinuar,
   taxaDaEntrega,
@@ -153,6 +156,7 @@ describe('entregaEscolhida', () => {
       sucesso: true,
       entrega: {
         tipo: 'delivery',
+        taxaEsperada: 500,
         endereco: {
           cep: '01001000',
           logradouro: 'Praça da Sé',
@@ -174,6 +178,13 @@ describe('entregaEscolhida', () => {
       sucesso: true,
       entrega: { endereco: { bairro: 'Mooca', cidade: 'São Paulo', uf: null, complemento: 'casa', pontoReferencia: null } },
     });
+  });
+
+  it('leva a taxa mostrada no resumo: a do bairro escolhido na lista (S6-13)', () => {
+    const estado = { ...escolherBairro(delivery, guardado), campos: { ...CAMPOS_VAZIOS, logradouro: 'Rua A', numero: '1' } };
+
+    expect(entregaEscolhida(estado)).toMatchObject({ sucesso: true, entrega: { taxaEsperada: 0 } });
+    expect(entregaEscolhida(estado)).not.toHaveProperty('entrega.pontoEntrega');
   });
 
   it('no Delivery sem número e sem bairro diz o que falta, por campo', () => {
@@ -217,5 +228,67 @@ describe('podeContinuar', () => {
 describe('paraOutroEndereco', () => {
   it('esquece o endereço lembrado e volta ao CEP vazio, mantendo o tipo', () => {
     expect(paraOutroEndereco(comEnderecoGuardado(delivery, guardado, 0))).toEqual({ ...estadoInicial(0), tipo: 'delivery' });
+  });
+});
+
+describe('entregaVigente (taxa esperada igual à do resumo, p23)', () => {
+  const concluida = { tipo: 'delivery', taxaEsperada: 500, endereco: { cep: '01001000', logradouro: 'Praça da Sé', numero: '10', complemento: null, pontoReferencia: null, bairro: 'Centro', cidade: 'São Paulo', uf: 'SP' } } as const;
+  const novaZona = { ...zonaCentro, taxa: 800 };
+  const recarregado = aplicarRecarga(atendido, { situacao: 'atendido', endereco: consultaCentroAtendido.endereco, zona: novaZona });
+
+  it('sem entrega concluída não há o que enviar', () => {
+    expect(entregaVigente(null, atendido, 'bairro')).toBeNull();
+  });
+
+  it('a Retirada segue como está', () => {
+    expect(entregaVigente({ tipo: 'retirada' }, atendido, 'bairro')).toEqual({ tipo: 'retirada' });
+  });
+
+  it('o Delivery leva a taxa que o resumo mostra agora, e não a de quando o cliente continuou', () => {
+    expect(entregaVigente(concluida, recarregado, 'bairro')).toEqual({ ...concluida, taxaEsperada: 800 });
+    expect(entregaVigente(concluida, atendido, 'bairro')).toEqual(concluida);
+  });
+
+  it('com a taxa deixando de ser conhecida (bairro não atendido), a entrega volta a ser pedida', () => {
+    expect(entregaVigente(concluida, aplicarRecarga(atendido, { situacao: 'nao_atendido' }), 'bairro')).toBeNull();
+  });
+
+  it('com a loja no modo raio, o Delivery concluído não vale mais (S6-14)', () => {
+    expect(entregaVigente(concluida, atendido, 'raio')).toBeNull();
+    expect(entregaVigente({ tipo: 'retirada' }, atendido, 'raio')).toEqual({ tipo: 'retirada' });
+  });
+});
+
+describe('aplicarRecarga', () => {
+  it('no escolher_bairro mantém o bairro escolhido, com a taxa nova da lista', () => {
+    const escolhido = { ...escolherBairro(delivery, guardado) };
+    const resultado = aplicarRecarga(escolhido, { situacao: 'escolher_bairro', bairros: [zonaCentro, { ...zonaMooca, taxa: 300 }] });
+
+    expect(resultado.busca).toMatchObject({ bairroId: zonaMooca.id });
+    expect(taxaDaEntrega(resultado)).toBe(300);
+  });
+
+  it('se o bairro escolhido saiu da lista, nenhum fica marcado', () => {
+    const resultado = aplicarRecarga(escolherBairro(delivery, guardado), { situacao: 'escolher_bairro', bairros: [zonaCentro] });
+
+    expect(resultado.busca).toMatchObject({ bairroId: null });
+  });
+
+  it('o que o cliente digitou fica', () => {
+    const digitado = { ...atendido, campos: { ...atendido.campos, numero: '10' } };
+
+    expect(aplicarRecarga(digitado, { situacao: 'atendido', endereco: consultaCentroAtendido.endereco, zona: zonaCentro }).campos.numero).toBe('10');
+  });
+});
+
+describe('estadoNoModo (S6-14)', () => {
+  it('no modo bairro o estado é o mesmo', () => {
+    expect(estadoNoModo(atendido, 'bairro')).toBe(atendido);
+  });
+
+  it('no modo raio o Delivery sai de cena, mantendo o que foi digitado, e a Retirada fica', () => {
+    expect(estadoNoModo(atendido, 'raio')).toEqual({ ...atendido, tipo: null });
+    const retirada = { ...atendido, tipo: 'retirada' } as const;
+    expect(estadoNoModo(retirada, 'raio')).toBe(retirada);
   });
 });

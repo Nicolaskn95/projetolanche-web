@@ -62,7 +62,7 @@ describe('gravarRegistroCliente', () => {
   }
 
   it('sem registro, grava nome, WhatsApp e, no Delivery, o endereço enviado (RF04, RF16)', () => {
-    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', endereco });
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', taxaEsperada: 500, endereco });
 
     expect(guardado()).toEqual({ versao: 1, ...ana, enderecos: [endereco] });
   });
@@ -78,7 +78,7 @@ describe('gravarRegistroCliente', () => {
   it('põe o endereço enviado no início da lista', () => {
     guardar('lanche-do-ze', registro);
 
-    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', endereco: outro });
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', taxaEsperada: 500, endereco: outro });
 
     expect(guardado()).toMatchObject({ enderecos: [outro, endereco] });
   });
@@ -87,7 +87,7 @@ describe('gravarRegistroCliente', () => {
     const atualizado = { ...endereco, pontoReferencia: 'Perto da praça' };
     guardar('lanche-do-ze', { ...registro, enderecos: [outro, endereco] });
 
-    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', endereco: atualizado });
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', taxaEsperada: 500, endereco: atualizado });
 
     expect(guardado()).toMatchObject({ enderecos: [atualizado, outro] });
   });
@@ -100,7 +100,7 @@ describe('gravarRegistroCliente', () => {
     const diferente = { ...endereco, ...mudanca };
     guardar('lanche-do-ze', registro);
 
-    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', endereco: diferente });
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', taxaEsperada: 500, endereco: diferente });
 
     expect(guardado()).toMatchObject({ enderecos: [diferente, endereco] });
   });

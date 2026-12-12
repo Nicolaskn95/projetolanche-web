@@ -9,9 +9,12 @@ import {
   type EnderecoCep,
   type EnderecoEntrega,
   type EntregaPedidoEntrada,
+  type LojaPublica,
 } from '@/contratos';
 import { numeroEnderecoGravado } from '@/utilitarios/mascaras';
 import { errosDaValidacao, type ErrosFormulario } from '@/utilitarios/erros-formulario';
+
+export type ModoEntrega = LojaPublica['modoEntrega'];
 
 export type TipoEntrega = EntregaPedidoEntrada['tipo'];
 
@@ -120,10 +123,27 @@ export function aplicarBusca(estado: EstadoEntrega, resultado: ResultadoBusca, g
   return { ...estado, busca: { etapa: 'escolher_bairro', bairros: resultado.bairros, bairroId: marcado === undefined ? null : marcado.id } };
 }
 
+/**
+ * Depois de reconsultar o CEP com o resumo já mostrado (a taxa mudou, seção 5.6): a resposta nova
+ * entra no estado sem apagar o que o cliente digitou nem o bairro que ele escolheu na lista,
+ * se o bairro continua nela.
+ */
+export function aplicarRecarga(estado: EstadoEntrega, resultado: ResultadoBusca): EstadoEntrega {
+  if (resultado.situacao !== 'escolher_bairro') {
+    return aplicarBusca(estado, resultado, null);
+  }
+  const anterior = estado.busca.etapa === 'escolher_bairro' ? estado.busca.bairroId : null;
+  const mantido = resultado.bairros.some((bairro) => bairro.id === anterior);
+  return { ...estado, busca: { etapa: 'escolher_bairro', bairros: resultado.bairros, bairroId: mantido ? anterior : null } };
+}
+
 type Lugar = Pick<EnderecoEntrega, 'bairro' | 'cidade' | 'uf'>;
 
 /** Bairro e cidade ainda não definidos: o contrato recusa e diz o que falta. */
 const LUGAR_VAZIO: Lugar = { bairro: '', cidade: '', uf: null };
+
+/** Sem bairro definido o contrato recusa; a taxa não chega a ser usada. */
+const SEM_LUGAR = { lugar: LUGAR_VAZIO, taxa: 0 };
 
 /** O bairro do endereço, com a cidade, a UF e a taxa, se o servidor já disse qual é. */
 function lugarDaBusca(busca: BuscaEndereco): { readonly lugar: Lugar; readonly taxa: number } | null {
@@ -176,16 +196,40 @@ export function entregaEscolhida(estado: EstadoEntrega): EntregaValidada {
   if (estado.tipo === 'retirada') {
     return { sucesso: true, entrega: { tipo: 'retirada' } };
   }
-  const definido = lugarDaBusca(estado.busca);
+  const achado = lugarDaBusca(estado.busca);
+  const definido = achado === null ? SEM_LUGAR : achado;
   const resultado = enderecoEntregaEntradaSchema.safeParse({
     cep: estado.cep,
     logradouro: estado.campos.logradouro,
     numero: estado.campos.numero,
     complemento: textoOuNulo(estado.campos.complemento),
     pontoReferencia: textoOuNulo(estado.campos.pontoReferencia),
-    ...(definido === null ? LUGAR_VAZIO : definido.lugar),
+    ...definido.lugar,
   });
   return resultado.success
-    ? { sucesso: true, entrega: { tipo: 'delivery', endereco: resultado.data } }
+    ? { sucesso: true, entrega: { tipo: 'delivery', endereco: resultado.data, taxaEsperada: definido.taxa } }
     : { sucesso: false, erros: errosDaValidacao(resultado.error) };
+}
+
+/**
+ * O que o pedido leva da entrega concluída: no Delivery, a `taxaEsperada` é sempre a que o resumo
+ * mostra agora (p23, S6-13), mesmo depois de o servidor avisar que a taxa mudou e o checkout reler
+ * a consulta. Sem taxa conhecida, ou com a loja no modo `raio` (S6-14), o Delivery concluído não
+ * vale e o cliente refaz o endereço.
+ */
+export function entregaVigente(
+  concluida: EntregaPedidoEntrada | null,
+  estado: EstadoEntrega,
+  modoEntrega: ModoEntrega,
+): EntregaPedidoEntrada | null {
+  if (concluida === null || concluida.tipo === 'retirada') {
+    return concluida;
+  }
+  const taxa = taxaDaEntrega(estado);
+  return modoEntrega === 'raio' || taxa === null ? null : { ...concluida, taxaEsperada: taxa };
+}
+
+/** Enquanto a loja está no modo `raio` não há tela do raio (F85): o Delivery sai de cena e o texto digitado fica. */
+export function estadoNoModo(estado: EstadoEntrega, modoEntrega: ModoEntrega): EstadoEntrega {
+  return modoEntrega === 'raio' && estado.tipo === 'delivery' ? { ...estado, tipo: null } : estado;
 }

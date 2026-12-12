@@ -82,6 +82,10 @@ export interface ErrosPedido {
   readonly linhas: Readonly<Record<string, string>>;
   readonly bairro?: string;
   readonly troco?: string;
+  /** A taxa de entrega mudou desde que o cliente a viu (TAXA_ENTREGA_ALTERADA, p23): fica junto do total. */
+  readonly taxa?: string;
+  /** A loja trocou o modo de calcular a entrega (MODO_ENTREGA_DIFERENTE, S6-14): a tela usa o aviso próprio. */
+  readonly modoEntrega?: string;
   /** O cupom não vale mais ou o desconto mudou (CUPOM_INVALIDO): a mensagem fica no campo do cupom. */
   readonly cupom?: string;
   /** O PIX foi recusado (PIX_INDISPONIVEL): a mensagem fica junto das formas de pagamento. */
@@ -97,15 +101,24 @@ export interface ErrosPedido {
 export const SEM_ERROS_PEDIDO: ErrosPedido = { linhas: {}, recarregar: false, tentarDeNovo: false };
 
 /** Códigos cuja mensagem fica num campo do checkout, e não junto do botão. */
-const CAMPO_DO_CODIGO: Partial<Record<CodigoErro, 'bairro' | 'troco' | 'pagamento' | 'cupom' | 'cpf'>> = {
+const CAMPO_DO_CODIGO: Partial<Record<CodigoErro, 'bairro' | 'taxa' | 'modoEntrega' | 'troco' | 'pagamento' | 'cupom' | 'cpf'>> = {
   BAIRRO_NAO_ATENDIDO: 'bairro',
+  ENDERECO_FORA_DO_RAIO: 'bairro',
+  MODO_ENTREGA_DIFERENTE: 'modoEntrega',
+  TAXA_ENTREGA_ALTERADA: 'taxa',
   CPF_PAGADOR_OBRIGATORIO: 'cpf',
   CUPOM_INVALIDO: 'cupom',
   PIX_INDISPONIVEL: 'pagamento',
   TROCO_INSUFICIENTE: 'troco',
 };
 
-const CODIGOS_RECARREGAR: ReadonlySet<CodigoErro> = new Set(['CARRINHO_DESATUALIZADO', 'CPF_PAGADOR_OBRIGATORIO', 'LOJA_INDISPONIVEL', 'PIX_INDISPONIVEL']);
+const CODIGOS_RECARREGAR: ReadonlySet<CodigoErro> = new Set([
+  'CARRINHO_DESATUALIZADO',
+  'CPF_PAGADOR_OBRIGATORIO',
+  'LOJA_INDISPONIVEL',
+  'MODO_ENTREGA_DIFERENTE',
+  'PIX_INDISPONIVEL',
+]);
 
 /** O detalhe de uma recusa que pertence ao campo do CPF. */
 const CAMPO_DO_CPF = 'pagamento.cpf';

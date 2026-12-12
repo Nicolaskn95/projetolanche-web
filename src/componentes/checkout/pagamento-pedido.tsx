@@ -23,8 +23,8 @@ interface PropriedadesPagamento {
   readonly pixExigeCpf: boolean;
   /** Do contrato, antes do envio, ou do servidor (CPF_PAGADOR_OBRIGATORIO). */
   readonly erroCpf?: string;
-  /** Cresce a cada "Finalizar": com erro no CPF, o foco volta ao campo mesmo se a mensagem for a mesma. */
-  readonly tentativas: number;
+  /** Um objeto novo a cada "Finalizar": com erro no CPF, o foco volta ao campo mesmo se a mensagem for a mesma. */
+  readonly tentativas: object;
 }
 
 /**

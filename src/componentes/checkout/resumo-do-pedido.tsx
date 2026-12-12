@@ -15,6 +15,8 @@ interface PropriedadesResumo {
   readonly entrega: EstadoEntrega;
   /** O que mudou em cada linha, pelo `idLinha`, quando o servidor recusou o carrinho (seção 5.6). */
   readonly avisos: Readonly<Record<string, string>>;
+  /** A taxa mudou desde que o cliente a viu (TAXA_ENTREGA_ALTERADA, p23): a mensagem do servidor, junto do total. */
+  readonly avisoTaxa: string | undefined;
   readonly aoRemover: (idLinha: string) => void;
   /** O cupom de desconto (RF18): o campo e a linha do desconto. */
   readonly cupom: ReturnType<typeof useCupom>;
@@ -27,7 +29,7 @@ interface PropriedadesResumo {
  * que mudou e o botão para tirá-la do carrinho. Com cupom aplicado, o desconto é o que o servidor
  * validou e o total é subtotal − desconto + taxa (seção 5.2).
  */
-export function ResumoDoPedido({ itens, entrega, avisos, aoRemover, cupom }: PropriedadesResumo) {
+export function ResumoDoPedido({ itens, entrega, avisos, avisoTaxa, aoRemover, cupom }: PropriedadesResumo) {
   const id = useId();
   const valorSubtotal = subtotal(itens);
   const taxa = taxaDaEntrega(entrega);
@@ -61,6 +63,11 @@ export function ResumoDoPedido({ itens, entrega, avisos, aoRemover, cupom }: Pro
             </dd>
           </div>
         </dl>
+        {avisoTaxa !== undefined && (
+          <p role="alert" className="rounded-xl border border-alerta/40 bg-alerta-fundo px-3 py-2 text-sm font-medium leading-relaxed text-alerta">
+            {avisoTaxa}
+          </p>
+        )}
         <p className="text-sm text-texto-suave">Estimativa. O valor final é confirmado pela loja ao finalizar o pedido.</p>
       </section>
     </div>
