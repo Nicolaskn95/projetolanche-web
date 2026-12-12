@@ -1,24 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState, type ComponentProps } from 'react';
 
 import { subtotal } from '@/carrinho/carrinho';
 import { useCarrinho } from '@/carrinho/provedor-carrinho';
 import { cupomDoPedido } from '@/checkout/cupom';
 import { pagamentoEscolhido } from '@/checkout/pagamento';
-import { entregaVigente, estadoNoModo } from '@/checkout/entrega';
 import { situacaoDoEnvio, type DadosConcluidos } from '@/checkout/pedido';
 import { lerRegistroCliente } from '@/checkout/registro-cliente';
-import { useEntrega, type Entrega } from '@/checkout/use-entrega';
+import { type Entrega } from '@/checkout/use-entrega';
+import { useEntregaDoCheckout } from '@/checkout/use-entrega-do-checkout';
+import { type EntregaRaio } from '@/checkout/use-entrega-raio';
 import { useFinalizarPedido } from '@/checkout/use-finalizar-pedido';
 import { useCupom } from '@/checkout/use-cupom';
 import { usePagamento } from '@/checkout/use-pagamento';
 import { Girador } from '@/componentes/base/girador';
 import { CabecalhoComVolta } from '@/componentes/cardapio/cabecalho-com-volta';
 import { ESTILO_ACAO_SECUNDARIA_LOJA } from '@/componentes/cardapio/estilos-loja';
-import type { ClientePedidoEntrada, EnderecoEntrega, EntregaPedidoEntrada, LojaPublica } from '@/contratos';
+import type { EnderecoLembrado } from '@/checkout/registro-cliente';
+import type { ClientePedidoEntrada, EntregaPedidoEntrada, LojaPublica } from '@/contratos';
 import { useHidratado } from '@/ganchos/use-hidratado';
 import { SEM_ERROS } from '@/utilitarios/erros-formulario';
 
@@ -60,34 +61,18 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
   const { itens, remover } = useCarrinho();
   const [registro] = useState(() => lerRegistroCliente(slug));
   const [cliente, setCliente] = useState<ClientePedidoEntrada | null>(null);
-  const router = useRouter();
-  const [entregaConcluida, setEntregaConcluida] = useState<EntregaPedidoEntrada | null>(null);
-  const [avisoBairro, setAvisoBairro] = useState<string | null>(null);
-  const [modoMudou, setModoMudou] = useState(false);
+  const { entrega, raio, concluida, taxa, avisoBairro, modoMudou, ...passos } = useEntregaDoCheckout(loja, registro.enderecos);
   const { pagamento, setPagamento, pixRecusado, recusarPix } = usePagamento();
   const [errosPagamento, setErrosPagamento] = useState(SEM_ERROS);
   const [tentativas, setTentativas] = useState<object>({});
-  const entrega = useEntrega(slug, registro.enderecos, () => {
-    router.refresh();
-    aoModoMudar();
-  });
-  const estadoEntrega = estadoNoModo(entrega.estado, loja.modoEntrega);
-  const entregaVisivel = { ...entrega, estado: estadoEntrega };
-  const concluida = entregaVigente(entregaConcluida, entrega.estado, loja.modoEntrega);
+  const estadoEntrega = entrega.estado;
   const valorSubtotal = subtotal(itens);
   const cupom = useCupom(slug, valorSubtotal, cliente === null ? null : cliente.whatsapp);
-  function aoModoMudar() {
-    setModoMudou(true);
-    setEntregaConcluida(null);
-  }
   const envio = useFinalizarPedido(slug, {
-    aoTaxaAlterada: entrega.recarregarTaxa,
-    aoModoEntregaDiferente: aoModoMudar,
+    aoTaxaAlterada: passos.aoTaxaAlterada,
+    aoModoEntregaDiferente: passos.aoModoMudar,
     aoCupomInvalido: cupom.descartar,
-    aoBairroNaoAtendido: (mensagem) => {
-      setAvisoBairro(mensagem);
-      setEntregaConcluida(null);
-    },
+    aoBairroNaoAtendido: passos.aoEnderecoRecusado,
     aoPixIndisponivel: recusarPix,
   });
 
@@ -121,17 +106,14 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
       <EtapaCheckout numero={2} titulo="Entrega">
         <PassoEntrega
           cliente={cliente}
-          entrega={entregaVisivel}
+          entrega={entrega}
+          raio={raio}
           modoEntrega={loja.modoEntrega}
           enderecos={registro.enderecos}
           concluida={concluida}
           avisoBairro={avisoBairro}
           modoMudou={modoMudou}
-          aoConcluir={(nova) => {
-            setAvisoBairro(null);
-            setModoMudou(false);
-            setEntregaConcluida(nova);
-          }}
+          aoConcluir={passos.concluir}
         />
       </EtapaCheckout>
       <EtapaCheckout numero={3} titulo="Pagamento">
@@ -148,7 +130,7 @@ function ConteudoCheckout({ loja }: { readonly loja: LojaPublica }) {
           tentativas={tentativas}
         />
       </EtapaCheckout>
-      <ResumoDoPedido itens={itens} entrega={estadoEntrega} avisos={envio.erros.linhas} avisoTaxa={envio.erros.taxa} aoRemover={remover} cupom={cupom} />
+      <ResumoDoPedido itens={itens} delivery={estadoEntrega.tipo === 'delivery'} taxa={taxa} avisos={envio.erros.linhas} avisoTaxa={envio.erros.taxa} aoRemover={remover} cupom={cupom} />
       <FinalizarPedido slug={slug} situacao={situacao} loja={loja} enviando={envio.enviando} erros={envio.erros} aoFinalizar={aoFinalizar} />
     </>
   );
@@ -179,8 +161,9 @@ const AVISO_MODO_ENTREGA_MUDOU = 'A forma de calcular a entrega desta loja mudou
 interface PropriedadesPassoEntrega {
   readonly cliente: ClientePedidoEntrada | null;
   readonly entrega: Entrega;
+  readonly raio: EntregaRaio;
   readonly modoEntrega: LojaPublica['modoEntrega'];
-  readonly enderecos: readonly EnderecoEntrega[];
+  readonly enderecos: readonly EnderecoLembrado[];
   readonly concluida: EntregaPedidoEntrada | null;
   /** A recusa do servidor ao bairro (BAIRRO_NAO_ATENDIDO), com a oferta de Retirada (RF20). */
   readonly avisoBairro: string | null;
@@ -189,7 +172,7 @@ interface PropriedadesPassoEntrega {
   readonly aoConcluir: (entrega: EntregaPedidoEntrada | null) => void;
 }
 
-function PassoEntrega({ cliente, entrega, modoEntrega, enderecos, concluida, avisoBairro, modoMudou, aoConcluir }: PropriedadesPassoEntrega) {
+function PassoEntrega({ cliente, entrega, raio, modoEntrega, enderecos, concluida, avisoBairro, modoMudou, aoConcluir }: PropriedadesPassoEntrega) {
   if (cliente === null) {
     return <p className="text-texto-suave">Preencha seus dados para escolher a entrega.</p>;
   }
@@ -198,7 +181,7 @@ function PassoEntrega({ cliente, entrega, modoEntrega, enderecos, concluida, avi
   }
   return (
     <>
-      {avisoBairro !== null && entrega.estado.tipo === 'delivery' && (
+      {avisoBairro !== null && modoEntrega === 'bairro' && entrega.estado.tipo === 'delivery' && (
         <OfertaRetirada papel="alert" aoRetirar={() => entrega.escolherTipo('retirada')}>
           {avisoBairro}
         </OfertaRetirada>
@@ -208,7 +191,7 @@ function PassoEntrega({ cliente, entrega, modoEntrega, enderecos, concluida, avi
           {AVISO_MODO_ENTREGA_MUDOU}
         </p>
       )}
-      <EscolhaEntrega entrega={entrega} modoEntrega={modoEntrega} enderecos={enderecos} aoConcluir={aoConcluir} />
+      <EscolhaEntrega entrega={entrega} raio={raio} modoEntrega={modoEntrega} enderecos={enderecos} aoConcluir={aoConcluir} />
     </>
   );
 }

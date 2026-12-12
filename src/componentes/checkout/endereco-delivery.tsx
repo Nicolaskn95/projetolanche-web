@@ -61,7 +61,7 @@ const ESTILO_LINHA_ESCOLHA =
 const ESTILO_RADIO = `size-5 shrink-0 accent-principal ${FOCO_LOJA}`;
 
 /** Endereços usados antes nesta loja, guardados no aparelho (E2-1 revista), e a opção de outro. */
-function EnderecosLembrados({ enderecos, origem, aoEscolher }: PropriedadesEnderecosLembrados) {
+export function EnderecosLembrados({ enderecos, origem, aoEscolher }: PropriedadesEnderecosLembrados) {
   return (
     <fieldset className="overflow-hidden rounded-2xl border border-borda bg-superficie">
       <legend className="sr-only">Endereço de entrega</legend>
@@ -95,7 +95,7 @@ interface PropriedadesSituacao {
   readonly aoRetirar: () => void;
 }
 
-const ESTILO_QUADRO = 'flex flex-col gap-3 rounded-2xl border px-4 py-3 text-sm leading-relaxed';
+export const ESTILO_QUADRO = 'flex flex-col gap-3 rounded-2xl border px-4 py-3 text-sm leading-relaxed';
 
 /** O que o servidor disse do CEP, em palavras, com a ação que cabe em cada caso. */
 function SituacaoDaBusca({ busca, aoTentarDeNovo, aoRetirar }: PropriedadesSituacao) {

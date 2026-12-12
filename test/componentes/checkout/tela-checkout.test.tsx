@@ -1015,7 +1015,7 @@ describe('checkout: pagamento e envio (RF06, RF20, RF25, RNF10, seção 5.6)', (
   describe('troca do modo de entrega com a tela aberta (S6-14)', () => {
     const AVISO = 'A forma de calcular a entrega desta loja mudou. Confira o endereço e a taxa.';
 
-    it('na criação do pedido, relê a loja e volta ao passo do endereço; com a loja no modo raio só a Retirada, e o texto digitado fica', async () => {
+    it('na criação do pedido, relê a loja e volta ao passo da entrega; com a loja no modo raio o Delivery pede o pino, e o texto digitado fica', async () => {
       const fetchSimulado = simularRespostasApi(
         [200, consultaCentroAtendido],
         [409, respostaErro('MODO_ENTREGA_DIFERENTE', 'O modo mudou.')],
@@ -1028,15 +1028,20 @@ describe('checkout: pagamento e envio (RF06, RF20, RF25, RNF10, seção 5.6)', (
 
       expect(roteadorSimulado.refresh).toHaveBeenCalledTimes(1);
       expect(screen.getByText(AVISO)).toBeVisible();
-      expect(screen.getByLabelText('Número')).toHaveValue('10');
 
       tela.rerender(<TelaCheckout loja={{ ...cardapioLancheDoZe.loja, pedidoMinimo: 0, modoEntrega: 'raio' }} />);
 
       expect(screen.getByText(AVISO)).toBeVisible();
-      expect(screen.queryByRole('radio', { name: /Delivery/u })).toBeNull();
+      expect(screen.getByRole('radio', { name: /Delivery/u })).not.toBeChecked();
       expect(screen.queryByLabelText('CEP')).toBeNull();
       expect(screen.getByRole('radio', { name: /Retirada no local/u })).not.toBeChecked();
       expect(screen.queryByRole('status', { name: 'Taxa de entrega' })).toBeNull();
+      await usuario.click(screen.getByRole('radio', { name: /Delivery/u }));
+      expect(screen.getByLabelText('Número')).toHaveValue('10');
+      expect(screen.getByLabelText('Bairro')).toHaveValue('Centro');
+      expect(screen.getByLabelText('Cidade')).toHaveValue('São Paulo');
+      expect(screen.getByRole('button', { name: 'Localizar no mapa' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
 
       await usuario.click(screen.getByRole('radio', { name: /Retirada no local/u }));
       await usuario.click(screen.getByRole('button', { name: 'Continuar' }));

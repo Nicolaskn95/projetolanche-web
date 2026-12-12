@@ -105,6 +105,38 @@ describe('gravarRegistroCliente', () => {
     expect(guardado()).toMatchObject({ enderecos: [diferente, endereco] });
   });
 
+  it('no modo raio, grava o ponto confirmado junto do endereço e nunca a taxa (p13)', () => {
+    const ponto = { latitude: -23.5503, longitude: -46.6339 };
+
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', taxaEsperada: 700, endereco, pontoEntrega: ponto });
+
+    expect(guardado()).toEqual({ versao: 1, ...ana, enderecos: [{ ...endereco, pontoEntrega: ponto }] });
+    expect(String(localStorage.getItem('projetolanche:cliente:lanche-do-ze'))).not.toMatch(/taxa|700/u);
+    expect(lerRegistroCliente('lanche-do-ze').enderecos[0]).toEqual({ ...endereco, pontoEntrega: ponto });
+  });
+
+  it('o mesmo endereço enviado de novo troca o ponto guardado pelo novo', () => {
+    const antigo = { latitude: -23.55, longitude: -46.63 };
+    const novo = { latitude: -23.56, longitude: -46.64 };
+    guardar('lanche-do-ze', { ...registro, enderecos: [{ ...endereco, pontoEntrega: antigo }] });
+
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', taxaEsperada: 0, endereco, pontoEntrega: novo });
+
+    expect(guardado()).toMatchObject({ enderecos: [{ ...endereco, pontoEntrega: novo }] });
+  });
+
+  it('endereço do modo bairro (ponto nulo) é guardado sem ponto', () => {
+    gravarRegistroCliente('lanche-do-ze', ana, { tipo: 'delivery', taxaEsperada: 500, endereco, pontoEntrega: null });
+
+    expect(guardado()).toEqual({ versao: 1, ...ana, enderecos: [endereco] });
+  });
+
+  it('descarta um ponto guardado fora do contrato, sem perder o endereço', () => {
+    guardar('lanche-do-ze', { ...registro, enderecos: [{ ...endereco, pontoEntrega: { latitude: 200, longitude: 0 } }] });
+
+    expect(lerRegistroCliente('lanche-do-ze')).toBe(SEM_REGISTRO);
+  });
+
   it('grava só no registro da loja do slug (E2-7)', () => {
     guardar('pastel-da-ana', registro);
 

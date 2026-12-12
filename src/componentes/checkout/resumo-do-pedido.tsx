@@ -2,7 +2,6 @@ import { useId } from 'react';
 
 import { subtotal, totalDaLinha, type LinhaCarrinho } from '@/carrinho/carrinho';
 import { totalEstimado } from '@/checkout/cupom';
-import { taxaDaEntrega, type EstadoEntrega } from '@/checkout/entrega';
 import type { useCupom } from '@/checkout/use-cupom';
 import { FOCO_LOJA } from '@/componentes/cardapio/estilos-loja';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
@@ -12,7 +11,10 @@ import { CampoCupom } from './campo-cupom';
 
 interface PropriedadesResumo {
   readonly itens: readonly LinhaCarrinho[];
-  readonly entrega: EstadoEntrega;
+  /** A entrega escolhida é o Delivery: só nele há taxa. */
+  readonly delivery: boolean;
+  /** A taxa que o servidor devolveu (CEP ou faixa do raio), ou `null` enquanto ele não disse (RF05, RF11). */
+  readonly taxa: number | null;
   /** O que mudou em cada linha, pelo `idLinha`, quando o servidor recusou o carrinho (seção 5.6). */
   readonly avisos: Readonly<Record<string, string>>;
   /** A taxa mudou desde que o cliente a viu (TAXA_ENTREGA_ALTERADA, p23): a mensagem do servidor, junto do total. */
@@ -29,10 +31,9 @@ interface PropriedadesResumo {
  * que mudou e o botão para tirá-la do carrinho. Com cupom aplicado, o desconto é o que o servidor
  * validou e o total é subtotal − desconto + taxa (seção 5.2).
  */
-export function ResumoDoPedido({ itens, entrega, avisos, avisoTaxa, aoRemover, cupom }: PropriedadesResumo) {
+export function ResumoDoPedido({ itens, delivery, taxa, avisos, avisoTaxa, aoRemover, cupom }: PropriedadesResumo) {
   const id = useId();
   const valorSubtotal = subtotal(itens);
-  const taxa = taxaDaEntrega(entrega);
   const desconto = cupom.aplicado === null ? 0 : cupom.aplicado.desconto;
   return (
     <div className="drop-shadow-sm">
@@ -49,7 +50,7 @@ export function ResumoDoPedido({ itens, entrega, avisos, avisoTaxa, aoRemover, c
         <dl className="flex flex-col gap-2 border-t-2 border-dashed border-borda pt-4">
           <LinhaValor rotulo="Subtotal" valor={formatarCentavos(valorSubtotal)} />
           {cupom.aplicado !== null && <LinhaValor rotulo="Desconto" valor={`−${formatarCentavos(desconto)}`} />}
-          {entrega.tipo === 'delivery' && (
+          {delivery && (
             <LinhaValor rotulo="Taxa de entrega" valor={taxa === null ? 'A calcular' : textoDaTaxa(taxa)} />
           )}
           <div className="mt-1 flex items-baseline justify-between gap-4">

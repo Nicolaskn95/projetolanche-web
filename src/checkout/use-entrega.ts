@@ -21,7 +21,8 @@ import {
 /** Dígitos do CEP; o resto do que for colado é ignorado. */
 const DIGITOS_CEP = 8;
 
-function avisarModoDiferente(erro: unknown, aoModoDiferente: () => void) {
+/** O servidor diz que a loja trocou o modo de calcular a entrega (MODO_ENTREGA_DIFERENTE, S6-14). */
+export function avisarModoDiferente(erro: unknown, aoModoDiferente: () => void) {
   if (temCodigo(erro, 'MODO_ENTREGA_DIFERENTE')) {
     aoModoDiferente();
   }
@@ -65,7 +66,7 @@ export function useEntrega(slug: string, enderecos: readonly EnderecoEntrega[], 
 
   return {
     estado,
-    escolherTipo: (tipo: TipoEntrega) => setEstado((atual) => ({ ...atual, tipo })),
+    escolherTipo: (tipo: TipoEntrega | null) => setEstado((atual) => ({ ...atual, tipo })),
     escolherOrigem(origem: number | 'outro') {
       const guardado = guardadoDa(origem);
       if (guardado === null) {

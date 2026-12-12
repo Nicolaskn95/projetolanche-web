@@ -9,12 +9,19 @@
 import { z } from 'zod';
 
 import {
+  coordenadasSchema,
   enderecoEntregaSchema,
   type ClientePedidoEntrada,
+  type Coordenadas,
   type EnderecoEntrega,
   type EntregaPedidoEntrada,
 } from '@/contratos';
 import { lerJson } from '@/utilitarios/ler-json';
+
+/** Endereço lembrado: o texto e, se foi entrega por raio, o ponto que o cliente confirmou (p13). */
+const enderecoLembradoSchema = enderecoEntregaSchema.extend({ pontoEntrega: coordenadasSchema.optional() });
+
+export type EnderecoLembrado = EnderecoEntrega & { readonly pontoEntrega?: Coordenadas };
 
 const registroClienteSchema = z.object({
   versao: z.literal(1),
@@ -22,14 +29,14 @@ const registroClienteSchema = z.object({
   nome: z.string(),
   whatsapp: z.string(),
   /** Sem taxa e sem zona: a taxa vem sempre do servidor (RF11, RNF08). */
-  enderecos: z.array(enderecoEntregaSchema),
+  enderecos: z.array(enderecoLembradoSchema),
 });
 
 export interface RegistroCliente {
   readonly versao: 1;
   readonly nome: string;
   readonly whatsapp: string;
-  readonly enderecos: readonly EnderecoEntrega[];
+  readonly enderecos: readonly EnderecoLembrado[];
 }
 
 /** Sem registro que sirva: nada preenchido e nenhum endereço para escolher. */
@@ -55,6 +62,12 @@ function mesmoEndereco(a: EnderecoEntrega, b: EnderecoEntrega): boolean {
   return a.cep === b.cep && a.numero === b.numero && a.complemento === b.complemento;
 }
 
+/** O endereço do pedido como o aparelho o guarda: o texto, o ponto confirmado se houver e nunca a taxa (p13). */
+function enderecoLembrado(entrega: Extract<EntregaPedidoEntrada, { tipo: 'delivery' }>): EnderecoLembrado {
+  const { endereco, pontoEntrega } = entrega;
+  return pontoEntrega == null ? endereco : { ...endereco, pontoEntrega };
+}
+
 /**
  * O registro depois do pedido criado: nome e WhatsApp do pedido e, no Delivery, o endereço
  * enviado no início da lista, no lugar de um igual a ele.
@@ -66,7 +79,7 @@ function registroDepoisDoPedido(
 ): RegistroCliente {
   const enderecos =
     entrega.tipo === 'delivery'
-      ? [entrega.endereco, ...registro.enderecos.filter((endereco) => !mesmoEndereco(endereco, entrega.endereco))]
+      ? [enderecoLembrado(entrega), ...registro.enderecos.filter((endereco) => !mesmoEndereco(endereco, entrega.endereco))]
       : registro.enderecos;
   return { versao: 1, nome: cliente.nome, whatsapp: cliente.whatsapp, enderecos };
 }

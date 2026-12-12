@@ -1,0 +1,193 @@
+import { useRef, useState } from 'react';
+
+import { cepSchema, type Coordenadas } from '@/contratos';
+import {
+  calcularEntregaRaio,
+  consultarCepRaio,
+  localizarEnderecoEntrega,
+  obterEnderecoPorLocalizacao,
+} from '@/servicos/entrega-raio-publica.servico';
+import { mensagemDoErro } from '@/utilitarios/erros-formulario';
+import { somenteDigitos } from '@/utilitarios/formatar-contato';
+
+import type { CamposEndereco, EstadoEntrega } from './entrega';
+import {
+  aplicarCalculo,
+  aplicarCepRaio,
+  aplicarEnderecoDoAparelho,
+  aplicarLocalizacao,
+  AVISO_SEM_LOCALIZACAO,
+  comEnderecoLembrado,
+  comPinoMovido,
+  comPosicaoDoAparelho,
+  enderecoParaLocalizar,
+  estadoRaioInicial,
+  foraDoRaio,
+  paraOutroEnderecoRaio,
+  semearDoBairro,
+  type EstadoRaio,
+  type LugarRaio,
+} from './entrega-raio';
+import { posicaoDoAparelho } from './posicao-do-aparelho';
+import { avisarModoDiferente } from './use-entrega';
+import type { EnderecoLembrado } from './registro-cliente';
+
+/** Dígitos do CEP; o resto do que for colado é ignorado. */
+const DIGITOS_CEP = 8;
+
+const OPERACOES = ['cep', 'localizar', 'calculo', 'aparelho'] as const;
+
+type Operacao = (typeof OPERACOES)[number];
+
+type Transicao = (atual: EstadoRaio) => EstadoRaio;
+
+type DefinirEstado = (transicao: Transicao) => void;
+
+/**
+ * Cada operação (CEP, localizar, calcular, aparelho) vale só pela última chamada: a resposta atrasada de algo que o
+ * cliente já trocou é descartada. `aoModoDiferente` roda quando o servidor diz que a loja trocou o modo de calcular
+ * a entrega (MODO_ENTREGA_DIFERENTE, S6-14).
+ */
+function useOperacoes(setEstado: DefinirEstado, aoModoDiferente: () => void) {
+  const ultimas = useRef<Partial<Record<Operacao, object>>>({});
+
+  /** Marca uma nova chamada da operação e devolve a pergunta "ainda sou a última?". */
+  function iniciar(operacao: Operacao): () => boolean {
+    const desta = {};
+    ultimas.current[operacao] = desta;
+    return () => ultimas.current[operacao] === desta;
+  }
+
+  function disparar<T>(operacao: Operacao, chamada: Promise<T>, sucesso: (resposta: T) => Transicao, falha: (erro: unknown) => Transicao) {
+    const vale = iniciar(operacao);
+    chamada.then(
+      (resposta) => vale() && setEstado(sucesso(resposta)),
+      (erro: unknown) => {
+        if (vale()) {
+          setEstado(falha(erro));
+          avisarModoDiferente(erro, aoModoDiferente);
+        }
+      },
+    );
+  }
+
+  return { iniciar, disparar, cancelarTudo: () => OPERACOES.forEach(iniciar) };
+}
+
+const comAviso = (erro: unknown): Transicao => (atual) => ({ ...atual, trabalho: 'ocioso', aviso: mensagemDoErro(erro) });
+
+type Operacoes = ReturnType<typeof useOperacoes>;
+
+/** O cálculo da taxa pelo pino (p4, p9, p22). `silencioso`: reconferência com o resumo já mostrado; só a resposta muda a tela. */
+function useCalculo(slug: string, { disparar }: Operacoes, setEstado: DefinirEstado) {
+  return function calcular(ponto: Coordenadas, silencioso: boolean) {
+    if (!silencioso) {
+      setEstado((atual) => ({ ...atual, calculo: { etapa: 'calculando' } }));
+    }
+    disparar(
+      'calculo',
+      calcularEntregaRaio(slug, ponto),
+      (calculo) => (atual) => aplicarCalculo(atual, calculo),
+      (erro) => (atual) => (silencioso ? atual : { ...atual, calculo: { etapa: 'falha', mensagem: mensagemDoErro(erro) } }),
+    );
+  };
+}
+
+/** "Usar minha localização" (p5): o pino no aparelho e o endereço dele para preencher; nunca confirma sozinho. */
+function useLocalizacaoDoAparelho(slug: string, { iniciar, disparar }: Operacoes, setEstado: DefinirEstado) {
+  return function usarLocalizacao() {
+    const vale = iniciar('aparelho');
+    setEstado((atual) => ({ ...atual, trabalho: 'localizacao', aviso: null }));
+    posicaoDoAparelho().then(
+      (coordenadas) => {
+        if (vale()) {
+          iniciar('localizar');
+          setEstado((atual) => comPosicaoDoAparelho(atual, coordenadas));
+          disparar('aparelho', obterEnderecoPorLocalizacao(slug, coordenadas), (achado) => (atual) => aplicarEnderecoDoAparelho(atual, achado), comAviso);
+        }
+      },
+      () => vale() && setEstado((atual) => ({ ...atual, trabalho: 'ocioso', aviso: AVISO_SEM_LOCALIZACAO })),
+    );
+  };
+}
+
+/**
+ * A entrega por raio do checkout (RF05, RF16, RF20): o endereço em texto, o pino, a posição do aparelho e a taxa
+ * da faixa.
+ */
+export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrado[], aoModoDiferente: () => void) {
+  const [estado, setEstado] = useState(() => estadoRaioInicial(enderecos.length));
+  const operacoes = useOperacoes(setEstado, aoModoDiferente);
+  const { iniciar, disparar, cancelarTudo } = operacoes;
+  const calcular = useCalculo(slug, operacoes, setEstado);
+  const usarLocalizacao = useLocalizacaoDoAparelho(slug, operacoes, setEstado);
+
+  function localizarDe(de: EstadoRaio) {
+    const endereco = enderecoParaLocalizar(de);
+    if (endereco === null) {
+      return;
+    }
+    setEstado((atual) => ({ ...atual, trabalho: 'localizando', aviso: null }));
+    disparar('localizar', localizarEnderecoEntrega(slug, endereco), (achado) => (atual) => aplicarLocalizacao(atual, achado), comAviso);
+  }
+
+  function escolherOrigem(origem: number | 'outro') {
+    cancelarTudo();
+    const lembrado = typeof origem === 'number' ? enderecos[origem] : undefined;
+    if (lembrado === undefined) {
+      setEstado(paraOutroEnderecoRaio());
+      return;
+    }
+    const proximo = comEnderecoLembrado(estado, lembrado, Number(origem));
+    setEstado(proximo);
+    if (lembrado.pontoEntrega === undefined) {
+      localizarDe(proximo);
+    } else {
+      calcular(lembrado.pontoEntrega, false);
+    }
+  }
+
+  function digitarCep(texto: string) {
+    const cep = somenteDigitos(texto).slice(0, DIGITOS_CEP);
+    const completo = cepSchema.safeParse(cep).success;
+    setEstado((atual) => ({ ...atual, origem: 'outro', cep, aviso: null, trabalho: completo ? 'cep' : 'ocioso' }));
+    if (completo) {
+      disparar('cep', consultarCepRaio(slug, cep), (consulta) => (atual) => aplicarCepRaio(atual, consulta), comAviso);
+    } else {
+      iniciar('cep');
+    }
+  }
+
+  /** Calcula a taxa pelo pino de agora (se houver): "Confirmar local" (p6) e, em silêncio, a conferência da p23. */
+  function calcularDoPino(silencioso: boolean) {
+    if (estado.pino !== null) {
+      calcular(estado.pino.coordenadas, silencioso);
+    }
+  }
+
+  return {
+    estado,
+    escolherOrigem,
+    digitarCep,
+    usarLocalizacao,
+    mudarCampo: (nome: keyof CamposEndereco, valor: string) =>
+      setEstado((atual) => ({ ...atual, campos: { ...atual.campos, [nome]: valor } })),
+    mudarLugar: (nome: keyof LugarRaio, valor: string) =>
+      setEstado((atual) => ({ ...atual, lugar: { ...atual.lugar, [nome]: valor } })),
+    localizar: () => localizarDe(estado),
+    moverPino(coordenadas: Coordenadas) {
+      iniciar('calculo');
+      setEstado((atual) => comPinoMovido(atual, coordenadas));
+    },
+    /** "Confirmar local": só então a taxa é calculada (p6). */
+    confirmar: () => calcularDoPino(false),
+    /** A taxa mudou (TAXA_ENTREGA_ALTERADA, p23): calcula de novo pelo mesmo ponto. */
+    recalcular: () => calcularDoPino(true),
+    /** O servidor recusou o endereço por estar fora do raio (ENDERECO_FORA_DO_RAIO): só a Retirada fica. */
+    marcarForaDoRaio: (mensagem: string) => setEstado((atual) => ({ ...atual, calculo: foraDoRaio(mensagem) })),
+    /** O texto digitado no modo bairro segue para o modo raio (S6-14). */
+    semear: (de: EstadoEntrega) => setEstado((atual) => semearDoBairro(atual, de)),
+  };
+}
+
+export type EntregaRaio = ReturnType<typeof useEntregaRaio>;

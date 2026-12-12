@@ -146,7 +146,7 @@ const LUGAR_VAZIO: Lugar = { bairro: '', cidade: '', uf: null };
 const SEM_LUGAR = { lugar: LUGAR_VAZIO, taxa: 0 };
 
 /** O bairro do endereço, com a cidade, a UF e a taxa, se o servidor já disse qual é. */
-function lugarDaBusca(busca: BuscaEndereco): { readonly lugar: Lugar; readonly taxa: number } | null {
+export function lugarDaBusca(busca: BuscaEndereco): { readonly lugar: Lugar; readonly taxa: number } | null {
   if (busca.etapa === 'atendido') {
     const { bairro, cidade, uf } = busca.endereco;
     return { lugar: { bairro, cidade, uf }, taxa: busca.zona.taxa };
@@ -171,7 +171,7 @@ export function taxaDaEntrega(estado: EstadoEntrega): number | null {
   return lugarDaBusca(estado.busca)?.taxa ?? null;
 }
 
-function textoDoOpcional(valor: string | null): string {
+export function textoDoOpcional(valor: string | null): string {
   return valor === null ? '' : valor;
 }
 
@@ -212,24 +212,32 @@ export function entregaEscolhida(estado: EstadoEntrega): EntregaValidada {
 }
 
 /**
+ * A taxa mostrada no resumo: a da consulta do CEP no modo bairro, a da faixa do pino confirmado no modo raio
+ * (`taxaDoRaio`), ou `null` enquanto o servidor não disse (RF05). Zero fora do Delivery.
+ */
+export function taxaDoResumo(estado: EstadoEntrega, modoEntrega: ModoEntrega, taxaDoRaio: number | null): number | null {
+  if (estado.tipo !== 'delivery') {
+    return 0;
+  }
+  return modoEntrega === 'raio' ? taxaDoRaio : taxaDaEntrega(estado);
+}
+
+/**
  * O que o pedido leva da entrega concluída: no Delivery, a `taxaEsperada` é sempre a que o resumo
  * mostra agora (p23, S6-13), mesmo depois de o servidor avisar que a taxa mudou e o checkout reler
- * a consulta. Sem taxa conhecida, ou com a loja no modo `raio` (S6-14), o Delivery concluído não
- * vale e o cliente refaz o endereço.
+ * a consulta. Sem taxa conhecida, ou concluída no outro modo de entrega (S6-14: com `pontoEntrega` só
+ * vale no modo raio), o Delivery concluído não vale e o cliente refaz o endereço.
  */
 export function entregaVigente(
   concluida: EntregaPedidoEntrada | null,
   estado: EstadoEntrega,
   modoEntrega: ModoEntrega,
+  taxaDoRaio: number | null,
 ): EntregaPedidoEntrada | null {
   if (concluida === null || concluida.tipo === 'retirada') {
     return concluida;
   }
-  const taxa = taxaDaEntrega(estado);
-  return modoEntrega === 'raio' || taxa === null ? null : { ...concluida, taxaEsperada: taxa };
-}
-
-/** Enquanto a loja está no modo `raio` não há tela do raio (F85): o Delivery sai de cena e o texto digitado fica. */
-export function estadoNoModo(estado: EstadoEntrega, modoEntrega: ModoEntrega): EstadoEntrega {
-  return modoEntrega === 'raio' && estado.tipo === 'delivery' ? { ...estado, tipo: null } : estado;
+  const taxa = taxaDoResumo(estado, modoEntrega, taxaDoRaio);
+  const modoCerto = (concluida.pontoEntrega != null) === (modoEntrega === 'raio');
+  return modoCerto && taxa !== null ? { ...concluida, taxaEsperada: taxa } : null;
 }

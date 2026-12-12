@@ -7,8 +7,8 @@ import {
   aplicarRecarga,
   entregaEscolhida,
   entregaVigente,
+  taxaDoResumo,
   estadoInicial,
-  estadoNoModo,
   paraOutroEndereco,
   podeContinuar,
   taxaDaEntrega,
@@ -237,25 +237,53 @@ describe('entregaVigente (taxa esperada igual à do resumo, p23)', () => {
   const recarregado = aplicarRecarga(atendido, { situacao: 'atendido', endereco: consultaCentroAtendido.endereco, zona: novaZona });
 
   it('sem entrega concluída não há o que enviar', () => {
-    expect(entregaVigente(null, atendido, 'bairro')).toBeNull();
+    expect(entregaVigente(null, atendido, 'bairro', null)).toBeNull();
   });
 
   it('a Retirada segue como está', () => {
-    expect(entregaVigente({ tipo: 'retirada' }, atendido, 'bairro')).toEqual({ tipo: 'retirada' });
+    expect(entregaVigente({ tipo: 'retirada' }, atendido, 'bairro', null)).toEqual({ tipo: 'retirada' });
   });
 
   it('o Delivery leva a taxa que o resumo mostra agora, e não a de quando o cliente continuou', () => {
-    expect(entregaVigente(concluida, recarregado, 'bairro')).toEqual({ ...concluida, taxaEsperada: 800 });
-    expect(entregaVigente(concluida, atendido, 'bairro')).toEqual(concluida);
+    expect(entregaVigente(concluida, recarregado, 'bairro', null)).toEqual({ ...concluida, taxaEsperada: 800 });
+    expect(entregaVigente(concluida, atendido, 'bairro', null)).toEqual(concluida);
   });
 
   it('com a taxa deixando de ser conhecida (bairro não atendido), a entrega volta a ser pedida', () => {
-    expect(entregaVigente(concluida, aplicarRecarga(atendido, { situacao: 'nao_atendido' }), 'bairro')).toBeNull();
+    expect(entregaVigente(concluida, aplicarRecarga(atendido, { situacao: 'nao_atendido' }), 'bairro', null)).toBeNull();
   });
 
-  it('com a loja no modo raio, o Delivery concluído não vale mais (S6-14)', () => {
-    expect(entregaVigente(concluida, atendido, 'raio')).toBeNull();
-    expect(entregaVigente({ tipo: 'retirada' }, atendido, 'raio')).toEqual({ tipo: 'retirada' });
+  describe('no modo raio (S6-14)', () => {
+    const concluidaRaio = { ...concluida, pontoEntrega: { latitude: -23.5503, longitude: -46.6339 } };
+
+    it('o Delivery concluído pelo bairro não vale mais, e a Retirada segue', () => {
+      expect(entregaVigente(concluida, atendido, 'raio', 700)).toBeNull();
+      expect(entregaVigente({ tipo: 'retirada' }, atendido, 'raio', 700)).toEqual({ tipo: 'retirada' });
+    });
+
+    it('o Delivery com ponto leva a taxa da faixa de agora; sem taxa (recalculando, fora do raio), volta a ser pedido', () => {
+      expect(entregaVigente(concluidaRaio, atendido, 'raio', 900)).toEqual({ ...concluidaRaio, taxaEsperada: 900 });
+      expect(entregaVigente(concluidaRaio, atendido, 'raio', null)).toBeNull();
+    });
+
+    it('o Delivery concluído no raio não vale se a loja voltou ao modo bairro', () => {
+      expect(entregaVigente(concluidaRaio, atendido, 'bairro', 900)).toBeNull();
+    });
+  });
+});
+
+describe('taxaDoResumo', () => {
+  it('fora do Delivery a taxa é zero, em qualquer modo', () => {
+    const retirada = { ...atendido, tipo: 'retirada' } as const;
+
+    expect(taxaDoResumo(retirada, 'bairro', null)).toBe(0);
+    expect(taxaDoResumo(retirada, 'raio', 700)).toBe(0);
+  });
+
+  it('no Delivery é a do CEP no modo bairro e a da faixa no modo raio, ou nula enquanto não há', () => {
+    expect(taxaDoResumo(atendido, 'bairro', 700)).toBe(500);
+    expect(taxaDoResumo(atendido, 'raio', 700)).toBe(700);
+    expect(taxaDoResumo(atendido, 'raio', null)).toBeNull();
   });
 });
 
@@ -278,17 +306,5 @@ describe('aplicarRecarga', () => {
     const digitado = { ...atendido, campos: { ...atendido.campos, numero: '10' } };
 
     expect(aplicarRecarga(digitado, { situacao: 'atendido', endereco: consultaCentroAtendido.endereco, zona: zonaCentro }).campos.numero).toBe('10');
-  });
-});
-
-describe('estadoNoModo (S6-14)', () => {
-  it('no modo bairro o estado é o mesmo', () => {
-    expect(estadoNoModo(atendido, 'bairro')).toBe(atendido);
-  });
-
-  it('no modo raio o Delivery sai de cena, mantendo o que foi digitado, e a Retirada fica', () => {
-    expect(estadoNoModo(atendido, 'raio')).toEqual({ ...atendido, tipo: null });
-    const retirada = { ...atendido, tipo: 'retirada' } as const;
-    expect(estadoNoModo(retirada, 'raio')).toBe(retirada);
   });
 });
