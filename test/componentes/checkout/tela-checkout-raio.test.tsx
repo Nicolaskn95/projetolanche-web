@@ -302,11 +302,13 @@ describe('checkout no modo raio: endereço achado com precisão, sem mapa (R6-9)
   });
 
   it('falha no cálculo: "Tentar de novo" só calcula, sem localizar outra vez', async () => {
-    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [503, respostaErro('ERRO_INTERNO', 'Não deu agora.')], [200, atendido(700)]);
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [503, respostaErro('ERRO_INTERNO', 'Não deu agora.')], [503, respostaErro('ERRO_INTERNO', 'Ainda não deu.')], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
     await ateOEndereco(usuario);
 
     expect(await screen.findByText('Não deu agora.')).toBeVisible();
+    await usuario.click(botao('Tentar de novo'));
+    expect(await screen.findByText('Ainda não deu.')).toBeVisible();
     await usuario.click(botao('Tentar de novo'));
     expect(await screen.findByText(ENTREGAMOS)).toBeVisible();
     expect(caminhoDaChamada(fetchSimulado, 3)).toBe('/calculo');

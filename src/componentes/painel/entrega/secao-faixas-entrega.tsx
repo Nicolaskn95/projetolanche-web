@@ -58,7 +58,7 @@ function MapaDoRaio({ pontoLoja, raioMetros, aoArrastarRaio }: PropriedadesMapaD
     return (
       <p role="note" className="rounded-xl border border-alerta/40 bg-alerta-fundo px-4 py-3 text-sm font-medium text-alerta">
         O mapa do raio aparece depois que o ponto da loja for confirmado.{' '}
-        <LinkTexto href="/painel/loja">Confirme o ponto da loja no mapa</LinkTexto>
+        <LinkTexto href="/painel/loja#contato-e-endereco">Confirme o ponto da loja no mapa</LinkTexto>
       </p>
     );
   }

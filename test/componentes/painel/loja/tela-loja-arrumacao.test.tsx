@@ -1,17 +1,14 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LojaPainel } from '@/contratos';
-import { CascaPainel } from '@/componentes/painel/casca-painel';
-import { TelaLoja } from '@/componentes/painel/loja/tela-loja';
-import { ProvedorSessao } from '@/sessao/provedor-sessao';
 
-import { configurarBaseApi, simularRespostasApi } from '../../../apoio/api';
-import { sessaoLojista } from '../../../apoio/autenticacao';
+import { configurarBaseApi } from '../../../apoio/api';
 import { lojaPreenchida, lojaRecemCriada } from '../../../apoio/lojas';
+import { aba, abrirAba, abrirTelaLoja } from '../../../apoio/tela-loja';
 
-const estado = vi.hoisted(() => ({ somenteLeitura: false, reduzirMovimento: false }));
+const estado = vi.hoisted(() => ({ somenteLeitura: false }));
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 vi.mock('@/componentes/painel/situacao-loja', async (importarOriginal) => ({
   ...(await importarOriginal<typeof import('@/componentes/painel/situacao-loja')>()),
@@ -20,57 +17,32 @@ vi.mock('@/componentes/painel/situacao-loja', async (importarOriginal) => ({
 
 /* Aba Loja reorganizada (R4-1) e atalho para o endereço (R4-2). */
 
-const rolagem = vi.fn();
-
 beforeEach(() => {
   configurarBaseApi();
   estado.somenteLeitura = false;
-  estado.reduzirMovimento = false;
-  rolagem.mockReset();
-  Element.prototype.scrollIntoView = rolagem;
-  window.matchMedia = ((consulta: string) => ({
-    matches: estado.reduzirMovimento && consulta.includes('prefers-reduced-motion'),
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  })) as unknown as typeof window.matchMedia;
 });
 
-async function abrirTela(loja: LojaPainel) {
-  simularRespostasApi([200, sessaoLojista], [200, loja]);
-  render(
-    <ProvedorSessao>
-      <CascaPainel>
-        <TelaLoja />
-      </CascaPainel>
-    </ProvedorSessao>,
-  );
-  await screen.findByRole('form', { name: 'Contato e endereço' });
-}
+const abrirTela = (loja: LojaPainel) => abrirTelaLoja('Funcionamento e endereço', loja);
 
-const link = () => screen.getByRole('link', { name: 'Ir para Contato e endereço' });
+const link = () => screen.getByRole('link', { name: 'Ir para o endereço' });
 
 describe('TelaLoja: ordem e títulos', () => {
-  it('a ordem do DOM é aviso, Pausa, grupo Pedidos (Regras, Aceite) e grupo Funcionamento e endereço (Horário, Contato)', async () => {
+  it('em cima, o aviso e a Pausa; embaixo, os cartões da aba aberta', async () => {
     await abrirTela(lojaRecemCriada);
+    const titulos = () => screen.getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent);
 
-    const titulos = screen.getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent);
-    expect(titulos).toEqual(['Falta o endereço da loja', 'Pedidos liberados', 'Pedidos', 'Funcionamento e endereço']);
-    const nomes = screen.getAllByRole('heading', { level: 3 }).map((titulo) => titulo.textContent);
-    expect(nomes).toEqual(['Regras de pedido', 'Aceite do pedido', 'Horário de funcionamento', 'Contato e endereço']);
+    expect(titulos()).toEqual(['Falta o endereço da loja', 'Pedidos liberados', 'Horário de funcionamento', 'Endereço']);
+    await abrirAba('Pedidos');
+    expect(titulos()).toEqual(['Falta o endereço da loja', 'Pedidos liberados', 'Regras de pedido', 'Aceite do pedido']);
+    await abrirAba('Dados da loja');
+    expect(titulos()).toEqual(['Falta o endereço da loja', 'Pedidos liberados', 'Contato']);
   });
 
-  it('sem o aviso, o topo é a Pausa', async () => {
+  it('sem o aviso, o topo é a Pausa, e nenhum cartão tem botão de salvar próprio', async () => {
     await abrirTela(lojaPreenchida);
 
     expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Pedidos liberados');
-  });
-
-  it('o prazo e os alertas ficam no mesmo cartão, com um botão só', async () => {
-    await abrirTela(lojaPreenchida);
-
-    const aceite = screen.getByRole('form', { name: 'Aceite do pedido' });
-    expect(within(aceite).getAllByRole('button')).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /Salvar (prazo|alertas)/u })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Salvar/u })).toBeNull();
   });
 });
 
@@ -93,58 +65,33 @@ describe('TelaLoja: horário compacto', () => {
 });
 
 describe('TelaLoja: atalho para o endereço (R4-2)', () => {
-  it('o link aponta para o cartão, para funcionar sem JavaScript', async () => {
+  it('o clique abre a aba do endereço e põe o foco no CEP', async () => {
     await abrirTela(lojaRecemCriada);
-
+    await abrirAba('Dados da loja');
     expect(link()).toHaveAttribute('href', '#contato-e-endereco');
-    expect(document.getElementById('contato-e-endereco')).toBe(screen.getByRole('form', { name: 'Contato e endereço' }));
-  });
-
-  it('o clique rola suave até o cartão e põe o foco no primeiro campo', async () => {
-    await abrirTela(lojaRecemCriada);
 
     await userEvent.click(link());
 
-    expect(rolagem).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    expect(within(screen.getByRole('form', { name: 'Contato e endereço' })).getByLabelText('Nome da loja')).toHaveFocus();
+    expect(aba('Funcionamento e endereço')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByLabelText('CEP')).toHaveFocus();
+    expect(document.getElementById('contato-e-endereco')).toBe(screen.getByRole('region', { name: 'Endereço' }));
   });
 
-  it('com prefers-reduced-motion a rolagem é instantânea', async () => {
-    estado.reduzirMovimento = true;
-    await abrirTela(lojaRecemCriada);
-
-    await userEvent.click(link());
-
-    expect(rolagem).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
-  });
-
-  it('com a loja bloqueada (somente leitura) o foco vai para o título do cartão', async () => {
+  it('com a loja bloqueada (somente leitura) as abas abrem e os campos ficam desabilitados', async () => {
     estado.somenteLeitura = true;
     await abrirTela(lojaRecemCriada);
-
-    // O link fica dentro do `fieldset` desabilitado e não é um controle de formulário: o clique vale (o userEvent o bloquearia).
-    fireEvent.click(link());
-
-    const titulo = screen.getByRole('heading', { name: 'Contato e endereço' });
-    expect(titulo).toHaveFocus();
-    // Focável por código, fora da ordem do Tab; os outros títulos não são focáveis.
-    expect(titulo).toHaveAttribute('tabindex', '-1');
-    expect(screen.getByRole('heading', { name: 'Aceite do pedido' })).not.toHaveAttribute('tabindex');
-  });
-
-  it('o foco não rola a tela de novo, para não cortar a rolagem suave', async () => {
-    const foco = vi.spyOn(HTMLElement.prototype, 'focus');
-    await abrirTela(lojaRecemCriada);
+    await abrirAba('Dados da loja');
+    expect(screen.getByLabelText('Nome da loja')).toBeDisabled();
 
     await userEvent.click(link());
 
-    expect(foco).toHaveBeenCalledWith({ preventScroll: true });
-    foco.mockRestore();
+    expect(screen.getByLabelText('CEP')).toBeDisabled();
+    expect(screen.getAllByRole('note')).toHaveLength(1);
   });
 
   it('a loja com endereço não tem o link', async () => {
     await abrirTela(lojaPreenchida);
 
-    expect(screen.queryByRole('link', { name: 'Ir para Contato e endereço' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ir para o endereço' })).toBeNull();
   });
 });

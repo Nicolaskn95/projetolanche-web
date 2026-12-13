@@ -39,7 +39,7 @@ function faltasDoErro(erro: ErroApi): Falta[] {
 }
 
 const ATALHO_DA_FALTA: Record<Falta, { readonly href: string; readonly texto: string }> = {
-  pontoLoja: { href: '/painel/loja', texto: 'Confirme o ponto da loja no mapa' },
+  pontoLoja: { href: '/painel/loja#contato-e-endereco', texto: 'Confirme o ponto da loja no mapa' },
   faixas: { href: '#faixas-entrega', texto: 'Cadastre pelo menos uma faixa' },
 };
 

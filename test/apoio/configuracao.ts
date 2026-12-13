@@ -33,6 +33,11 @@ if (typeof HTMLDialogElement !== 'undefined') {
   };
 }
 
+// O jsdom não desenha a tela, então não tem para onde rolar.
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollIntoView ??= () => undefined;
+}
+
 afterEach(() => {
   cleanup();
   // O carrinho fica no localStorage (RF03): cada teste começa com o aparelho limpo.

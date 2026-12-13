@@ -45,7 +45,7 @@ function abrir(tela: ReactElement, ...respostas: RespostaSimulada[]) {
 
 const telasDeAlteracao: ReadonlyArray<readonly [string, ReactElement, RespostaSimulada[], string]> = [
   ['cardápio', <TelaCardapio key="a" />, [[200, cardapioPreenchido]], 'Categorias'],
-  ['loja', <TelaLoja key="b" />, [[200, lojaPreenchida]], 'Contato e endereço'],
+  ['loja', <TelaLoja key="b" />, [[200, lojaPreenchida]], 'Nome da loja'],
   ['aparência', <TelaAparencia key="c" />, [[200, lojaPreenchida]], 'Cor principal'],
   ['cupons', <TelaCupons key="d" />, [[200, { cupons: [cupomFrete] }]], 'Novo cupom'],
   ['entrega', <TelaEntrega key="e" />, [[200, { zonas: [zonaCentro] }], [200, configuracaoBairroVazia]], 'Novo bairro'],

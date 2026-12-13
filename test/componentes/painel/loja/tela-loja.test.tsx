@@ -15,29 +15,18 @@ import {
 } from '../../../apoio/api';
 import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
 import { entradaDadosLoja, lojaPreenchida, lojaRecemCriada } from '../../../apoio/lojas';
+import { abrirAba, abrirTelaLoja, barra, esperarSalvo, salvarAlteracoes } from '../../../apoio/tela-loja';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
-/** Abre a tela com a sessão renovada e a loja dada; as respostas seguintes vêm depois. */
-async function abrirTela(loja: LojaPainel, ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, loja], ...depois);
-  render(
-    <ProvedorSessao>
-      <CascaPainel>
-        <TelaLoja />
-      </CascaPainel>
-    </ProvedorSessao>,
-  );
-  await screen.findByRole('form', { name: 'Contato e endereço' });
-  return fetchSimulado;
-}
+const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Funcionamento e endereço', loja, ...depois);
 
 function corpoEnviado(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
   return JSON.parse(String(chamadaFeita(fetchSimulado, indice).opcoes.body)) as unknown;
 }
 
-const formularioDados = () => screen.getByRole('form', { name: 'Contato e endereço' });
-const formularioHorarios = () => screen.getByRole('form', { name: 'Horário de funcionamento' });
+const formularioDados = () => screen.getByRole('region', { name: 'Endereço' });
+const formularioHorarios = () => screen.getByRole('region', { name: 'Horário de funcionamento' });
 const dia = (nome: string) => within(formularioHorarios()).getByRole('group', { name: nome });
 const faixa = (nomeDia: string, numero: number) =>
   within(dia(nomeDia)).getByRole('group', { name: `${nomeDia}, faixa ${numero}` });
@@ -48,10 +37,12 @@ async function digitarHora(campo: HTMLElement, hora: string) {
 }
 
 async function preencherDados() {
+  await abrirAba('Dados da loja');
+  await userEvent.clear(screen.getByLabelText('Nome da loja'));
+  await userEvent.type(screen.getByLabelText('Nome da loja'), '  Lanche do Zé ');
+  await userEvent.type(screen.getByLabelText('Telefone'), '(11) 98765-4321');
+  await abrirAba('Funcionamento e endereço');
   const dados = within(formularioDados());
-  await userEvent.clear(dados.getByLabelText('Nome da loja'));
-  await userEvent.type(dados.getByLabelText('Nome da loja'), '  Lanche do Zé ');
-  await userEvent.type(dados.getByLabelText('Telefone'), '(11) 98765-4321');
   await userEvent.type(dados.getByLabelText('CEP'), '01310-100');
   await userEvent.type(dados.getByLabelText('Rua'), 'Avenida Paulista');
   await userEvent.type(dados.getByLabelText('Número'), '1000');
@@ -72,11 +63,12 @@ describe('TelaLoja: abertura', () => {
     expect(new URL(url).pathname).toBe('/api/painel/loja');
     expect(cabecalhos.get('Authorization')).toBe('Bearer token-acesso-lojista');
     const dados = within(formularioDados());
-    expect(dados.getByLabelText('Nome da loja')).toHaveValue('Lanche do Zé');
-    expect(dados.getByLabelText('Telefone')).toHaveValue('(11) 98765-4321');
     expect(dados.getByLabelText('CEP')).toHaveValue('01310-100');
     expect(dados.getByLabelText('Complemento')).toHaveValue('Loja 2');
     expect(dados.getByLabelText('UF')).toHaveValue('SP');
+    await abrirAba('Dados da loja');
+    expect(screen.getByLabelText('Nome da loja')).toHaveValue('Lanche do Zé');
+    expect(screen.getByLabelText('Telefone')).toHaveValue('(11) 98765-4321');
   });
 
   it('mostra os sete dias, com o dia sem faixa como fechado, e não diz se a loja está aberta agora', async () => {
@@ -96,7 +88,6 @@ describe('TelaLoja: abertura', () => {
   it('a loja recém-criada aparece com os campos em branco e a semana fechada', async () => {
     await abrirTela(lojaRecemCriada);
 
-    expect(within(formularioDados()).getByLabelText('Telefone')).toHaveValue('');
     expect(within(formularioDados()).getByLabelText('CEP')).toHaveValue('');
     expect(within(formularioHorarios()).getAllByText('Fechado')).toHaveLength(7);
   });
@@ -118,7 +109,7 @@ describe('TelaLoja: abertura', () => {
     expect(await screen.findByText('Mensagem da API.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 
-    expect(await screen.findByRole('form', { name: 'Contato e endereço' })).toBeVisible();
+    expect(await screen.findByRole('region', { name: 'Contato' })).toBeVisible();
   });
 
   it('mostra que está carregando enquanto a loja não chega', async () => {
@@ -150,39 +141,41 @@ describe('TelaLoja: contato e endereço', () => {
     const fetchSimulado = await abrirTela(lojaRecemCriada, [200, { situacao: 'indisponivel' }], [200, { ...lojaRecemCriada, ...entradaDadosLoja }]);
 
     await preencherDados();
-    await userEvent.click(within(formularioDados()).getByRole('button', { name: 'Salvar dados' }));
+    await salvarAlteracoes();
 
-    expect(await within(formularioDados()).findByText('Dados salvos.')).toHaveAttribute('role', 'status');
+    await esperarSalvo();
     const { url, opcoes } = chamadaFeita(fetchSimulado, 3);
     expect(new URL(url).pathname).toBe('/api/painel/loja/dados');
     expect(opcoes.method).toBe('PUT');
     expect(corpoEnviado(fetchSimulado, 3)).toEqual(entradaDadosLoja);
-    expect(within(formularioDados()).getByRole('button', { name: 'Salvar dados' })).toBeEnabled();
+    expect(barra()).toBeNull();
   });
 
   it('envia o complemento quando preenchido', async () => {
     const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida]);
 
-    await userEvent.click(within(formularioDados()).getByRole('button', { name: 'Salvar dados' }));
+    await userEvent.type(within(formularioDados()).getByLabelText('Complemento'), '0');
+    await salvarAlteracoes();
 
-    await within(formularioDados()).findByText('Dados salvos.');
-    expect(corpoEnviado(fetchSimulado, 2)).toMatchObject({ endereco: { complemento: 'Loja 2' } });
+    await esperarSalvo();
+    expect(corpoEnviado(fetchSimulado, 2)).toMatchObject({ endereco: { complemento: 'Loja 20' } });
   });
 
   it('com telefone incompleto não envia, mostra o erro e põe o foco nele', async () => {
     const fetchSimulado = await abrirTela(lojaPreenchida);
-    const telefone = within(formularioDados()).getByLabelText('Telefone');
+    await abrirAba('Dados da loja');
+    const telefone = screen.getByLabelText('Telefone');
 
     await userEvent.clear(telefone);
     await userEvent.type(telefone, '1198');
-    await userEvent.click(within(formularioDados()).getByRole('button', { name: 'Salvar dados' }));
+    await salvarAlteracoes();
 
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
     expect(telefone).toHaveAccessibleDescription(
       expect.stringContaining('Telefone inválido. Informe DDD e número, apenas dígitos.'),
     );
     expect(telefone).toHaveFocus();
-    expect(within(formularioDados()).getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.queryByText('Alterações salvas.')).toBeNull();
   });
 
   it('com VALIDACAO da API mostra a mensagem no topo e cada detalhe no seu campo', async () => {
@@ -195,9 +188,10 @@ describe('TelaLoja: contato e endereço', () => {
       },
     ]);
 
-    await userEvent.click(within(formularioDados()).getByRole('button', { name: 'Salvar dados' }));
+    await userEvent.type(within(formularioDados()).getByLabelText('Complemento'), '0');
+    await salvarAlteracoes();
 
-    expect(await within(formularioDados()).findByRole('alert')).toHaveTextContent(
+    expect(await screen.findByRole('alert')).toHaveTextContent(
       'Confira os campos informados.',
     );
     const cep = within(formularioDados()).getByLabelText('CEP');
@@ -223,9 +217,9 @@ describe('TelaLoja: horário de funcionamento', () => {
 
     expect(nova.getByLabelText('Fecha')).toHaveAccessibleDescription('Fecha no dia seguinte (domingo).');
     expect(dia('Sábado')).not.toHaveTextContent('Fechado');
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
+    await salvarAlteracoes();
 
-    expect(await within(formularioHorarios()).findByText('Horários salvos.')).toHaveAttribute('role', 'status');
+    await esperarSalvo();
     const { url, opcoes } = chamadaFeita(fetchSimulado, 2);
     expect(new URL(url).pathname).toBe('/api/painel/loja/horarios');
     expect(opcoes.method).toBe('PUT');
@@ -236,9 +230,9 @@ describe('TelaLoja: horário de funcionamento', () => {
     const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida]);
 
     await digitarHora(within(faixa('Sexta', 2)).getByLabelText('Fecha'), '23:30');
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
+    await salvarAlteracoes();
 
-    await within(formularioHorarios()).findByText('Horários salvos.');
+    await esperarSalvo();
     expect(corpoEnviado(fetchSimulado, 2)).toMatchObject({
       horarios: {
         sexta: [
@@ -249,21 +243,11 @@ describe('TelaLoja: horário de funcionamento', () => {
     });
   });
 
-  it('mexer numa faixa depois de salvar tira o aviso de salvo', async () => {
-    await abrirTela(lojaPreenchida, [200, lojaPreenchida]);
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
-    await within(formularioHorarios()).findByText('Horários salvos.');
-
-    await userEvent.click(within(dia('Segunda')).getByRole('button', { name: 'Adicionar faixa na segunda' }));
-
-    expect(within(formularioHorarios()).getByRole('status')).toBeEmptyDOMElement();
-  });
-
   it('corrigir a hora depois do erro tira o erro antigo', async () => {
     await abrirTela(lojaPreenchida);
     const fecha = within(faixa('Terça', 1)).getByLabelText('Fecha');
     await digitarHora(fecha, '18:00');
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
+    await salvarAlteracoes();
 
     await digitarHora(fecha, '22:00');
 
@@ -284,7 +268,7 @@ describe('TelaLoja: horário de funcionamento', () => {
     const fecha = within(faixa('Terça', 1)).getByLabelText('Fecha');
 
     await digitarHora(fecha, '18:00');
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
+    await salvarAlteracoes();
 
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
     expect(fecha).toHaveAccessibleDescription(
@@ -297,7 +281,7 @@ describe('TelaLoja: horário de funcionamento', () => {
     const fetchSimulado = await abrirTela(lojaRecemCriada);
 
     await userEvent.click(within(dia('Segunda')).getByRole('button', { name: 'Adicionar faixa na segunda' }));
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
+    await salvarAlteracoes();
 
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
     expect(within(faixa('Segunda', 1)).getByLabelText('Abre')).toHaveAccessibleDescription(
@@ -327,8 +311,8 @@ describe('TelaLoja: horário de funcionamento', () => {
     expect(dia('Terça')).toHaveFocus();
     // O dia recebe o foco por código, mas não entra na ordem do Tab.
     expect(dia('Terça')).toHaveAttribute('tabindex', '-1');
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
-    await within(formularioHorarios()).findByText('Horários salvos.');
+    await salvarAlteracoes();
+    await esperarSalvo();
     expect(corpoEnviado(fetchSimulado, 2)).toMatchObject({ horarios: { terca: [], sexta: lojaPreenchida.horarios.sexta } });
   });
 
@@ -342,9 +326,10 @@ describe('TelaLoja: horário de funcionamento', () => {
       },
     ]);
 
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
+    await digitarHora(within(faixa('Sexta', 1)).getByLabelText('Abre'), '10:00');
+    await salvarAlteracoes();
 
-    expect(await within(formularioHorarios()).findByRole('alert')).toHaveTextContent(
+    expect(await screen.findByRole('alert')).toHaveTextContent(
       'Há faixas de horário que se sobrepõem.',
     );
     expect(faixa('Sexta', 2)).toHaveAccessibleDescription('Sobrepõe a faixa de sábado.');
@@ -366,7 +351,8 @@ describe('TelaLoja: horário de funcionamento', () => {
       },
     ]);
 
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
+    await digitarHora(within(faixa('Sexta', 1)).getByLabelText('Abre'), '10:00');
+    await salvarAlteracoes();
 
     const fecha = within(faixa('Sexta', 1)).getByLabelText('Fecha');
     await vi.waitFor(() => expect(fecha).toHaveAccessibleDescription('Hora inválida. Use o formato HH:mm.'));
@@ -384,12 +370,13 @@ describe('TelaLoja: horário de funcionamento', () => {
         detalhes: [{ campo: 'horarios.sexta.1', mensagem: 'Sobrepõe a faixa de sábado.' }],
       },
     ]);
-    await userEvent.click(within(formularioHorarios()).getByRole('button', { name: 'Salvar horários' }));
-    await within(formularioHorarios()).findByRole('alert');
+    await digitarHora(within(faixa('Sexta', 1)).getByLabelText('Abre'), '10:00');
+    await salvarAlteracoes();
+    await screen.findByRole('alert');
 
     await userEvent.click(within(faixa('Sexta', 1)).getByRole('button', { name: 'Remover faixa 1 de sexta' }));
 
-    expect(within(formularioHorarios()).queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(faixa('Sexta', 1)).not.toHaveAccessibleDescription();
   });
 });

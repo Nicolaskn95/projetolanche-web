@@ -60,5 +60,11 @@ export function useConsultaCepLoja(aoEncontrar: (endereco: EnderecoDoCep) => voi
     );
   }
 
-  return { situacao, aoMudarCep };
+  /** O endereço voltou ao salvo: a resposta que ainda chegar não preenche nada. */
+  function descartar() {
+    consultado.current = null;
+    setSituacao('ocioso');
+  }
+
+  return { situacao, aoMudarCep, descartar };
 }

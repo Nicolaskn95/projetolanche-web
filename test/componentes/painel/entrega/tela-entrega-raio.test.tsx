@@ -155,7 +155,7 @@ describe('TelaEntrega: modo de entrega', () => {
     await userEvent.click(botao('Confirmar troca'));
 
     const aviso = await screen.findByRole('alert');
-    expect(within(aviso).getByRole('link', { name: 'Confirme o ponto da loja no mapa' })).toHaveAttribute('href', '/painel/loja');
+    expect(within(aviso).getByRole('link', { name: 'Confirme o ponto da loja no mapa' })).toHaveAttribute('href', '/painel/loja#contato-e-endereco');
     expect(within(aviso).getByRole('link', { name: 'Cadastre pelo menos uma faixa' })).toHaveAttribute('href', '#faixas-entrega');
     expect(screen.getByRole('form', { name: 'Faixas de distância' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Por bairro/ })).toBeChecked();
@@ -238,7 +238,7 @@ describe('TelaEntrega: faixas e raio', () => {
     await abrirTela({ ...configuracaoRaioTresFaixas, pontoLoja: null });
 
     expect(screen.queryByRole('group', { name: 'Mapa do raio de entrega' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Confirme o ponto da loja no mapa' })).toHaveAttribute('href', '/painel/loja');
+    expect(screen.getByRole('link', { name: 'Confirme o ponto da loja no mapa' })).toHaveAttribute('href', '/painel/loja#contato-e-endereco');
   });
 
   it('a última faixa restante não pode ser excluída e diz o motivo', async () => {

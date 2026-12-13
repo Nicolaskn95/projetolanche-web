@@ -63,7 +63,14 @@ function useLocalizacaoEndereco(
     return () => clearTimeout(espera);
   }, [chave]);
 
-  return { localizando, localizar };
+  /** Volta ao endereço salvo: a consulta em andamento não vale mais, e o endereço salvo não é consultado de novo. */
+  function esquecer() {
+    consultada.current = chaveSalva;
+    pedido.current = null;
+    setLocalizando(false);
+  }
+
+  return { localizando, localizar, esquecer };
 }
 
 /**
@@ -77,7 +84,7 @@ export function usePontoLoja(loja: LojaPainel, endereco: EnderecoLojaEntrada | n
   const [confirmadoPara, setConfirmadoPara] = useState(loja.pontoLoja === null ? null : chaveSalva);
   const chave = endereco === null ? null : chaveEndereco(endereco);
   const confirmado = chave !== null && confirmadoPara === chave;
-  const { localizando, localizar } = useLocalizacaoEndereco(endereco, chaveSalva, (resultado) => {
+  const { localizando, localizar, esquecer } = useLocalizacaoEndereco(endereco, chaveSalva, (resultado) => {
     setVisao((atual) => visaoDaLocalizacao(resultado, atual.pino));
     setConfirmadoPara(null);
   });
@@ -97,5 +104,12 @@ export function usePontoLoja(loja: LojaPainel, endereco: EnderecoLojaEntrada | n
     setConfirmadoPara(salva.pontoLoja === null ? null : chaveEndereco(salva.endereco as EnderecoLoja));
   }
 
-  return { visao, confirmado, setConfirmado, localizando, localizar, moverPino, aoSalvar };
+  /** O lojista descartou as alterações: o pino e a confirmação voltam aos da loja salva. */
+  function descartar() {
+    esquecer();
+    setVisao(visaoInicial(loja.pontoLoja));
+    setConfirmadoPara(loja.pontoLoja === null ? null : chaveSalva);
+  }
+
+  return { visao, confirmado, setConfirmado, localizando, localizar, moverPino, aoSalvar, descartar };
 }

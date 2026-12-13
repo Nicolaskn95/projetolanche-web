@@ -1,16 +1,13 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LojaPainel } from '@/contratos';
-import { CascaPainel } from '@/componentes/painel/casca-painel';
-import { TelaLoja } from '@/componentes/painel/loja/tela-loja';
-import { ProvedorSessao } from '@/sessao/provedor-sessao';
 
-import { chamadaFeita, configurarBaseApi, simularRespostasApi, type RespostaSimulada } from '../../../apoio/api';
-import { sessaoLojista } from '../../../apoio/autenticacao';
+import { chamadaFeita, configurarBaseApi, type RespostaSimulada, type simularRespostasApi } from '../../../apoio/api';
 import { lojaPreenchida, lojaRecemCriada } from '../../../apoio/lojas';
 import { mapaRenderizado, PONTO_SOLTO_NO_TESTE } from '../../../apoio/mapa-falso';
+import { aba, abrirAba, abrirTelaLoja, barra, botaoSalvar, esperarSalvo } from '../../../apoio/tela-loja';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
@@ -21,23 +18,12 @@ const regiao = { latitude: -23.56, longitude: -46.65 };
 const lojaBairroComPonto: LojaPainel = { ...lojaPreenchida, pontoLoja: praca };
 const lojaRaio: LojaPainel = { ...lojaPreenchida, modoEntrega: 'raio', pontoLoja: praca };
 const RUA_NOVA = 'Rua Nova';
+const MOTIVO = 'Confirme o pino no mapa para salvar o novo endereço.';
 
-async function abrirTela(loja: LojaPainel, ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, loja], ...depois);
-  render(
-    <ProvedorSessao>
-      <CascaPainel>
-        <TelaLoja />
-      </CascaPainel>
-    </ProvedorSessao>,
-  );
-  await screen.findByRole('form', { name: 'Contato e endereço' });
-  return fetchSimulado;
-}
+const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Funcionamento e endereço', loja, ...depois);
 
-const formulario = () => within(screen.getByRole('form', { name: 'Contato e endereço' }));
+const formulario = () => within(screen.getByRole('region', { name: 'Endereço' }));
 const campo = (rotulo: string) => formulario().getByLabelText(rotulo);
-const botaoSalvar = () => formulario().getByRole('button', { name: 'Salvar dados' });
 const botaoLocalizar = () => formulario().getByRole('button', { name: 'Localizar no mapa' });
 const caixaConfirmar = () => formulario().getByRole('checkbox', { name: 'Confirmo que o pino está na loja' });
 const pinoNaTela = () => screen.queryByTestId('pino')?.textContent;
@@ -273,7 +259,7 @@ describe('Mapa do endereço da loja: o que vai no Salvar', () => {
     await userEvent.click(formulario().getByRole('button', { name: 'Soltar o pino' }));
     await userEvent.click(botaoSalvar());
 
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(corpoDe(fetchSimulado, 2).pontoLoja).toEqual(PONTO_SOLTO_NO_TESTE);
   });
 
@@ -292,7 +278,7 @@ describe('Mapa do endereço da loja: o que vai no Salvar', () => {
     expect(screen.queryByText(/Não conseguimos localizar/)).toBeNull();
     await userEvent.click(caixaConfirmar());
     await userEvent.click(botaoSalvar());
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(corpoDe(fetchSimulado, 3).pontoLoja).toEqual(PONTO_SOLTO_NO_TESTE);
   });
 
@@ -306,14 +292,16 @@ describe('Mapa do endereço da loja: o que vai no Salvar', () => {
     expect(screen.queryByText('Não conseguimos localizar o endereço. Aproxime o mapa e toque onde fica a loja.')).toBeNull();
   });
 
-  it('sem confirmar, o pino não vai: a loja só manda o ponto que o lojista conferiu', async () => {
+  it('pino movido e não conferido não é alteração: nada a salvar, e ele não vai com as outras mudanças', async () => {
     const fetchSimulado = await abrirTela(lojaBairroComPonto, [200, { situacao: 'encontrado', coordenadas: regiao }], [200, lojaBairroComPonto]);
     await userEvent.click(botaoLocalizar());
     await waitFor(() => expect(caixaConfirmar()).not.toBeChecked());
+    expect(barra()).toBeNull();
 
+    await userEvent.type(campo('Complemento'), '!');
     await userEvent.click(botaoSalvar());
 
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(corpoDe(fetchSimulado, 3)).not.toHaveProperty('pontoLoja');
   });
 
@@ -329,7 +317,7 @@ describe('Mapa do endereço da loja: o que vai no Salvar', () => {
     await userEvent.click(caixaConfirmar());
     await userEvent.click(botaoSalvar());
 
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(corpoDe(fetchSimulado, 3).pontoLoja).toEqual(regiao);
   });
 
@@ -341,7 +329,7 @@ describe('Mapa do endereço da loja: o que vai no Salvar', () => {
 
     await userEvent.click(botaoSalvar());
 
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(caixaConfirmar()).toBeChecked();
     expect(pinoNaTela()).toBe(`${regiao.latitude},${regiao.longitude}`);
     expect(screen.queryByText(/valem o endereço e o pino anteriores/)).toBeNull();
@@ -353,26 +341,43 @@ describe('Mapa do endereço da loja: modo raio', () => {
     configurarBaseApi();
   });
 
-  it('endereço mudado trava o Salvar com o motivo ao lado, até o pino ser confirmado', async () => {
+  it('endereço mudado sem conferir o pino não é enviado: o motivo aparece no mapa, até o pino ser confirmado', async () => {
     const fetchSimulado = await abrirTela(lojaRaio, [200, { ...lojaRaio, pontoLoja: praca }]);
 
     await mudarRua();
-
-    expect(botaoSalvar()).toBeDisabled();
-    expect(botaoSalvar()).toHaveAccessibleDescription('Confirme o pino no mapa para salvar o novo endereço.');
-    expect(caixaConfirmar()).not.toBeChecked();
-    await userEvent.click(caixaConfirmar());
-    expect(botaoSalvar()).toBeEnabled();
-    expect(screen.queryByText('Confirme o pino no mapa para salvar o novo endereço.')).toBeNull();
     await userEvent.click(botaoSalvar());
-    await formulario().findByText('Dados salvos.');
+
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(formulario().getByRole('alert')).toHaveTextContent(MOTIVO);
+    expect(caixaConfirmar()).toHaveAccessibleDescription(MOTIVO);
+    expect(caixaConfirmar()).toHaveFocus();
+    await userEvent.click(caixaConfirmar());
+    expect(screen.queryByText(MOTIVO)).toBeNull();
+    await userEvent.click(botaoSalvar());
+    await esperarSalvo();
     expect(corpoDe(fetchSimulado, 2)).toMatchObject({ pontoLoja: praca, endereco: { logradouro: RUA_NOVA } });
   });
 
-  it('com o endereço igual ao salvo o Salvar continua livre', async () => {
+  it('o erro do pino leva para a aba do endereço', async () => {
     await abrirTela(lojaRaio);
+    await mudarRua();
+    await abrirAba('Pedidos');
 
-    expect(botaoSalvar()).toBeEnabled();
+    await userEvent.click(botaoSalvar());
+
+    expect(aba('Funcionamento e endereço')).toHaveAttribute('aria-selected', 'true');
+    expect(caixaConfirmar()).toHaveFocus();
+  });
+
+  it('mudar só o telefone não pede o pino', async () => {
+    const fetchSimulado = await abrirTela(lojaRaio, [200, lojaRaio]);
+    await abrirAba('Dados da loja');
+    await userEvent.type(screen.getByLabelText('Telefone'), '{Backspace}0');
+
+    await userEvent.click(botaoSalvar());
+
+    await esperarSalvo();
+    expect(corpoDe(fetchSimulado, 2)).toMatchObject({ telefone: '11987654320', pontoLoja: praca });
   });
 
   it('até salvar, a tela diz que valem o endereço e o pino anteriores', async () => {
@@ -394,6 +399,7 @@ describe('Mapa do endereço da loja: modo raio', () => {
       },
     ]);
 
+    await userEvent.type(campo('Complemento'), '!');
     await userEvent.click(botaoSalvar());
 
     const alerta = await formulario().findByText('Confirme o pino da loja no mapa.', { selector: '#mapa-loja-erro' });
@@ -417,7 +423,7 @@ describe('Mapa do endereço da loja: modo bairro', () => {
     expect(botaoSalvar()).toBeEnabled();
     await userEvent.click(botaoSalvar());
 
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(corpoDe(fetchSimulado, 2)).not.toHaveProperty('pontoLoja');
   });
 
@@ -429,7 +435,7 @@ describe('Mapa do endereço da loja: modo bairro', () => {
 
     expect(screen.queryByText(/será apagado/)).toBeNull();
     await userEvent.click(botaoSalvar());
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(corpoDe(fetchSimulado, 2).pontoLoja).toEqual(praca);
   });
 
@@ -439,7 +445,53 @@ describe('Mapa do endereço da loja: modo bairro', () => {
 
     await userEvent.click(botaoSalvar());
 
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
+    expect(pinoNaTela()).toBeUndefined();
+    expect(caixaConfirmar()).not.toBeChecked();
+  });
+});
+
+describe('Mapa do endereço da loja: descartar', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const esperar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const descartar = () => userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+
+  it('volta ao pino e à confirmação salvos, e não localiza o endereço salvo de novo', async () => {
+    const fetchSimulado = await abrirTela(lojaBairroComPonto, [200, { situacao: 'encontrado', coordenadas: regiao }]);
+    await mudarRua();
+    await esperar(800);
+    expect(pinoNaTela()).toBe(`${regiao.latitude},${regiao.longitude}`);
+
+    await descartar();
+    await esperar(2000);
+
+    expect(campo('Rua')).toHaveValue('Avenida Paulista');
+    expect(pinoNaTela()).toBe(`${praca.latitude},${praca.longitude}`);
+    expect(caixaConfirmar()).toBeChecked();
+    expect(barra()).toBeNull();
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+  });
+
+  it('a localização que chega depois de descartar não mexe no pino', async () => {
+    await abrirTela(lojaPreenchida);
+    let responder: (resposta: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolver) => { responder = resolver; })));
+    await mudarRua();
+    await esperar(800);
+    expect(formulario().getByRole('button', { name: 'Localizando…' })).toBeVisible();
+
+    await descartar();
+    expect(botaoLocalizar()).toBeEnabled();
+    await act(async () => responder(Response.json({ situacao: 'encontrado', coordenadas: regiao }, { status: 200 })));
+
     expect(pinoNaTela()).toBeUndefined();
     expect(caixaConfirmar()).not.toBeChecked();
   });

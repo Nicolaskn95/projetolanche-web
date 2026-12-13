@@ -1,36 +1,30 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LojaPainel } from '@/contratos';
-import { CascaPainel } from '@/componentes/painel/casca-painel';
-import { TelaLoja } from '@/componentes/painel/loja/tela-loja';
-import { ProvedorSessao } from '@/sessao/provedor-sessao';
 
-import { chamadaFeita, configurarBaseApi, simularRespostasApi, type RespostaSimulada } from '../../../apoio/api';
-import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
+import { chamadaFeita, configurarBaseApi, type RespostaSimulada, type simularRespostasApi } from '../../../apoio/api';
+import { respostaErro } from '../../../apoio/autenticacao';
 import { entradaDadosLoja, lojaPreenchida, lojaRecemCriada } from '../../../apoio/lojas';
+import { abrirAba, abrirTelaLoja, esperarSalvo, salvarAlteracoes } from '../../../apoio/tela-loja';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
 /* Tela Loja, Contato e endereço: máscaras, número do endereço e endereço pelo CEP (itens 10 e 12 da rc.3). */
 
-async function abrirTela(loja: LojaPainel, ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, loja], ...depois);
-  render(
-    <ProvedorSessao>
-      <CascaPainel>
-        <TelaLoja />
-      </CascaPainel>
-    </ProvedorSessao>,
-  );
-  await screen.findByRole('form', { name: 'Contato e endereço' });
-  return fetchSimulado;
-}
+const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Funcionamento e endereço', loja, ...depois);
 
-const formulario = () => within(screen.getByRole('form', { name: 'Contato e endereço' }));
+const formulario = () => within(screen.getByRole('region', { name: 'Endereço' }));
 const campo = (rotulo: string) => formulario().getByLabelText(rotulo);
-const salvar = () => userEvent.click(formulario().getByRole('button', { name: 'Salvar dados' }));
+const salvar = salvarAlteracoes;
+
+/** Nome e telefone ficam na aba Dados da loja; volta para a do endereço. */
+async function preencherTelefone() {
+  await abrirAba('Dados da loja');
+  await userEvent.type(screen.getByLabelText('Telefone'), '11987654321');
+  await abrirAba('Funcionamento e endereço');
+}
 
 function consultaFeita(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
   const { url, opcoes, cabecalhos } = chamadaFeita(fetchSimulado, indice);
@@ -54,29 +48,28 @@ describe('Contato e endereço: máscaras', () => {
   it('o telefone e o CEP aparecem com máscara e vão só com os dígitos', async () => {
     const fetchSimulado = await abrirTela(lojaRecemCriada, [200, { situacao: 'indisponivel' }], [200, lojaPreenchida]);
 
-    await userEvent.type(campo('Nome da loja'), 'Lanche do Zé');
-    await userEvent.type(campo('Telefone'), '11987654321');
+    await preencherTelefone();
     await userEvent.type(campo('CEP'), '01310100');
     await userEvent.type(campo('Número'), '1000');
     await userEvent.type(campo('Rua'), 'Avenida Paulista');
     await userEvent.type(campo('Bairro'), 'Bela Vista');
     await userEvent.type(campo('Cidade'), 'São Paulo');
     await userEvent.type(campo('UF'), 'SP');
-    expect(campo('Telefone')).toHaveValue('(11) 98765-4321');
     expect(campo('CEP')).toHaveValue('01310-100');
     await salvar();
 
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(corpoDoEnvio(fetchSimulado, 3)).toMatchObject({ telefone: '11987654321', endereco: { cep: '01310100' } });
   });
 
   it('colar o telefone com +55 e símbolos dá o mesmo valor', async () => {
     await abrirTela(lojaRecemCriada);
-    await userEvent.click(campo('Telefone'));
+    await abrirAba('Dados da loja');
+    await userEvent.click(screen.getByLabelText('Telefone'));
 
     await userEvent.paste('+55 (11) 98765-4321');
 
-    expect(campo('Telefone')).toHaveValue('(11) 98765-4321');
+    expect(screen.getByLabelText('Telefone')).toHaveValue('(11) 98765-4321');
   });
 });
 
@@ -101,16 +94,18 @@ describe('Contato e endereço: número do endereço', () => {
     expect(campo('Número')).toHaveValue('');
     await salvar();
 
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(corpoDoEnvio(fetchSimulado, 2).endereco).toMatchObject({ numero: 'S/N' });
   });
 
   it('endereço salvo com número fora do formato volta com o campo vazio e recusa o envio até corrigir', async () => {
+    // Só a parte mudada é conferida: aqui, o complemento.
     const antiga = { ...lojaPreenchida, endereco: { ...entradaDadosLoja.endereco, numero: '12-B', complemento: null } };
     const fetchSimulado = await abrirTela(antiga, [200, antiga]);
 
     expect(campo('Número')).toHaveValue('');
     expect(formulario().getByRole('checkbox', { name: 'Sem número' })).not.toBeChecked();
+    await userEvent.type(campo('Complemento'), 'Fundos');
     await salvar();
 
     expect(campo('Número')).toHaveAccessibleDescription(expect.stringContaining('Informe o número só com dígitos'));
@@ -219,8 +214,7 @@ describe('Contato e endereço: preenchimento pelo CEP', () => {
 
   it('o endereço continua editável e o salvar usa o que está na tela', async () => {
     const fetchSimulado = await abrirTela(lojaRecemCriada, [200, encontrado], [200, lojaPreenchida]);
-    await userEvent.type(campo('Nome da loja'), 'Lanche do Zé');
-    await userEvent.type(campo('Telefone'), '11987654321');
+    await preencherTelefone();
     await userEvent.type(campo('CEP'), '01310100');
     await waitFor(() => expect(campo('Rua')).toHaveValue('Avenida Paulista'));
     await userEvent.clear(campo('Rua'));
@@ -229,7 +223,7 @@ describe('Contato e endereço: preenchimento pelo CEP', () => {
 
     await salvar();
 
-    await formulario().findByText('Dados salvos.');
+    await esperarSalvo();
     expect(corpoDoEnvio(fetchSimulado, 3).endereco).toEqual({
       cep: '01310100',
       logradouro: 'Rua Corrigida',

@@ -160,6 +160,13 @@ body {
   }
 }
 
+/* Aviso curto no pe da tela ("Alteracoes salvas."): sobe e aparece. */
+@media (prefers-reduced-motion: no-preference) {
+  .surgir-do-pe {
+    animation: subir-folha 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
 @keyframes escurecer-fundo {
   from {
     opacity: 0;

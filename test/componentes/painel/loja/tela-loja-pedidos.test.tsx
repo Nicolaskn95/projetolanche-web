@@ -1,20 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LojaPainel } from '@/contratos';
-import { CascaPainel } from '@/componentes/painel/casca-painel';
-import { TelaLoja } from '@/componentes/painel/loja/tela-loja';
-import { ProvedorSessao } from '@/sessao/provedor-sessao';
 
-import {
-  chamadaFeita,
-  configurarBaseApi,
-  type RespostaSimulada,
-  simularRespostasApi,
-} from '../../../apoio/api';
-import { respostaErro, sessaoLojista } from '../../../apoio/autenticacao';
+import { configurarBaseApi, type RespostaSimulada } from '../../../apoio/api';
+import { respostaErro } from '../../../apoio/autenticacao';
 import { entradaDadosLoja, lojaPreenchida, lojaRecemCriada } from '../../../apoio/lojas';
+import { abrirAba, abrirTelaLoja, barra, envio, esperarSalvo, salvarAlteracoes, trocarTexto } from '../../../apoio/tela-loja';
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
@@ -23,54 +16,26 @@ vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')
  * endereço (dúvida E2-9).
  */
 
-async function abrirTela(loja: LojaPainel, ...depois: RespostaSimulada[]) {
-  const fetchSimulado = simularRespostasApi([200, sessaoLojista], [200, loja], ...depois);
-  render(
-    <ProvedorSessao>
-      <CascaPainel>
-        <TelaLoja />
-      </CascaPainel>
-    </ProvedorSessao>,
-  );
-  await screen.findByRole('form', { name: 'Contato e endereço' });
-  return fetchSimulado;
-}
-
-function envio(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
-  const { url, opcoes } = chamadaFeita(fetchSimulado, indice);
-  return {
-    caminho: new URL(url).pathname,
-    metodo: opcoes.method,
-    corpo: JSON.parse(String(opcoes.body)) as unknown,
-  };
-}
+const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Pedidos', loja, ...depois);
 
 const AVISO_SEM_ENDERECO = /não recebe pedidos até o endereço ser preenchido/u;
 
-const cartaoPausa = () => screen.getByRole('region', { name: /^Pedidos/u });
-const formularioRegras = () => screen.getByRole('form', { name: 'Regras de pedido' });
-const formularioDados = () => screen.getByRole('form', { name: 'Contato e endereço' });
+const cartaoPausa = () => screen.getByRole('region', { name: /^Pedidos (liberados|pausados)/u });
+const formularioRegras = () => screen.getByRole('region', { name: 'Regras de pedido' });
 const campoRegra = (rotulo: string) => within(formularioRegras()).getByLabelText(rotulo);
-const salvarRegras = () =>
-  userEvent.click(within(formularioRegras()).getByRole('button', { name: 'Salvar regras' }));
+const salvarRegras = salvarAlteracoes;
 
 async function salvarDadosComEndereco() {
-  const dados = within(formularioDados());
-  await userEvent.type(dados.getByLabelText('Telefone'), '11987654321');
-  await userEvent.type(dados.getByLabelText('CEP'), '01310100');
-  await userEvent.type(dados.getByLabelText('Rua'), 'Avenida Paulista');
-  await userEvent.type(dados.getByLabelText('Número'), '1000');
-  await userEvent.type(dados.getByLabelText('Bairro'), 'Bela Vista');
-  await userEvent.type(dados.getByLabelText('Cidade'), 'São Paulo');
-  await userEvent.type(dados.getByLabelText('UF'), 'SP');
-  await userEvent.click(dados.getByRole('button', { name: 'Salvar dados' }));
-}
-
-async function trocarTexto(campo: HTMLElement, texto: string) {
-  await userEvent.clear(campo);
-  if (texto !== '') {
-    await userEvent.type(campo, texto);
-  }
+  await abrirAba('Dados da loja');
+  await userEvent.type(screen.getByLabelText('Telefone'), '11987654321');
+  await abrirAba('Funcionamento e endereço');
+  await userEvent.type(screen.getByLabelText('CEP'), '01310100');
+  await userEvent.type(screen.getByLabelText('Rua'), 'Avenida Paulista');
+  await userEvent.type(screen.getByLabelText('Número'), '1000');
+  await userEvent.type(screen.getByLabelText('Bairro'), 'Bela Vista');
+  await userEvent.type(screen.getByLabelText('Cidade'), 'São Paulo');
+  await userEvent.type(screen.getByLabelText('UF'), 'SP');
+  await salvarAlteracoes();
 }
 
 describe('TelaLoja: loja sem endereço (E2-9)', () => {
@@ -84,7 +49,7 @@ describe('TelaLoja: loja sem endereço (E2-9)', () => {
 
     await salvarDadosComEndereco();
 
-    await within(formularioDados()).findByText('Dados salvos.');
+    await esperarSalvo();
     expect(screen.queryByText(AVISO_SEM_ENDERECO)).toBeNull();
   });
 
@@ -99,7 +64,7 @@ describe('TelaLoja: loja sem endereço (E2-9)', () => {
 
     await salvarDadosComEndereco();
 
-    expect(await within(formularioDados()).findByRole('alert')).toHaveTextContent('Mensagem da API.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Mensagem da API.');
     expect(screen.getByText(AVISO_SEM_ENDERECO)).toBeVisible();
   });
 });
@@ -122,7 +87,7 @@ describe('TelaLoja: pausa de pedidos (RF24)', () => {
     expect(within(cartaoPausa()).getByRole('status')).toHaveTextContent('Pedidos pausados.');
     expect(within(cartaoPausa()).getByRole('button', { name: 'Retomar pedidos' })).toBeEnabled();
     expect(envio(fetchSimulado, 2)).toEqual({
-      caminho: '/api/painel/loja/pausada',
+      caminho: '/pausada',
       metodo: 'PATCH',
       corpo: { pausada: true },
     });
@@ -208,9 +173,10 @@ describe('TelaLoja: regras de pedido (RF25)', () => {
     await trocarTexto(campoRegra('Tempo estimado de retirada'), '');
     await salvarRegras();
 
-    expect(await within(formularioRegras()).findByText('Regras salvas.')).toHaveAttribute('role', 'status');
+    await esperarSalvo();
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
     expect(envio(fetchSimulado, 2)).toEqual({
-      caminho: '/api/painel/loja/regras-pedido',
+      caminho: '/regras-pedido',
       metodo: 'PUT',
       corpo: { pedidoMinimo: 3050, tempoEstimadoEntregaMinutos: 140, tempoEstimadoRetiradaMinutos: null },
     });
@@ -224,7 +190,7 @@ describe('TelaLoja: regras de pedido (RF25)', () => {
     await trocarTexto(campoRegra('Pedido mínimo para entrega'), '');
     await salvarRegras();
 
-    await within(formularioRegras()).findByText('Regras salvas.');
+    await esperarSalvo();
     expect(envio(fetchSimulado, 2).corpo).toMatchObject({ pedidoMinimo: 0 });
   });
 
@@ -250,14 +216,14 @@ describe('TelaLoja: regras de pedido (RF25)', () => {
     await trocarTexto(campoRegra('Tempo estimado de retirada'), '1');
     await salvarRegras();
 
-    await within(formularioRegras()).findByText('Regras salvas.');
+    await esperarSalvo();
     expect(envio(fetchSimulado, 2).corpo).toMatchObject({
       tempoEstimadoEntregaMinutos: 240,
       tempoEstimadoRetiradaMinutos: 1,
     });
   });
 
-  it('VALIDACAO da API mostra a mensagem no topo e cada detalhe no campo certo', async () => {
+  it('VALIDACAO da API mostra a mensagem na barra e cada detalhe no campo certo', async () => {
     await abrirTela(lojaPreenchida, [
       400,
       {
@@ -270,10 +236,11 @@ describe('TelaLoja: regras de pedido (RF25)', () => {
       },
     ]);
 
+    await trocarTexto(campoRegra('Tempo estimado de entrega'), '50');
     await salvarRegras();
 
-    expect(await within(formularioRegras()).findByRole('alert')).toHaveTextContent(
-      'Confira os campos informados.',
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Regras de pedido: Confira os campos informados.',
     );
     expect(campoRegra('Pedido mínimo para entrega')).toHaveAccessibleDescription(
       expect.stringContaining('Mínimo recusado.'),
@@ -287,13 +254,36 @@ describe('TelaLoja: regras de pedido (RF25)', () => {
     );
   });
 
-  it('mexer num campo depois de salvar tira o aviso de salvo', async () => {
-    await abrirTela(lojaPreenchida, [200, lojaPreenchida]);
+  it('mexer num campo depois de salvar tira o aviso de salvo e traz a barra de volta', async () => {
+    const salva = { ...lojaPreenchida, tempoEstimadoEntregaMinutos: 50 };
+    await abrirTela(lojaPreenchida, [200, salva]);
+    await trocarTexto(campoRegra('Tempo estimado de entrega'), '50');
     await salvarRegras();
-    await within(formularioRegras()).findByText('Regras salvas.');
+    await esperarSalvo();
+    expect(barra()).toBeNull();
 
-    await userEvent.type(campoRegra('Tempo estimado de entrega'), '5');
+    await userEvent.type(campoRegra('Tempo estimado de retirada'), '5');
 
-    expect(within(formularioRegras()).queryByText('Regras salvas.')).toBeNull();
+    expect(screen.queryByText('Alterações salvas.')).toBeNull();
+    expect(barra()).toBeVisible();
+  });
+});
+
+describe('TelaLoja: a pausa e o rascunho', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+  });
+
+  it('pausar não salva nem apaga o que está sendo editado', async () => {
+    const fetchSimulado = await abrirTela(lojaPreenchida, [200, { ...lojaPreenchida, pausada: true, pedidoMinimo: 1 }]);
+    await trocarTexto(campoRegra('Tempo estimado de entrega'), '50');
+
+    await userEvent.click(within(cartaoPausa()).getByRole('button', { name: 'Pausar pedidos' }));
+    await screen.findByRole('region', { name: 'Pedidos pausados' });
+
+    expect(campoRegra('Tempo estimado de entrega')).toHaveValue('50');
+    expect(campoRegra('Pedido mínimo para entrega')).toHaveValue('R$ 20,00');
+    expect(barra()).toBeVisible();
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 });

@@ -3,6 +3,8 @@ import { type FormEvent, type ReactNode, useId } from 'react';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
 
+import { CabecalhoCartao, ESTILO_CARTAO } from './cartao-secao';
+
 interface PropriedadesCartaoFormulario {
   readonly titulo: string;
   readonly descricao: string;
@@ -41,7 +43,7 @@ export function CartaoFormulario({
   textoEnviando,
   aoEnviar,
   children,
-  nivelTitulo: Titulo = 'h2',
+  nivelTitulo,
   ancora,
 }: PropriedadesCartaoFormulario) {
   const idGerado = useId();
@@ -53,18 +55,9 @@ export function CartaoFormulario({
       noValidate
       aria-labelledby={idTitulo}
       onSubmit={aoEnviar}
-      className="flex flex-col gap-6 rounded-2xl border border-borda bg-superficie p-5 shadow-xs md:p-8"
+      className={ESTILO_CARTAO}
     >
-      <div className="flex flex-col gap-1.5">
-        <Titulo
-          id={idTitulo}
-          tabIndex={ancora === undefined ? undefined : -1}
-          className="font-titulo text-xl font-bold tracking-tight focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-texto md:text-2xl"
-        >
-          {titulo}
-        </Titulo>
-        <p className="max-w-prose text-base leading-relaxed text-texto-suave">{descricao}</p>
-      </div>
+      <CabecalhoCartao titulo={titulo} descricao={descricao} idTitulo={idTitulo} nivelTitulo={nivelTitulo} focavel={ancora !== undefined} />
       <AvisoErro mensagem={erroGeral} />
       {children}
       <div className="flex flex-col gap-3 border-t border-borda pt-6 sm:flex-row sm:items-center">
