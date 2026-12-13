@@ -160,6 +160,17 @@ body {
   }
 }
 
+/* Espera de uma tela inteira: so aparece se demorar, para uma resposta rapida nao piscar. */
+.surgir-depois {
+  animation: surgir-depois 200ms ease-out 150ms backwards;
+}
+
+@keyframes surgir-depois {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Aviso curto no pe da tela ("Alteracoes salvas."): sobe e aparece. */
 @media (prefers-reduced-motion: no-preference) {
   .surgir-do-pe {

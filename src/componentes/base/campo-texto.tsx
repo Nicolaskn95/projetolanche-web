@@ -10,7 +10,7 @@ type PropriedadesCampoTexto = PropriedadesMolduraCampo &
     readonly travado?: boolean;
   };
 
-const ESTILO_TRAVADO = 'cursor-default bg-fundo';
+const ESTILO_TRAVADO = 'read-only:cursor-default read-only:bg-fundo read-only:text-texto-suave';
 
 /** Campo de texto de uma linha, com rótulo, dica e erro. */
 export function CampoTexto({ rotulo, nome, dica, erro, className, rotuloOculto, travado, ...entrada }: PropriedadesCampoTexto) {

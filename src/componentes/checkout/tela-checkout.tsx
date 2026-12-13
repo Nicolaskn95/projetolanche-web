@@ -15,6 +15,7 @@ import { type EntregaRaio } from '@/checkout/use-entrega-raio';
 import { useFinalizarPedido } from '@/checkout/use-finalizar-pedido';
 import { useCupom } from '@/checkout/use-cupom';
 import { usePagamento } from '@/checkout/use-pagamento';
+import { Carregando } from '@/componentes/base/carregando';
 import { Girador } from '@/componentes/base/girador';
 import { CabecalhoComVolta } from '@/componentes/cardapio/cabecalho-com-volta';
 import { ESTILO_ACAO_SECUNDARIA_LOJA } from '@/componentes/cardapio/estilos-loja';
@@ -46,10 +47,7 @@ export function TelaCheckout({ loja }: { readonly loja: LojaPublica }) {
         {hidratado ? (
           <ConteudoCheckout loja={loja} />
         ) : (
-          <p role="status" className="flex items-center gap-2 text-texto-suave">
-            <Girador />
-            Carregando seu pedido…
-          </p>
+          <Carregando texto="Carregando seu pedido…" />
         )}
       </main>
     </>

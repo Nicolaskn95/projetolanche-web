@@ -1,7 +1,7 @@
 'use client';
 
 import { Botao } from '@/componentes/base/botao';
-import { Girador } from '@/componentes/base/girador';
+import { Carregando } from '@/componentes/base/carregando';
 import { QuadroAviso } from '@/componentes/base/quadro-aviso';
 import type { MetricasPlataforma } from '@/contratos';
 import { useRecursoDaSessao } from '@/ganchos/use-recurso-da-sessao';
@@ -40,12 +40,7 @@ export function MetricasDaPlataforma() {
   const { estado, tentarDeNovo } = useRecursoDaSessao(obterMetricasPlataforma);
 
   if (estado.situacao === 'carregando') {
-    return (
-      <p role="status" className="flex items-center gap-3 text-texto-suave">
-        <Girador className="size-5" />
-        Carregando as métricas…
-      </p>
-    );
+    return <Carregando texto="Carregando as métricas…" />;
   }
   if (estado.situacao === 'falhou') {
     return (

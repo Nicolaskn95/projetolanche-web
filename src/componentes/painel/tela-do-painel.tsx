@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 
 import { Botao } from '@/componentes/base/botao';
-import { Girador } from '@/componentes/base/girador';
+import { Carregando } from '@/componentes/base/carregando';
 import { QuadroAviso } from '@/componentes/base/quadro-aviso';
 import { type AcoesRecurso, useRecursoDaSessao } from '@/ganchos/use-recurso-da-sessao';
 
@@ -38,12 +38,7 @@ export function TelaDoPainel<T>({
 
   function conteudo() {
     if (estado.situacao === 'carregando') {
-      return (
-        <p role="status" className="flex items-center gap-3 text-texto-suave">
-          <Girador className="size-5" />
-          {textoCarregando}
-        </p>
-      );
+      return <Carregando texto={textoCarregando} />;
     }
     if (estado.situacao === 'falhou') {
       return (

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useId, useState } from 'react';
 
 import { Botao } from '@/componentes/base/botao';
+import { Carregando } from '@/componentes/base/carregando';
 import { Girador } from '@/componentes/base/girador';
 import { useSessao } from '@/sessao/provedor-sessao';
 
@@ -106,10 +107,7 @@ export function EsperaDaCasca({ texto, semConexao, continuaAberta }: { readonly 
     <>
       {semConexao && <AvisoSemConexao continuaAberta={continuaAberta} />}
       <main className="flex flex-1 items-center justify-center px-4">
-        <p role="status" className="flex items-center gap-3 text-texto-suave">
-          <Girador className="size-5" />
-          {texto}
-        </p>
+        <Carregando texto={texto} />
       </main>
     </>
   );
