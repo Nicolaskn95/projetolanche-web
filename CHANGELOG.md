@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.7] - 2026-12-13
+
+Sétima candidata à 1.0.0, só para teste: checkout mais simples, tela Loja em abas, bairro pelo CEP e animação de espera própria. O mapa ainda usa o endereço público do OpenStreetMap: trocar antes de implantar em produção.
+
 ### Adicionado
 
 - Entrega por bairro: o lojista digita o CEP, e a cidade e o bairro vêm preenchidos, com o mesmo nome do endereço do cliente (RF11).
