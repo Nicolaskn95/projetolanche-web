@@ -33,7 +33,7 @@ describe('página /[slug]/privacidade (RNF09)', () => {
     expect(screen.getByText('Telefone da loja: (11) 98765-4321')).toBeVisible();
     expect(screen.getAllByText('Lanche do Zé').length).toBeGreaterThan(0);
     expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.getByText('Última atualização: 30/11/2026')).toBeVisible();
+    expect(screen.getByText('Última atualização: 12/12/2026')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Cardápio' })).toHaveAttribute('href', '/lanche-do-ze');
     expect(document.body.textContent).not.toContain('{{');
   });
