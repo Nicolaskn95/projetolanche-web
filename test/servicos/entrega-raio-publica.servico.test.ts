@@ -5,12 +5,11 @@ import {
   calcularEntregaRaio,
   consultarCepRaio,
   localizarEnderecoEntrega,
-  obterEnderecoPorLocalizacao,
 } from '@/servicos/entrega-raio-publica.servico';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi, URL_API_TESTE } from '../apoio/api';
 import { respostaErro } from '../apoio/autenticacao';
-import { enderecoDaSe, pontoLojaDeTeste } from '../apoio/entregas';
+import { pontoLojaDeTeste } from '../apoio/entregas';
 
 const endereco = { cep: '01001000', logradouro: 'Praça da Sé', numero: '10', bairro: 'Sé', cidade: 'São Paulo', uf: 'SP' } as const;
 
@@ -32,15 +31,6 @@ const servicos = [
     corpo: { endereco },
     resposta: { situacao: 'aproximado', coordenadas: pontoLojaDeTeste },
     foraDoContrato: { situacao: 'aproximado' },
-  },
-  {
-    nome: 'obterEnderecoPorLocalizacao',
-    chamar: () => obterEnderecoPorLocalizacao('lanche-do-ze', pontoLojaDeTeste),
-    metodo: 'POST',
-    caminho: '/api/publico/lojas/lanche-do-ze/entrega/raio/endereco-por-localizacao',
-    corpo: { coordenadas: pontoLojaDeTeste },
-    resposta: { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: '10' } },
-    foraDoContrato: { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: 'dez' } },
   },
   {
     nome: 'calcularEntregaRaio',

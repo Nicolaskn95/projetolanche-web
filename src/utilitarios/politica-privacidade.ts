@@ -2,8 +2,8 @@ import { MARCADOR_NOME_LOJA, MARCADOR_TELEFONE_LOJA } from '@/contratos/comum/po
 
 import { formatarTelefone } from './formatar-contato';
 
-/** Data da última atualização do texto da política, mostrada na página (aprovada pelo dono em 12/12/2026). */
-export const DATA_ATUALIZACAO_POLITICA = '12/12/2026';
+/** Data da última atualização do texto da política, mostrada na página (R6-12, 13/12/2026). */
+export const DATA_ATUALIZACAO_POLITICA = '13/12/2026';
 
 export interface DadosControladora {
   readonly nome: string;

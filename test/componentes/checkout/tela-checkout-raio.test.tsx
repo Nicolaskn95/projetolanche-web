@@ -1,17 +1,17 @@
 import { act, configure, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { linhaDoItem, novoCarrinho } from '@/carrinho/carrinho';
 import { ESPERA_PARA_LOCALIZAR_MS } from '@/checkout/espera-para-localizar';
 import { TelaCheckout } from '@/componentes/checkout/tela-checkout';
-import type { Coordenadas, LojaPublica } from '@/contratos';
+import type { LojaPublica } from '@/contratos';
 
 import { chamadaFeita, configurarBaseApi, simularRespostasApi } from '../../apoio/api';
 import { respostaErro } from '../../apoio/autenticacao';
 import { renderizarNaLoja } from '../../apoio/carrinho';
 import { cardapioLancheDoZe, produtoRefrigerante } from '../../apoio/cardapio-publico';
-import { enderecoDaSe, pontoLojaDeTeste } from '../../apoio/entregas';
+import { pontoLojaDeTeste } from '../../apoio/entregas';
 import { mapaRenderizado, PONTO_SOLTO_NO_TESTE } from '../../apoio/mapa-falso';
 import { roteadorSimulado } from '../../apoio/navegacao';
 import { pedidoCriado } from '../../apoio/pedidos';
@@ -60,7 +60,6 @@ function abrirCheckout(loja: Partial<LojaPublica> = {}) {
   return { usuario, tela };
 }
 
-const AVISO_CONFERIR = 'Confira o endereço, principalmente a rua e o número: a localização do aparelho é aproximada.';
 const SEM_ENDERECO = 'Preencha o endereço completo, com o número, para ver a taxa de entrega.';
 const ENTREGAMOS = 'Entregamos neste endereço.';
 
@@ -131,18 +130,6 @@ function simularRespostaAdiada() {
   });
   vi.stubGlobal('fetch', vi.fn(() => promessa));
   return (corpo: unknown) => liberar(new Response(JSON.stringify(corpo), { status: 200 }));
-}
-
-function simularGps(resultado: { coords: Coordenadas } | 'negado') {
-  const getCurrentPosition = vi.fn((sucesso: (posicao: unknown) => void, erro: (e: unknown) => void) => {
-    if (resultado === 'negado') {
-      erro({ code: 1 });
-    } else {
-      sucesso({ coords: resultado.coords });
-    }
-  });
-  Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
-  return getCurrentPosition;
 }
 
 describe('checkout no modo raio: endereço pelo CEP (RF16, p2, S6-7)', () => {
@@ -234,6 +221,7 @@ describe('checkout no modo raio: endereço achado com precisão, sem mapa (R6-9)
 
     expect(screen.getByText(SEM_ENDERECO)).toBeVisible();
     expect(screen.queryByRole('group', { name: 'Mapa do local da entrega' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /localização/u })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
     expect(fetchSimulado).not.toHaveBeenCalled();
   });
@@ -480,126 +468,6 @@ describe('checkout no modo raio: endereço impreciso, marcado no mapa (p6, R6-9)
   });
 });
 
-describe('checkout no modo raio: "Usar minha localização" (p5, S6-12)', () => {
-  const aparelho: Coordenadas = { latitude: -23.5614, longitude: -46.6558 };
-
-  beforeEach(() => {
-    configurarBaseApi();
-    guardarCarrinho();
-  });
-
-  afterEach(() => {
-    Reflect.deleteProperty(navigator, 'geolocation');
-  });
-
-  async function ateOBotao(usuario: Usuario) {
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-  }
-
-  it('só pede a localização ao tocar o botão', async () => {
-    const posicao = simularGps({ coords: aparelho });
-    simularRespostasApi();
-    const { usuario } = abrirCheckout();
-    await ateOBotao(usuario);
-
-    expect(posicao).not.toHaveBeenCalled();
-  });
-
-  it('preenche o que veio, pede para conferir e a taxa sai do endereço, não da posição do aparelho (R6-9)', async () => {
-    simularGps({ coords: aparelho });
-    const fetchSimulado = simularRespostasApi(
-      [200, { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: '10' } }],
-      [200, achado],
-      [200, atendido(700)],
-    );
-    const { usuario } = abrirCheckout();
-    await ateOBotao(usuario);
-    await usuario.click(botao('Usar minha localização'));
-
-    await waitFor(() => expect(screen.getByLabelText('Rua')).toHaveValue('Praça da Sé'));
-    expect(screen.getByLabelText('CEP')).toHaveValue('01001-000');
-    expect(screen.getByLabelText('Número')).toHaveValue('10');
-    expect(screen.getByLabelText('Bairro')).toHaveValue('Sé');
-    expect(await screen.findByText(ENTREGAMOS)).toBeVisible();
-    expect(screen.getByText(AVISO_CONFERIR)).toBeVisible();
-    expect(screen.queryByTestId('pino')).toBeNull();
-    expect(caminhoDaChamada(fetchSimulado, 0)).toBe('/endereco-por-localizacao');
-    expect(corpoDaChamada(fetchSimulado, 0)).toEqual({ coordenadas: aparelho });
-    expect(corpoDaChamada(fetchSimulado, 2)).toEqual({ pontoEntrega: pontoLojaDeTeste });
-  });
-
-  it('endereço incompleto: espera o cliente completar, sem taxa', async () => {
-    simularGps({ coords: aparelho });
-    const fetchSimulado = simularRespostasApi([200, { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: null } }]);
-    const { usuario } = abrirCheckout();
-    await ateOBotao(usuario);
-    await usuario.click(botao('Usar minha localização'));
-
-    expect(await screen.findByText(AVISO_CONFERIR)).toBeVisible();
-    expect(screen.getByText(SEM_ENDERECO)).toBeVisible();
-    expect(fetchSimulado).toHaveBeenCalledTimes(1);
-  });
-
-  it('a taxa do endereço anterior não chega depois da posição do aparelho', async () => {
-    simularGps({ coords: aparelho });
-    const responder = simularRespostaAdiada();
-    guardarCliente([{ cep: '01001000', logradouro: 'Praça da Sé', numero: '10', complemento: null, pontoReferencia: null, bairro: 'Sé', cidade: 'São Paulo', uf: 'SP', pontoEntrega: pontoLojaDeTeste }]);
-    const { usuario } = abrirCheckout();
-    await ateOBotao(usuario);
-    await usuario.click(screen.getByRole('radio', { name: /Praça da Sé/u }));
-    await usuario.click(botao('Usar minha localização'));
-    await act(async () => responder(atendido(1100)));
-
-    expect(screen.queryByText(ENTREGAMOS)).toBeNull();
-    expect(taxaDoResumo()).toHaveTextContent('A calcular');
-  });
-
-  it('endereço não encontrado: pede para digitar o endereço', async () => {
-    simularGps({ coords: aparelho });
-    simularRespostasApi([200, { situacao: 'nao_encontrado' }]);
-    const { usuario } = abrirCheckout();
-    await ateOBotao(usuario);
-    await usuario.click(botao('Usar minha localização'));
-
-    expect(await screen.findByText('Não achamos o endereço deste ponto. Digite o endereço.')).toBeVisible();
-    expect(screen.getByLabelText('Rua')).toHaveValue('');
-  });
-
-  it('o serviço de endereço falhando mostra a mensagem e libera o botão', async () => {
-    simularGps({ coords: aparelho });
-    simularRespostasApi([503, respostaErro('ERRO_INTERNO', 'Sem resposta agora.')]);
-    const { usuario } = abrirCheckout();
-    await ateOBotao(usuario);
-    await usuario.click(botao('Usar minha localização'));
-
-    expect(await screen.findByText('Sem resposta agora.')).toBeVisible();
-    expect(botao('Usar minha localização')).toBeEnabled();
-  });
-
-  it('permissão negada: aviso curto e o cliente segue pelo CEP, sem chamar a API', async () => {
-    simularGps('negado');
-    const fetchSimulado = simularRespostasApi();
-    const { usuario } = abrirCheckout();
-    await ateOBotao(usuario);
-    await usuario.click(botao('Usar minha localização'));
-
-    expect(await screen.findByText('Não conseguimos pegar a localização do aparelho. Digite o CEP para continuar.')).toBeVisible();
-    expect(fetchSimulado).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('CEP')).toBeEnabled();
-    expect(botao('Usar minha localização')).toBeEnabled();
-  });
-
-  it('aparelho sem localização: o mesmo aviso', async () => {
-    simularRespostasApi();
-    const { usuario } = abrirCheckout();
-    await ateOBotao(usuario);
-    await usuario.click(botao('Usar minha localização'));
-
-    expect(await screen.findByText(/Não conseguimos pegar a localização do aparelho/u)).toBeVisible();
-  });
-});
-
 describe('checkout no modo raio: finalizar (RF05, seção 5.6, p19, p23)', () => {
   beforeEach(() => {
     configurarBaseApi();
@@ -733,10 +601,6 @@ describe('checkout no modo raio: estados de espera e textos', () => {
     guardarCarrinho();
   });
 
-  afterEach(() => {
-    Reflect.deleteProperty(navigator, 'geolocation');
-  });
-
   const girando = (elemento: HTMLElement) => elemento.querySelector('[data-girador]') !== null;
 
   it('sem endereço lembrado não há a lista de escolha', async () => {
@@ -780,30 +644,6 @@ describe('checkout no modo raio: estados de espera e textos', () => {
     expect(screen.getByTestId('pino')).toBeVisible();
   });
 
-  it('enquanto busca a localização do aparelho, o botão gira e fica desabilitado', async () => {
-    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: vi.fn() }, configurable: true });
-    simularRespostasApi();
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    expect(girando(botao('Usar minha localização'))).toBe(false);
-    await usuario.click(botao('Usar minha localização'));
-
-    expect(girando(botao('Buscando sua localização…'))).toBe(true);
-    expect(botao('Buscando sua localização…')).toBeDisabled();
-  });
-
-  it('pede a posição recente e precisa, com tempo limite', async () => {
-    const getCurrentPosition = simularGps({ coords: pontoLojaDeTeste });
-    simularRespostasApi([200, { situacao: 'nao_encontrado' }]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await usuario.click(botao('Usar minha localização'));
-
-    expect(getCurrentPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-  });
-
   it('enquanto calcula a taxa mostra "Calculando…", ao confirmar e ao reutilizar um endereço com ponto', async () => {
     const responder = simularRespostaAdiada();
     guardarCliente([{ cep: '01001000', logradouro: 'Praça da Sé', numero: '10', complemento: null, pontoReferencia: null, bairro: 'Sé', cidade: 'São Paulo', uf: 'SP', pontoEntrega: pontoLojaDeTeste }]);
@@ -842,10 +682,6 @@ describe('checkout no modo raio: respostas atrasadas e erros (p6, S6-14)', () =>
   beforeEach(() => {
     configurarBaseApi();
     guardarCarrinho();
-  });
-
-  afterEach(() => {
-    Reflect.deleteProperty(navigator, 'geolocation');
   });
 
   it('MODO_ENTREGA_DIFERENTE ao calcular a taxa relê a loja e avisa a troca', async () => {
@@ -887,27 +723,6 @@ describe('checkout no modo raio: respostas atrasadas e erros (p6, S6-14)', () =>
     await act(async () => recusar(new TypeError('Failed to fetch')));
 
     expect(screen.queryByText(/Não foi possível concluir agora/u)).toBeNull();
-  });
-
-  it('a posição do aparelho que chega depois de o cliente trocar de endereço é descartada', async () => {
-    let entregar: (posicao: unknown) => void = () => {};
-    const getCurrentPosition = vi.fn((sucesso: (posicao: unknown) => void) => {
-      entregar = sucesso;
-    });
-    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
-    const fetchSimulado = simularRespostasApi();
-    guardarCliente([{ cep: '01001000', logradouro: 'Praça da Sé', numero: '12-B', complemento: null, pontoReferencia: null, bairro: 'Sé', cidade: 'São Paulo', uf: 'SP' }]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await usuario.click(screen.getByRole('radio', { name: 'Outro endereço' }));
-    await usuario.click(botao('Usar minha localização'));
-    await usuario.click(screen.getByRole('radio', { name: /Praça da Sé/u }));
-    await act(async () => entregar({ coords: { latitude: -23.5614, longitude: -46.6558 } }));
-
-    expect(screen.queryByTestId('pino')).toBeNull();
-    expect(fetchSimulado).not.toHaveBeenCalled();
-    expect(botao('Usar minha localização')).toBeEnabled();
   });
 
   it('lembrado de antes da rc.3, com número fora do formato, preenche o texto mas não localiza sozinho', async () => {

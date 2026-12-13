@@ -2,11 +2,9 @@ import {
   rotaCalcularEntregaRaio,
   rotaConsultarCepRaio,
   rotaLocalizarEnderecoEntrega,
-  rotaObterEnderecoPorLocalizacao,
   type CalculoEntregaRaio,
   type Coordenadas,
   type ConsultaCepRaio,
-  type EnderecoPorLocalizacao,
   type LocalizacaoEntrega,
   type LocalizarEnderecoEntregaEntrada,
 } from '@/contratos';
@@ -30,11 +28,6 @@ export function localizarEnderecoEntrega(
   endereco: LocalizarEnderecoEntregaEntrada['endereco'],
 ): Promise<LocalizacaoEntrega> {
   return chamarRotaComCorpo(rotaLocalizarEnderecoEntrega, { parametros: { slug }, corpo: { endereco } });
-}
-
-/** `POST .../entrega/raio/endereco-por-localizacao`: o endereço das coordenadas do aparelho, só para preencher a tela. */
-export function obterEnderecoPorLocalizacao(slug: string, coordenadas: Coordenadas): Promise<EnderecoPorLocalizacao> {
-  return chamarRotaComCorpo(rotaObterEnderecoPorLocalizacao, { parametros: { slug }, corpo: { coordenadas } });
 }
 
 /** `POST .../entrega/raio/calculo`: a taxa da faixa do ponto confirmado, ou `fora_do_raio`. */

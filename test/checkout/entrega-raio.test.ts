@@ -4,13 +4,11 @@ import { estadoInicial } from '@/checkout/entrega';
 import {
   aplicarCalculo,
   aplicarCepRaio,
-  aplicarEnderecoDoAparelho,
   aplicarLocalizacao,
   avisoDoMapa,
   comEnderecoLembrado,
   comFalha,
   comPinoMovido,
-  comPosicaoDoAparelho,
   enderecoParaLocalizar,
   entregaRaioEscolhida,
   localNoMapa,
@@ -26,11 +24,9 @@ import {
 } from '@/checkout/entrega-raio';
 import type { EnderecoLembrado } from '@/checkout/registro-cliente';
 
-import { enderecoDaSe, pontoLojaDeTeste } from '../apoio/entregas';
+import { pontoLojaDeTeste } from '../apoio/entregas';
 
 const outroPonto = { latitude: -23.5614, longitude: -46.6558 };
-
-const AVISO_CONFERIR = 'Confira o endereço, principalmente a rua e o número: a localização do aparelho é aproximada.';
 
 const completo: EstadoRaio = {
   ...estadoRaioInicial(0),
@@ -136,11 +132,6 @@ describe('pino e vista (p6)', () => {
     });
   });
 
-  it('localizado o endereço, só o pedido de conferir a localização do aparelho continua na tela', () => {
-    expect(aplicarLocalizacao({ ...completo, aviso: AVISO_CONFERIR }, achado).aviso).toBe(AVISO_CONFERIR);
-    expect(aplicarLocalizacao({ ...completo, aviso: 'Não achamos este CEP.' }, achado).aviso).toBeNull();
-  });
-
   it('arrastar guarda o pino novo, tira a taxa e não muda a vista', () => {
     const confirmado = { ...aplicarLocalizacao(completo, perto), calculo: { etapa: 'atendido', taxa: 500 } } as const;
     const movido = comPinoMovido(confirmado, outroPonto);
@@ -182,7 +173,6 @@ describe('localPendente (R6-9)', () => {
 
   it.each([
     ['cep', true],
-    ['localizacao', true],
     ['localizando', false],
     ['ocioso', false],
   ] as const)('com o trabalho "%s", esperar o preenchimento: %s', (trabalho, espera) => {
@@ -194,33 +184,6 @@ describe('localPendente (R6-9)', () => {
 
     expect(falhou).toEqual({ ...completo, calculo: { etapa: 'falha', mensagem: 'Sem resposta.' } });
     expect(localPendente(falhou)).toBe(localPendente(completo));
-  });
-});
-
-describe('posição do aparelho (p5, R6-9)', () => {
-  it('não vira ponto de entrega: tira o ponto e a taxa de antes e começa a buscar o endereço', () => {
-    const antes: EstadoRaio = { ...completo, origem: 0, pino: { coordenadas: outroPonto, origem: 'guardado' }, calculo: { etapa: 'atendido', taxa: 1 }, aviso: 'x' };
-
-    expect(comPosicaoDoAparelho(antes)).toEqual({ ...completo, origem: 'outro', trabalho: 'localizacao' });
-  });
-
-  it('o endereço achado preenche o que veio e pede para conferir', () => {
-    const estado = aplicarEnderecoDoAparelho(comPosicaoDoAparelho(estadoRaioInicial(0)), { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: '10' } });
-
-    expect(estado).toEqual({ ...completo, aviso: AVISO_CONFERIR });
-  });
-
-  it('campo que o serviço não devolveu (nulo) fica como estava', () => {
-    const nulos = { cep: null, logradouro: null, numero: null, bairro: null, cidade: null, uf: null };
-    const estado = aplicarEnderecoDoAparelho({ ...completo, trabalho: 'localizacao' }, { situacao: 'encontrado', endereco: nulos });
-
-    expect(estado).toEqual({ ...completo, aviso: AVISO_CONFERIR });
-  });
-
-  it('nada achado: avisa e mantém tudo', () => {
-    const estado = aplicarEnderecoDoAparelho({ ...completo, trabalho: 'localizacao' }, { situacao: 'nao_encontrado' });
-
-    expect(estado).toEqual({ ...completo, trabalho: 'ocioso', aviso: 'Não achamos o endereço deste ponto. Digite o endereço.' });
   });
 });
 
@@ -322,22 +285,6 @@ describe('texto vazio vindo do serviço não apaga o que o cliente digitou', () 
 
     expect(estado.campos.logradouro).toBe('Praça da Sé');
     expect(estado.lugar).toEqual({ bairro: 'Sé', cidade: 'Osasco', uf: 'SP' });
-  });
-
-  it('na localização do aparelho', () => {
-    const vazios = { cep: '', logradouro: '', numero: null, bairro: '', cidade: '', uf: null };
-
-    expect(aplicarEnderecoDoAparelho(completo, { situacao: 'encontrado', endereco: vazios })).toMatchObject({ cep: '01001000', campos: completo.campos, lugar: completo.lugar });
-  });
-
-  it('o que veio sobrepõe o digitado', () => {
-    const novo = { cep: '02002000', logradouro: 'Rua Nova', numero: '5', bairro: 'Centro', cidade: 'Santos', uf: 'SP' } as const;
-
-    expect(aplicarEnderecoDoAparelho(completo, { situacao: 'encontrado', endereco: novo })).toMatchObject({
-      cep: '02002000',
-      campos: { logradouro: 'Rua Nova', numero: '5' },
-      lugar: { bairro: 'Centro', cidade: 'Santos', uf: 'SP' },
-    });
   });
 });
 

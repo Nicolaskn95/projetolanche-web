@@ -9,7 +9,6 @@ import {
   type CalculoEntregaRaio,
   type Coordenadas,
   type ConsultaCepRaio,
-  type EnderecoPorLocalizacao,
   type EntregaPedidoEntrada,
   type LocalizacaoEntrega,
   type Uf,
@@ -51,7 +50,7 @@ export type CalculoRaio =
   | { readonly etapa: 'fora_do_raio'; readonly mensagem: string };
 
 /** O que o servidor está fazendo por quem preenche o endereço. */
-export type Trabalho = 'ocioso' | 'cep' | 'localizando' | 'localizacao';
+export type Trabalho = 'ocioso' | 'cep' | 'localizando';
 
 export interface EstadoRaio {
   /** O índice do endereço lembrado escolhido, `'outro'` para digitar, ou `null` antes de escolher. */
@@ -65,7 +64,7 @@ export interface EstadoRaio {
   readonly vista: VistaMapa | null;
   readonly calculo: CalculoRaio;
   readonly trabalho: Trabalho;
-  /** Aviso curto sobre o preenchimento (CEP, localização do aparelho, localizar no mapa). */
+  /** Aviso curto sobre o preenchimento (CEP). */
   readonly aviso: string | null;
 }
 
@@ -180,7 +179,7 @@ export function aplicarLocalizacao(estado: EstadoRaio, localizacao: LocalizacaoE
   return {
     ...estado,
     trabalho: 'ocioso',
-    aviso: estado.aviso === AVISO_CONFERIR_ENDERECO ? estado.aviso : null,
+    aviso: null,
     pino: { coordenadas, origem: situacao },
     ...(situacao === 'encontrado'
       ? { vista: null, calculo: { etapa: 'calculando' } }
@@ -210,34 +209,6 @@ export function comOutroCep(estado: EstadoRaio, cep: string): EstadoRaio {
   return { ...semLocal(estado), origem: 'outro', cep, aviso: null };
 }
 
-/**
- * O aparelho deu a posição (p5): ela só serve para achar o endereço. A taxa sai do endereço que o cliente confere,
- * porque a posição de um computador pode errar por quilômetros (R6-9).
- */
-export function comPosicaoDoAparelho(estado: EstadoRaio): EstadoRaio {
-  return { ...semLocal(estado), origem: 'outro', trabalho: 'localizacao', aviso: null };
-}
-
-export const AVISO_SEM_LOCALIZACAO = 'Não conseguimos pegar a localização do aparelho. Digite o CEP para continuar.';
-const AVISO_SEM_ENDERECO_NO_PONTO = 'Não achamos o endereço deste ponto. Digite o endereço.';
-const AVISO_CONFERIR_ENDERECO = 'Confira o endereço, principalmente a rua e o número: a localização do aparelho é aproximada.';
-
-/** O endereço achado para o aparelho preenche só o que veio (p5), para o cliente conferir. */
-export function aplicarEnderecoDoAparelho(estado: EstadoRaio, achado: EnderecoPorLocalizacao): EstadoRaio {
-  if (achado.situacao === 'nao_encontrado') {
-    return { ...estado, trabalho: 'ocioso', aviso: AVISO_SEM_ENDERECO_NO_PONTO };
-  }
-  const { cep, logradouro, numero, bairro, cidade, uf } = achado.endereco;
-  return {
-    ...estado,
-    trabalho: 'ocioso',
-    aviso: AVISO_CONFERIR_ENDERECO,
-    cep: cep || estado.cep,
-    campos: { ...estado.campos, logradouro: logradouro || estado.campos.logradouro, numero: numero || estado.campos.numero },
-    lugar: { bairro: bairro || estado.lugar.bairro, cidade: cidade || estado.lugar.cidade, uf: uf || estado.lugar.uf },
-  };
-}
-
 /** O resultado do cálculo no estado: `atendido` com a taxa da faixa, ou `fora_do_raio` (p22). */
 export function aplicarCalculo(estado: EstadoRaio, calculo: CalculoEntregaRaio): EstadoRaio {
   return {
@@ -264,8 +235,7 @@ export function enderecoParaLocalizar(estado: EstadoRaio) {
 
 /** O endereço completo que ainda não tem ponto, como chave de texto; `null` se não há o que localizar agora. */
 export function localPendente(estado: EstadoRaio): string | null {
-  const preenchendo = estado.trabalho === 'cep' || estado.trabalho === 'localizacao';
-  const endereco = estado.pino !== null || preenchendo ? null : enderecoParaLocalizar(estado);
+  const endereco = estado.pino !== null || estado.trabalho === 'cep' ? null : enderecoParaLocalizar(estado);
   return endereco === null ? null : JSON.stringify(endereco);
 }
 

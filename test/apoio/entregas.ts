@@ -78,13 +78,3 @@ export const configuracaoRaioTresFaixas: ConfiguracaoEntrega = {
   ],
   raioMetros: 8000,
 };
-
-/** Endereço da Praça da Sé no formato de `enderecoPorLocalizacaoSchema` (lugar público, nunca de uma pessoa). */
-export const enderecoDaSe = {
-  cep: '01001000',
-  logradouro: 'Praça da Sé',
-  numero: null,
-  bairro: 'Sé',
-  cidade: 'São Paulo',
-  uf: 'SP',
-} as const;

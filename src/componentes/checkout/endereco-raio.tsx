@@ -24,8 +24,8 @@ interface PropriedadesEnderecoRaio {
 }
 
 /**
- * O endereço do Delivery no modo raio (RF16; p2, p5, p6): o texto para o entregador, com CEP, a localização do
- * aparelho se o cliente quiser, e a taxa assim que o endereço é achado. O mapa só aparece se ele for impreciso (R6-9).
+ * O endereço do Delivery no modo raio (RF16; p2, p5, p6): o texto para o entregador, com CEP, e a
+ * taxa assim que o endereço é achado. O mapa só aparece se ele for impreciso (R6-9).
  */
 export function EnderecoRaio({ raio, enderecos, erros, aoRetirar }: PropriedadesEnderecoRaio) {
   const { estado } = raio;
@@ -35,7 +35,6 @@ export function EnderecoRaio({ raio, enderecos, erros, aoRetirar }: Propriedades
       {enderecos.length > 0 && <EnderecosLembrados enderecos={enderecos} origem={estado.origem} aoEscolher={raio.escolherOrigem} />}
       {estado.origem !== null && (
         <>
-          <UsarLocalizacao raio={raio} />
           <CampoCep rotulo="CEP" nome="cep" valor={estado.cep} aoMudar={raio.digitarCep} erro={erros.campos.cep} />
           <AvisoDoPreenchimento estado={estado} />
           <CamposDoEnderecoRaio raio={raio} erros={erros} />
@@ -43,21 +42,6 @@ export function EnderecoRaio({ raio, enderecos, erros, aoRetirar }: Propriedades
         </>
       )}
     </div>
-  );
-}
-
-function UsarLocalizacao({ raio }: { readonly raio: EntregaRaio }) {
-  const buscando = raio.estado.trabalho === 'localizacao';
-  return (
-    <button
-      type="button"
-      disabled={buscando}
-      onClick={raio.usarLocalizacao}
-      className={`${ESTILO_ACAO_SECUNDARIA_LOJA} gap-2 self-start disabled:cursor-not-allowed disabled:opacity-60`}
-    >
-      {buscando && <Girador />}
-      {buscando ? 'Buscando sua localização…' : 'Usar minha localização'}
-    </button>
   );
 }
 

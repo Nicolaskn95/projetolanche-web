@@ -8,11 +8,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Alterado
 
-- Política de privacidade com a entrega por raio, a localização do aparelho, o entregador e o CPF no PIX pelo PagBank (RNF09).
+- Política de privacidade com a entrega por raio, o entregador e o CPF no PIX pelo PagBank (RNF09).
 - Tela Loja em quatro abas (Dados da loja, Pedidos, Funcionamento e Endereço) com um "Salvar alterações" só, numa barra que aparece quando há algo não salvo, com "Descartar". Só as partes mudadas são enviadas, ao mesmo tempo (RF23, RF25, RF37).
 - Checkout no modo raio: com o endereço completo, a taxa aparece sozinha, sem mapa nem confirmação. O mapa só abre quando o endereço não é achado com precisão (RF05, RF16).
-- "Usar minha localização" só preenche o endereço, com um aviso para conferir; a taxa sai do endereço, não da posição do aparelho (RF16).
 - O aviso de mensagens pelo WhatsApp só aparece no checkout quando a loja está com o WhatsApp conectado; o link da política de privacidade aparece sempre (RNF09).
+
+### Removido
+
+- "Usar minha localização" no checkout: o cliente informa o CEP (RF16).
 
 ## [1.0.0-rc.6] - 2026-12-12
 
