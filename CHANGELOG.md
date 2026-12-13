@@ -9,7 +9,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Adicionado
 
 - Entrega por bairro: o lojista digita o CEP, e a cidade e o bairro vêm preenchidos, com o mesmo nome do endereço do cliente (RF11).
-- Animação de lanches com "Carregando..." enquanto as telas do painel, da administração e o checkout carregam; acompanha o tema claro e o escuro.
+- Animação com "Carregando...", em que o ícone do PagMenu vira um lanche e volta a ser o ícone, enquanto as telas do painel, da administração e o checkout carregam; acompanha o tema claro e o escuro.
 - Contador de caracteres na descrição do produto (até 500).
 
 ### Alterado
