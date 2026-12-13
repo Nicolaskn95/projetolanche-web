@@ -5,12 +5,10 @@ import type { EnderecoLembrado } from '@/checkout/registro-cliente';
 import { useLocalizarSozinho, type EntregaRaio } from '@/checkout/use-entrega-raio';
 import { CampoCep } from '@/componentes/base/campo-mascarado';
 import { CampoNumeroEndereco } from '@/componentes/base/campo-numero-endereco';
-import { CampoSelecao } from '@/componentes/base/campo-selecao';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { Girador } from '@/componentes/base/girador';
 import { ESTILO_ACAO_LOJA, ESTILO_ACAO_SECUNDARIA_LOJA } from '@/componentes/cardapio/estilos-loja';
 import { Mapa } from '@/componentes/mapa/mapa';
-import { UFS } from '@/contratos';
 import type { ErrosFormulario } from '@/utilitarios/erros-formulario';
 import { textoDaTaxa } from '@/utilitarios/taxa-entrega';
 
@@ -56,14 +54,16 @@ function AvisoDoPreenchimento({ estado }: { readonly estado: EstadoRaio }) {
   );
 }
 
+/** A rua, o bairro e a cidade vêm do CEP e ficam travados; só se digita o que ele não trouxe (R6-14). */
 function CamposDoEnderecoRaio({ raio, erros }: { readonly raio: EntregaRaio; readonly erros: ErrosFormulario }) {
-  const { campos, lugar } = raio.estado;
+  const { campos, lugar, livres } = raio.estado;
   return (
     <div className="flex flex-col gap-4">
       <CampoTexto
         rotulo="Rua"
         nome="logradouro"
         autoComplete="address-line1"
+        travado={!livres.logradouro}
         value={campos.logradouro}
         onChange={(evento) => raio.mudarCampo('logradouro', evento.target.value)}
         erro={erros.campos.logradouro}
@@ -89,34 +89,20 @@ function CamposDoEnderecoRaio({ raio, erros }: { readonly raio: EntregaRaio; rea
       <CampoTexto
         rotulo="Bairro"
         nome="bairro"
+        travado={!livres.bairro}
         value={lugar.bairro}
         onChange={(evento) => raio.mudarLugar('bairro', evento.target.value)}
         erro={erros.campos.bairro}
       />
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,6rem)] gap-3">
-        <CampoTexto
-          rotulo="Cidade"
-          nome="cidade"
-          autoComplete="address-level2"
-          value={lugar.cidade}
-          onChange={(evento) => raio.mudarLugar('cidade', evento.target.value)}
-          erro={erros.campos.cidade}
-        />
-        <CampoSelecao
-          rotulo="UF"
-          nome="uf"
-          value={lugar.uf}
-          onChange={(evento) => raio.mudarLugar('uf', evento.target.value)}
-          erro={erros.campos.uf}
-        >
-          <option value="">UF</option>
-          {UFS.map((uf) => (
-            <option key={uf} value={uf}>
-              {uf}
-            </option>
-          ))}
-        </CampoSelecao>
-      </div>
+      <CampoTexto
+        rotulo="Cidade"
+        nome="cidade"
+        autoComplete="address-level2"
+        travado={!livres.cidade}
+        value={lugar.cidade}
+        onChange={(evento) => raio.mudarLugar('cidade', evento.target.value)}
+        erro={erros.campos.cidade}
+      />
       <CampoTexto
         rotulo="Ponto de referência (opcional)"
         nome="pontoReferencia"

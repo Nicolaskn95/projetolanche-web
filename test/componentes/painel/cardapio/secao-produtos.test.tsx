@@ -189,7 +189,11 @@ describe('TelaCardapio: criar produto', () => {
     expect(formulario().getByRole('combobox', { name: 'Categoria' })).toHaveValue(categoriaLanches.id);
     expect(formulario().getByRole('textbox', { name: 'Nome do produto' })).toHaveFocus();
     await userEvent.type(formulario().getByRole('textbox', { name: 'Nome do produto' }), 'X-Tudo');
+    expect(formulario().getByText('0 de 500 caracteres')).toBeVisible();
     await userEvent.type(formulario().getByRole('textbox', { name: 'Descrição' }), 'Tudo o que tem.');
+    expect(formulario().getByText('15 de 500 caracteres')).toBeVisible();
+    expect(formulario().getByRole('textbox', { name: 'Descrição' })).toHaveAccessibleDescription(/15 de 500 caracteres$/u);
+    expect(formulario().getByRole('textbox', { name: 'Descrição' })).toHaveAttribute('maxlength', '500');
     await userEvent.type(formulario().getByRole('textbox', { name: 'Preço (R$)' }), '3250');
     expect(formulario().getByRole('textbox', { name: 'Preço (R$)' })).toHaveValue('R$ 32,50');
     await adicionarGrupo('Ponto da carne');

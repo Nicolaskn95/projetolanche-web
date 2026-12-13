@@ -138,7 +138,7 @@ describe('checkout no modo raio: endereço pelo CEP (RF16, p2, S6-7)', () => {
     guardarCarrinho();
   });
 
-  it('o CEP preenche rua, bairro, cidade e UF, e não há lista de bairros', async () => {
+  it('o CEP preenche rua, bairro e cidade, travados, sem campo de UF nem lista de bairros (R6-14)', async () => {
     const fetchSimulado = simularRespostasApi([200, cepDaSe]);
     const { usuario } = abrirCheckout();
     await identificar(usuario);
@@ -148,7 +148,10 @@ describe('checkout no modo raio: endereço pelo CEP (RF16, p2, S6-7)', () => {
     await screen.findByDisplayValue('Praça da Sé');
     expect(screen.getByLabelText('Bairro')).toHaveValue('Sé');
     expect(screen.getByLabelText('Cidade')).toHaveValue('São Paulo');
-    expect(screen.getByLabelText('UF')).toHaveValue('SP');
+    for (const rotulo of ['Rua', 'Bairro', 'Cidade']) {
+      expect(screen.getByLabelText(rotulo)).toHaveAttribute('readonly');
+    }
+    expect(screen.queryByLabelText('UF')).toBeNull();
     expect(caminhoDaChamada(fetchSimulado, 0)).toBe('/cep/01001000');
     expect(screen.queryByRole('combobox', { name: 'Bairro' })).toBeNull();
   });
@@ -162,6 +165,8 @@ describe('checkout no modo raio: endereço pelo CEP (RF16, p2, S6-7)', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Cidade')).toHaveValue('São Paulo'));
     expect(screen.getByLabelText('Bairro')).toHaveValue('');
+    expect(screen.getByText('Este CEP não traz o endereço completo. Digite o que falta.')).toBeVisible();
+    expect(screen.getByLabelText('Cidade')).toHaveAttribute('readonly');
     await usuario.type(screen.getByLabelText('Bairro'), 'Sé');
     expect(screen.getByLabelText('Bairro')).toHaveValue('Sé');
   });
@@ -189,7 +194,9 @@ describe('checkout no modo raio: endereço pelo CEP (RF16, p2, S6-7)', () => {
     await usuario.type(screen.getByLabelText('CEP'), '01001000');
 
     expect(await screen.findByText('Muitas tentativas. Tente de novo em instantes.')).toBeVisible();
-    expect(screen.getByLabelText('Rua')).toBeEnabled();
+    for (const rotulo of ['Rua', 'Bairro', 'Cidade']) {
+      expect(screen.getByLabelText(rotulo)).not.toHaveAttribute('readonly');
+    }
   });
 
   it('apagar o CEP antes da resposta descarta a resposta atrasada', async () => {
@@ -302,17 +309,35 @@ describe('checkout no modo raio: endereço achado com precisão, sem mapa (R6-9)
     expect(caminhoDaChamada(fetchSimulado, 3)).toBe('/calculo');
   });
 
-  it.each(['Rua', 'Número', 'Bairro', 'Cidade'])('mudar %s tira a taxa e calcula de novo para o endereço novo (S6-7)', async (campo) => {
+  it('mudar o número tira a taxa e calcula de novo para o endereço novo (S6-7)', async () => {
     const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)], [200, achado], [200, atendido(1000)]);
     const { usuario } = abrirCheckout();
     await ateATaxa(usuario);
-    await usuario.type(screen.getByLabelText(campo), '1');
+    await usuario.type(screen.getByLabelText('Número'), '1');
 
     expect(screen.queryByText(ENTREGAMOS)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
     expect(taxaDoResumo()).toHaveTextContent('A calcular');
     expect(await screen.findByText('Taxa de entrega: R$ 10,00')).toBeVisible();
     expect(caminhoDaChamada(fetchSimulado, 3)).toBe('/localizacao');
+  });
+
+  it('com o serviço de CEP fora do ar, o cliente digita o endereço todo e a taxa sai (RF16)', async () => {
+    const fetchSimulado = simularRespostasApi([200, { situacao: 'indisponivel' }], [200, achado], [200, atendido(700)]);
+    const { usuario } = abrirCheckout();
+    await identificar(usuario);
+    await escolherDelivery(usuario);
+    await usuario.type(screen.getByLabelText('CEP'), '01001000');
+    await screen.findByText('Não conseguimos consultar o CEP agora. Digite o endereço.');
+    await usuario.type(screen.getByLabelText('Rua'), 'Praça da Sé');
+    await usuario.type(screen.getByLabelText('Número'), '10');
+    await usuario.type(screen.getByLabelText('Bairro'), 'Sé');
+    await usuario.type(screen.getByLabelText('Cidade'), 'São Paulo');
+
+    expect(await screen.findByText(ENTREGAMOS)).toBeVisible();
+    expect(corpoDaChamada(fetchSimulado, 1)).toEqual({
+      endereco: { cep: '01001000', logradouro: 'Praça da Sé', numero: '10', bairro: 'Sé', cidade: 'São Paulo', uf: null },
+    });
   });
 
   it('mudar o CEP tira a taxa até haver outro CEP completo (S6-7)', async () => {
@@ -509,7 +534,7 @@ describe('checkout no modo raio: finalizar (RF05, seção 5.6, p19, p23)', () =>
     simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
     await ateATaxa(usuario);
-    await usuario.clear(screen.getByLabelText('Rua'));
+    await usuario.clear(screen.getByLabelText('Número'));
 
     expect(screen.getByText(SEM_ENDERECO)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();

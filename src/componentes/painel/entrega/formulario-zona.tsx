@@ -1,18 +1,19 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import type { SalvarZonaEntregaEntrada, ZonaEntrega } from '@/contratos';
 import { AvisoErro } from '@/componentes/base/aviso-erro';
 import { Botao } from '@/componentes/base/botao';
-import { CampoDinheiro } from '@/componentes/base/campo-mascarado';
+import { CampoCep, CampoDinheiro } from '@/componentes/base/campo-mascarado';
 import { CampoTexto } from '@/componentes/base/campo-texto';
 import { useEnvioFormulario } from '@/ganchos/use-envio-formulario';
+import { useLugarDaZona } from '@/ganchos/use-lugar-da-zona';
 import { useSessao } from '@/sessao/provedor-sessao';
-import { entradaDaZona, esquemaFormularioZona, textosDaZona } from '@/utilitarios/zonas-entrega';
+import { entradaDaZona, esquemaFormularioZona, esquemaZonaPeloCep, textosDaZona } from '@/utilitarios/zonas-entrega';
 
 /** Os campos, na ordem da tela (o foco vai para o primeiro com erro). */
-const CAMPOS = ['cidade', 'bairro', 'taxa'] as const;
+const CAMPOS = ['cep', 'cidade', 'bairro', 'taxa'] as const;
 
 interface PropriedadesFormularioZona {
   /** Nome do formulário para o leitor de tela (ex: "Novo bairro", "Editar Centro, São Paulo"). */
@@ -20,7 +21,7 @@ interface PropriedadesFormularioZona {
   readonly rotuloBotao: string;
   /** A zona que o formulário edita; sem ela, os campos começam vazios. */
   readonly zona?: ZonaEntrega;
-  /** O primeiro campo recebe o foco ao aparecer (ao abrir a edição, ou depois de criar uma). */
+  /** Recebe o foco ao aparecer: o CEP depois de criar um bairro, a taxa ao abrir a edição. */
   readonly focarAoAbrir: boolean;
   /** Chama a rota que grava a zona, com o token da sessão. */
   readonly salvar: (tokenAcesso: string, entrada: SalvarZonaEntregaEntrada) => Promise<ZonaEntrega>;
@@ -30,7 +31,9 @@ interface PropriedadesFormularioZona {
 }
 
 /**
- * Cidade, bairro e taxa de uma zona de entrega (RF11), para criar ou editar. A taxa é
+ * Cidade, bairro e taxa de uma zona de entrega (RF11), para criar ou editar. A cidade e o bairro
+ * vêm do CEP, para não haver erro de digitação (R6-13), e só se digitam quando a consulta não os
+ * traz. A taxa é
  * digitada em reais e vai em centavos; obrigatória: zero é entrega grátis. Valida pelo
  * contrato antes de enviar e mostra cada erro da API no seu campo (a zona duplicada, no
  * bairro). Depois de salvar ele continua travado: quem o usa o tira da tela ou o troca.
@@ -46,32 +49,59 @@ export function FormularioZona({
 }: PropriedadesFormularioZona) {
   const { chamarAutenticado } = useSessao();
   const [inicial] = useState(() => textosDaZona(zona));
+  const formulario = useRef<HTMLFormElement>(null);
   const [taxa, setTaxa] = useState(inicial.taxa);
+  const lugar = useLugarDaZona(inicial, formulario);
   const { erros, enviando, aoEnviar, limparAvisos } = useEnvioFormulario({
-    esquema: esquemaFormularioZona,
+    esquema: lugar.digitaBairro ? esquemaFormularioZona : esquemaZonaPeloCep,
     campos: CAMPOS,
     montarEntrada: entradaDaZona,
     enviar: (entrada) => chamarAutenticado((token) => salvar(token, entrada)),
     aoConcluir,
   });
 
+  /** Mexer num campo tira os erros antigos. */
+  function aoMexer<A extends unknown[]>(mudar: (...args: A) => void) {
+    return (...args: A) => {
+      limparAvisos();
+      mudar(...args);
+    };
+  }
+  const digitar = aoMexer(lugar.digitar);
+  const nova = zona === undefined;
+
   return (
     <form
+      ref={formulario}
       noValidate
       aria-label={nome}
       onSubmit={(evento) => void aoEnviar(evento)}
       className="@container flex flex-col gap-4"
     >
       <AvisoErro mensagem={erros.geral} />
-      <div className="grid gap-4 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem] @xl:items-start">
+      <div className="grid gap-4 @xl:grid-cols-2 @xl:items-start">
+        <CampoCep
+          rotulo="CEP"
+          nome="cep"
+          dica={nova ? 'De qualquer rua do bairro.' : 'Só para trocar o bairro.'}
+          autoComplete="off"
+          autoFocus={focarAoAbrir && nova}
+          valor={lugar.cep}
+          aoMudar={aoMexer(lugar.mudarCep)}
+          erro={erros.campos.cep}
+        />
+        <p aria-live="polite" className="text-sm text-texto-suave empty:hidden @xl:order-last @xl:col-span-2">
+          {lugar.aviso}
+        </p>
         <CampoTexto
           rotulo="Cidade"
           nome="cidade"
           required
           maxLength={80}
           autoComplete="off"
-          defaultValue={inicial.cidade}
-          autoFocus={focarAoAbrir}
+          travado={!lugar.digitaCidade}
+          value={lugar.cidade}
+          onChange={(evento) => digitar('cidade', evento.target.value)}
           erro={erros.campos.cidade}
         />
         <CampoTexto
@@ -80,7 +110,9 @@ export function FormularioZona({
           required
           maxLength={80}
           autoComplete="off"
-          defaultValue={inicial.bairro}
+          travado={!lugar.digitaBairro}
+          value={lugar.bairro}
+          onChange={(evento) => digitar('bairro', evento.target.value)}
           erro={erros.campos.bairro}
         />
         <CampoDinheiro
@@ -88,11 +120,9 @@ export function FormularioZona({
           nome="taxa"
           required
           dica="Zero é entrega grátis."
+          autoFocus={focarAoAbrir && !nova}
           valor={taxa}
-          aoMudar={(texto) => {
-            limparAvisos();
-            setTaxa(texto);
-          }}
+          aoMudar={aoMexer(setTaxa)}
           erro={erros.campos.taxa}
         />
       </div>

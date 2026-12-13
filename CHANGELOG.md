@@ -6,8 +6,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- Entrega por bairro: o lojista digita o CEP, e a cidade e o bairro vêm preenchidos, com o mesmo nome do endereço do cliente (RF11).
+- Contador de caracteres na descrição do produto (até 500).
+
 ### Alterado
 
+- Checkout: a rua, o bairro e a cidade vêm do CEP e ficam travados; só se digita o que o CEP não trouxe. O campo UF saiu (RF16).
 - Política de privacidade com a entrega por raio, o entregador e o CPF no PIX pelo PagBank (RNF09).
 - Tela Loja em quatro abas (Dados da loja, Pedidos, Funcionamento e Endereço) com um "Salvar alterações" só, numa barra que aparece quando há algo não salvo, com "Descartar". Só as partes mudadas são enviadas, ao mesmo tempo (RF23, RF25, RF37).
 - Checkout no modo raio: com o endereço completo, a taxa aparece sozinha, sem mapa nem confirmação. O mapa só abre quando o endereço não é achado com precisão (RF05, RF16).

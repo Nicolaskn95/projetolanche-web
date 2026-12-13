@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 
-import { enderecoNaArea, type BuscaEndereco } from '@/checkout/entrega';
+import { enderecoNaArea, ruaDoCep, type BuscaEndereco } from '@/checkout/entrega';
 import type { Entrega } from '@/checkout/use-entrega';
 import { CampoCep } from '@/componentes/base/campo-mascarado';
 import { CampoNumeroEndereco } from '@/componentes/base/campo-numero-endereco';
@@ -195,6 +195,7 @@ function CamposDoEndereco({ entrega, erros }: { readonly entrega: Entrega; reado
         rotulo="Rua"
         nome="logradouro"
         autoComplete="address-line1"
+        travado={ruaDoCep(busca)}
         value={campos.logradouro}
         onChange={(evento) => entrega.mudarCampo('logradouro', evento.target.value)}
         erro={erros.campos.logradouro}

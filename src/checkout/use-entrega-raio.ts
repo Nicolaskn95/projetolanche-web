@@ -26,8 +26,8 @@ import {
   paraOutroEnderecoRaio,
   semearDoBairro,
   semLocal,
+  TUDO_LIVRE,
   type EstadoRaio,
-  type LugarRaio,
 } from './entrega-raio';
 import { ESPERA_PARA_LOCALIZAR_MS } from './espera-para-localizar';
 import { avisarModoDiferente } from './use-entrega';
@@ -75,7 +75,8 @@ function useOperacoes(setEstado: DefinirEstado, aoModoDiferente: () => void) {
   return { iniciar, disparar, cancelarTudo: () => OPERACOES.forEach(iniciar) };
 }
 
-const comAviso = (erro: unknown): Transicao => (atual) => ({ ...atual, trabalho: 'ocioso', aviso: mensagemDoErro(erro) });
+/** A consulta do CEP falhou: o cliente digita o endereço todo (R6-14). */
+const semCep = (erro: unknown): Transicao => (atual) => ({ ...atual, trabalho: 'ocioso', aviso: mensagemDoErro(erro), livres: TUDO_LIVRE });
 
 type Operacoes = ReturnType<typeof useOperacoes>;
 
@@ -108,7 +109,7 @@ function useTextoDoEndereco(slug: string, { iniciar, disparar }: Operacoes, setE
     descartarLocal();
     setEstado((atual) => ({ ...comOutroCep(atual, cep), trabalho: completo ? 'cep' : 'ocioso' }));
     if (completo) {
-      disparar('cep', consultarCepRaio(slug, cep), (consulta) => (atual) => aplicarCepRaio(atual, consulta), comAviso);
+      disparar('cep', consultarCepRaio(slug, cep), (consulta) => (atual) => aplicarCepRaio(atual, consulta), semCep);
     } else {
       iniciar('cep');
     }
@@ -123,7 +124,7 @@ function useTextoDoEndereco(slug: string, { iniciar, disparar }: Operacoes, setE
       }
       setEstado((atual) => ({ ...(outroLocal ? semLocal(atual) : atual), campos: { ...atual.campos, [nome]: valor } }));
     },
-    mudarLugar(nome: keyof LugarRaio, valor: string) {
+    mudarLugar(nome: 'bairro' | 'cidade', valor: string) {
       descartarLocal();
       setEstado((atual) => ({ ...semLocal(atual), lugar: { ...atual.lugar, [nome]: valor } }));
     },

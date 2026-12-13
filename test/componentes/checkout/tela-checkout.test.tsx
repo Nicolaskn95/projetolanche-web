@@ -233,6 +233,7 @@ describe('checkout: entrega (RF05, RF16, RF20)', () => {
 
     expect(chamadaFeita(fetchSimulado).url).toBe(`${URL_API_TESTE}/api/publico/lojas/lanche-do-ze/entrega/cep/01001000`);
     expect(screen.getByLabelText('Rua')).toHaveValue('Praça da Sé');
+    expect(screen.getByLabelText('Rua')).toHaveAttribute('readonly');
     expect(screen.getByText('Centro, São Paulo - SP')).toBeVisible();
     expect(screen.getByRole('status', { name: 'Taxa de entrega' })).toHaveTextContent('R$ 5,00');
     expect(total()).toHaveTextContent('R$ 17,00');
@@ -310,6 +311,7 @@ describe('checkout: entrega (RF05, RF16, RF20)', () => {
     expect(screen.getByLabelText('Bairro')).toHaveAccessibleDescription(/Informe o bairro/u);
 
     await usuario.selectOptions(screen.getByLabelText('Bairro'), screen.getByRole('option', { name: /^Centro, São Paulo \(R\$\s5,00\)$/u }));
+    expect(screen.getByLabelText('Rua')).not.toHaveAttribute('readonly');
     await usuario.type(screen.getByLabelText('Rua'), 'Rua Um');
     await usuario.type(screen.getByLabelText('Número'), '5');
     expect(total()).toHaveTextContent('R$ 17,00');
@@ -321,6 +323,19 @@ describe('checkout: entrega (RF05, RF16, RF20)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(screen.getByText('Rua Um, 5')).toBeVisible();
     expect(screen.getByText('Mooca, São Paulo')).toBeVisible();
+  });
+
+  it('outro CEP, sem rua: a rua do anterior sai e o cliente digita a nova (R6-14)', async () => {
+    const semRua = { ...consultaCentroAtendido, endereco: { ...consultaCentroAtendido.endereco, logradouro: null } };
+    const { usuario } = await ateAEntrega([200, consultaCentroAtendido], [200, semRua]);
+    await escolherDelivery(usuario);
+    await digitarCep(usuario);
+    expect(await screen.findByLabelText('Rua')).toHaveValue('Praça da Sé');
+
+    await usuario.type(screen.getByLabelText('CEP'), '{Backspace}1');
+
+    expect(await screen.findByLabelText('Rua')).toHaveValue('');
+    expect(screen.getByLabelText('Rua')).not.toHaveAttribute('readonly');
   });
 
   it('nao_atendido bloqueia o Delivery e oferece a Retirada (RF20)', async () => {

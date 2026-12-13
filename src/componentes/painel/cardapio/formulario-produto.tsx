@@ -22,6 +22,9 @@ import {
 import { GruposDoProduto } from './grupos-do-produto';
 
 /** O que o formulário oferece para escolher: as categorias e os grupos de opções da loja. */
+/** O limite da rota (`salvarProdutoEntradaSchema`). */
+const MAXIMO_DESCRICAO = 500;
+
 export interface PropriedadesListasDoProduto {
   readonly categorias: readonly Categoria[];
   readonly gruposOpcoes: readonly GrupoOpcoes[];
@@ -99,7 +102,8 @@ export function FormularioProduto({
       <CampoTextoLongo
         rotulo="Descrição"
         nome="descricao"
-        maxLength={500}
+        maxLength={MAXIMO_DESCRICAO}
+        contador={`${rascunho.descricao.length} de ${MAXIMO_DESCRICAO} caracteres`}
         dica="Opcional. O que vem no produto, como o cliente lê no cardápio."
         value={rascunho.descricao}
         onChange={(evento) => mudar({ ...rascunho, descricao: evento.target.value })}

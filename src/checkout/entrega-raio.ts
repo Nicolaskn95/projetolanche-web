@@ -15,14 +15,25 @@ import {
 } from '@/contratos';
 import { errosDaValidacao, type ErrosFormulario } from '@/utilitarios/erros-formulario';
 
-import { CAMPOS_VAZIOS, lugarDaBusca, textoDoOpcional, type CamposEndereco, type EstadoEntrega } from './entrega';
+import { CAMPOS_VAZIOS, lugarDaBusca, ruaDoCep, textoDoOpcional, type CamposEndereco, type EstadoEntrega } from './entrega';
 import type { EnderecoLembrado } from './registro-cliente';
 
-/** Bairro, cidade e UF: no modo raio o cliente os confere ou digita (p2, S6-7). */
+/** Bairro, cidade e UF do CEP (p2). A UF não aparece: sem ela, o servidor localiza pelo resto. */
 export interface LugarRaio {
   readonly bairro: string;
   readonly cidade: string;
   readonly uf: Uf | '';
+}
+
+/** O que o cliente digita por o CEP não ter trazido; o resto vem do CEP e fica travado (R6-14). */
+export type CamposLivres = Readonly<Record<'logradouro' | 'bairro' | 'cidade', boolean>>;
+
+const TUDO_TRAVADO: CamposLivres = { logradouro: false, bairro: false, cidade: false };
+export const TUDO_LIVRE: CamposLivres = { logradouro: true, bairro: true, cidade: true };
+
+/** Livre só o que ficou vazio. */
+function livresDe(logradouro: string | null, bairro: string | null, cidade: string): CamposLivres {
+  return { logradouro: !logradouro, bairro: !bairro, cidade: cidade === '' };
 }
 
 export const LUGAR_VAZIO_RAIO: LugarRaio = { bairro: '', cidade: '', uf: '' };
@@ -59,6 +70,7 @@ export interface EstadoRaio {
   readonly cep: string;
   readonly campos: CamposEndereco;
   readonly lugar: LugarRaio;
+  readonly livres: CamposLivres;
   readonly pino: PinoEntrega | null;
   /** Só existe quando o cliente precisa marcar o local no mapa: endereço impreciso (R6-9). */
   readonly vista: VistaMapa | null;
@@ -78,6 +90,7 @@ export function estadoRaioInicial(enderecosLembrados: number): EstadoRaio {
     cep: '',
     campos: CAMPOS_VAZIOS,
     lugar: LUGAR_VAZIO_RAIO,
+    livres: TUDO_TRAVADO,
     pino: null,
     vista: null,
     calculo: { etapa: 'nenhum' },
@@ -98,7 +111,15 @@ export function paraOutroEnderecoRaio(): EstadoRaio {
 export function semearDoBairro(estado: EstadoRaio, de: EstadoEntrega): EstadoRaio {
   const achado = lugarDaBusca(de.busca);
   const { bairro, cidade, uf } = achado === null ? LUGAR_VAZIO_BAIRRO : achado.lugar;
-  return { ...estado, origem: 'outro', cep: de.cep, campos: de.campos, lugar: { bairro, cidade, uf: ufDoTexto(uf) } };
+  return {
+    ...estado,
+    origem: 'outro',
+    cep: de.cep,
+    campos: de.campos,
+    lugar: { bairro, cidade, uf: ufDoTexto(uf) },
+    // A rua que o cliente digitou no modo bairro continua dele.
+    livres: { ...livresDe(null, bairro, cidade), logradouro: !ruaDoCep(de.busca) },
+  };
 }
 
 const LUGAR_VAZIO_BAIRRO = { bairro: '', cidade: '', uf: null };
@@ -124,6 +145,7 @@ export function comEnderecoLembrado(estado: EstadoRaio, endereco: EnderecoLembra
       pontoReferencia: textoDoOpcional(endereco.pontoReferencia),
     },
     lugar: { bairro: endereco.bairro, cidade: endereco.cidade, uf: ufDoTexto(endereco.uf) },
+    livres: TUDO_TRAVADO,
     aviso: null,
     trabalho: 'ocioso',
     vista: null,
@@ -134,20 +156,23 @@ export function comEnderecoLembrado(estado: EstadoRaio, endereco: EnderecoLembra
 }
 
 const AVISO_CEP_NAO_ENCONTRADO = 'Não achamos este CEP. Digite o endereço.';
+const AVISO_CEP_INCOMPLETO = 'Este CEP não traz o endereço completo. Digite o que falta.';
 const AVISO_CEP_INDISPONIVEL = 'Não conseguimos consultar o CEP agora. Digite o endereço.';
 
-/** O que o CEP preencheu: só o que o serviço trouxe; o resto, o cliente digita (p2, S6-7). */
+/** O que o CEP preencheu fica travado; só o que o serviço não trouxe o cliente digita (p2, R6-14). */
 export function aplicarCepRaio(estado: EstadoRaio, consulta: ConsultaCepRaio): EstadoRaio {
   if (consulta.situacao !== 'encontrado') {
-    return { ...estado, trabalho: 'ocioso', aviso: consulta.situacao === 'nao_encontrado' ? AVISO_CEP_NAO_ENCONTRADO : AVISO_CEP_INDISPONIVEL };
+    return { ...estado, trabalho: 'ocioso', livres: TUDO_LIVRE, aviso: consulta.situacao === 'nao_encontrado' ? AVISO_CEP_NAO_ENCONTRADO : AVISO_CEP_INDISPONIVEL };
   }
   const { logradouro, bairro, cidade, uf } = consulta.endereco;
+  const livres = livresDe(logradouro, bairro, cidade);
   return {
     ...estado,
     trabalho: 'ocioso',
-    aviso: null,
-    campos: { ...estado.campos, logradouro: logradouro || estado.campos.logradouro },
-    lugar: { bairro: bairro || estado.lugar.bairro, cidade, uf },
+    aviso: livres.logradouro || livres.bairro ? AVISO_CEP_INCOMPLETO : null,
+    campos: { ...estado.campos, logradouro: logradouro || '' },
+    lugar: { bairro: bairro || '', cidade, uf },
+    livres,
   };
 }
 
@@ -204,9 +229,17 @@ export function semLocal(estado: EstadoRaio): EstadoRaio {
   return { ...estado, pino: null, vista: null, calculo: { etapa: 'nenhum' }, trabalho: estado.trabalho === 'localizando' ? 'ocioso' : estado.trabalho };
 }
 
-/** Outro CEP é outro lugar (S6-7). */
+/** Outro CEP é outro lugar: a rua, o bairro e a cidade do anterior saem (S6-7, R6-14). */
 export function comOutroCep(estado: EstadoRaio, cep: string): EstadoRaio {
-  return { ...semLocal(estado), origem: 'outro', cep, aviso: null };
+  return {
+    ...semLocal(estado),
+    origem: 'outro',
+    cep,
+    aviso: null,
+    campos: { ...estado.campos, logradouro: '' },
+    lugar: LUGAR_VAZIO_RAIO,
+    livres: TUDO_TRAVADO,
+  };
 }
 
 /** O resultado do cálculo no estado: `atendido` com a taxa da faixa, ou `fora_do_raio` (p22). */

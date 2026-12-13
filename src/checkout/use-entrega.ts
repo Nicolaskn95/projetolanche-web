@@ -81,7 +81,14 @@ export function useEntrega(slug: string, enderecos: readonly EnderecoEntrega[], 
       const cep = somenteDigitos(texto).slice(0, DIGITOS_CEP);
       const completo = cepSchema.safeParse(cep).success;
       ultimaBusca.current = null;
-      setEstado((atual) => ({ ...atual, origem: 'outro', cep, busca: { etapa: completo ? 'buscando' : 'sem_cep' } }));
+      // A rua do CEP anterior sai: ela é de outro lugar (R6-14).
+      setEstado((atual) => ({
+        ...atual,
+        origem: 'outro',
+        cep,
+        campos: { ...atual.campos, logradouro: '' },
+        busca: { etapa: completo ? 'buscando' : 'sem_cep' },
+      }));
       if (completo) {
         buscarDoZero(cep, null);
       }

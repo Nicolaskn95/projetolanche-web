@@ -35,6 +35,9 @@ describe('TelaLoja: abas', () => {
 
     expect(screen.getAllByRole('tab').map((uma) => uma.textContent)).toEqual(['Dados da loja', 'Pedidos', 'Funcionamento', 'Endereço']);
     expect(aba('Dados da loja')).toHaveAttribute('aria-selected', 'true');
+    for (const uma of screen.getAllByRole('tab')) {
+      expect(uma).toHaveClass('cursor-pointer');
+    }
     expect(screen.getByRole('tabpanel', { name: 'Dados da loja' })).toContainElement(nome());
     expect(screen.queryByRole('region', { name: 'Regras de pedido' })).toBeNull();
   });

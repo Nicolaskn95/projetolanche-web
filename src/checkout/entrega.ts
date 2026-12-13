@@ -103,6 +103,11 @@ export function enderecoNaArea(
   return busca.etapa === 'atendido' || busca.etapa === 'escolher_bairro';
 }
 
+/** A rua veio do CEP: o cliente a vê, mas não a muda (R6-14). */
+export function ruaDoCep(busca: BuscaEndereco): boolean {
+  return busca.etapa === 'atendido' && busca.endereco.logradouro !== null;
+}
+
 /**
  * A resposta do servidor no estado. No `atendido`, a rua vem do CEP (a não ser num CEP de cidade,
  * sem rua) e o que o cliente completou fica. No `escolher_bairro` com um endereço lembrado, o

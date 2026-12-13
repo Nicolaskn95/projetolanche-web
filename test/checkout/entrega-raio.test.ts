@@ -8,6 +8,7 @@ import {
   avisoDoMapa,
   comEnderecoLembrado,
   comFalha,
+  comOutroCep,
   comPinoMovido,
   enderecoParaLocalizar,
   entregaRaioEscolhida,
@@ -19,6 +20,7 @@ import {
   semearDoBairro,
   semLocal,
   taxaDoRaio,
+  TUDO_LIVRE,
   ZOOM_REGIAO,
   type EstadoRaio,
 } from '@/checkout/entrega-raio';
@@ -27,6 +29,8 @@ import type { EnderecoLembrado } from '@/checkout/registro-cliente';
 import { pontoLojaDeTeste } from '../apoio/entregas';
 
 const outroPonto = { latitude: -23.5614, longitude: -46.6558 };
+
+const TRAVADO = { logradouro: false, bairro: false, cidade: false };
 
 const completo: EstadoRaio = {
   ...estadoRaioInicial(0),
@@ -97,19 +101,29 @@ describe('aplicarCepRaio (p2, S6-7)', () => {
     });
   });
 
-  it('o que o serviço não trouxe fica como o cliente digitou', () => {
-    const digitado = { ...completo, campos: { ...completo.campos, logradouro: 'Rua do Cliente' }, lugar: { ...completo.lugar, bairro: 'Bairro do Cliente' } };
-    const estado = aplicarCepRaio(digitado, { situacao: 'encontrado', endereco: { ...consulta.endereco, logradouro: null, bairro: null } });
+  it('o que veio do CEP fica travado', () => {
+    expect(aplicarCepRaio(estadoRaioInicial(0), consulta).livres).toEqual(TRAVADO);
+    expect(estadoRaioInicial(0).livres).toEqual(TRAVADO);
+  });
 
-    expect(estado.campos.logradouro).toBe('Rua do Cliente');
-    expect(estado.lugar.bairro).toBe('Bairro do Cliente');
+  it.each([
+    ['sem rua', { logradouro: null }, { ...TRAVADO, logradouro: true }],
+    ['sem bairro', { bairro: null }, { ...TRAVADO, bairro: true }],
+    ['com os dois vazios', { logradouro: '', bairro: '' }, { logradouro: true, bairro: true, cidade: false }],
+  ])('CEP %s: avisa, libera só o que falta e não aproveita o endereço de antes', (_caso, falta, livres) => {
+    const estado = aplicarCepRaio(completo, { situacao: 'encontrado', endereco: { ...consulta.endereco, ...falta } });
+
+    expect(estado.livres).toEqual(livres);
+    expect(estado.aviso).toBe('Este CEP não traz o endereço completo. Digite o que falta.');
+    expect(estado.campos.logradouro).toBe(livres.logradouro ? '' : 'Praça da Sé');
+    expect(estado.lugar.bairro).toBe(livres.bairro ? '' : 'Sé');
   });
 
   it.each([
     ['nao_encontrado', 'Não achamos este CEP. Digite o endereço.'],
     ['indisponivel', 'Não conseguimos consultar o CEP agora. Digite o endereço.'],
-  ] as const)('%s: avisa e mantém o texto', (situacao, aviso) => {
-    expect(aplicarCepRaio({ ...completo, trabalho: 'cep' }, { situacao })).toEqual({ ...completo, trabalho: 'ocioso', aviso });
+  ] as const)('%s: avisa, mantém o texto e libera a digitação', (situacao, aviso) => {
+    expect(aplicarCepRaio({ ...completo, trabalho: 'cep' }, { situacao })).toEqual({ ...completo, trabalho: 'ocioso', livres: TUDO_LIVRE, aviso });
   });
 });
 
@@ -267,6 +281,7 @@ describe('semearDoBairro (S6-14)', () => {
       cep: '01001000',
       campos: bairro.campos,
       lugar: { bairro: 'Centro', cidade: 'São Paulo', uf: 'SP' },
+      livres: TRAVADO,
       pino: null,
       calculo: { etapa: 'nenhum' },
     });
@@ -275,16 +290,24 @@ describe('semearDoBairro (S6-14)', () => {
   it('sem bairro resolvido, só o texto vai', () => {
     const semBusca = { ...estadoInicial(0), cep: '01001', campos: { logradouro: 'Rua A', numero: '1', complemento: '', pontoReferencia: '' } };
 
-    expect(semearDoBairro(estadoRaioInicial(0), semBusca)).toMatchObject({ cep: '01001', lugar: { bairro: '', cidade: '', uf: '' } });
+    expect(semearDoBairro(estadoRaioInicial(0), semBusca)).toMatchObject({
+      cep: '01001',
+      lugar: { bairro: '', cidade: '', uf: '' },
+      // Sem o lugar do CEP, o cliente digita tudo, inclusive a rua que ele já tinha escrito.
+      livres: TUDO_LIVRE,
+    });
   });
 });
 
-describe('texto vazio vindo do serviço não apaga o que o cliente digitou', () => {
-  it('no CEP', () => {
-    const estado = aplicarCepRaio(completo, { situacao: 'encontrado', endereco: { cep: '01001000', logradouro: '', bairro: '', cidade: 'Osasco', uf: 'SP' } });
+describe('comOutroCep (S6-7, R6-14)', () => {
+  it('tira a rua, o bairro e a cidade do CEP anterior, trava de novo e mantém o número e o complemento', () => {
+    const antes: EstadoRaio = { ...completo, livres: TUDO_LIVRE, campos: { ...completo.campos, complemento: 'Fundos' } };
 
-    expect(estado.campos.logradouro).toBe('Praça da Sé');
-    expect(estado.lugar).toEqual({ bairro: 'Sé', cidade: 'Osasco', uf: 'SP' });
+    expect(comOutroCep(antes, '0200')).toEqual({
+      ...estadoRaioInicial(0),
+      cep: '0200',
+      campos: { logradouro: '', numero: '10', complemento: 'Fundos', pontoReferencia: '' },
+    });
   });
 });
 

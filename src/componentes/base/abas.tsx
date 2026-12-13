@@ -85,7 +85,7 @@ export function Abas<T extends string>({ rotulo, abas, atual, aoEscolher, childr
               tabIndex={aberta ? 0 : -1}
               onClick={() => aoEscolher(id)}
               className={juntarClasses(
-                'inline-flex min-h-12 shrink-0 items-center gap-2 border-b-2 px-4 text-base font-semibold whitespace-nowrap transition-colors focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-texto',
+                'inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-2 border-b-2 px-4 text-base font-semibold whitespace-nowrap transition-colors focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-texto',
                 aberta ? 'border-texto text-texto' : 'border-transparent text-texto-suave hover:text-texto',
               )}
             >

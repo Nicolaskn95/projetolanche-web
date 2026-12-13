@@ -17,6 +17,8 @@ export interface PropriedadesMolduraCampo {
   readonly nome: string;
   /** Orientação curta mostrada abaixo do campo. */
   readonly dica?: string;
+  /** Quanto do limite já foi usado (ex: "120 de 500 caracteres"), abaixo do campo, à direita. */
+  readonly contador?: string;
   /** Mensagem de erro; presente, o campo fica marcado como inválido. */
   readonly erro?: string;
   readonly className?: string;
@@ -36,6 +38,7 @@ export function MolduraCampo({
   rotulo,
   nome,
   dica,
+  contador,
   erro,
   className,
   rotuloOculto,
@@ -43,8 +46,9 @@ export function MolduraCampo({
 }: PropriedadesMolduraCampo & { readonly children: (ligacao: LigacaoCampo) => ReactNode }) {
   const id = useId();
   const idDica = `${id}-dica`;
+  const idContador = `${id}-contador`;
   const idErro = `${id}-erro`;
-  const descricao = juntarClasses(dica && idDica, erro && idErro);
+  const descricao = juntarClasses(dica && idDica, contador && idContador, erro && idErro);
 
   return (
     <div className={juntarClasses('flex flex-col gap-2', className)}>
@@ -57,17 +61,35 @@ export function MolduraCampo({
         'aria-invalid': erro ? true : undefined,
         'aria-describedby': descricao || undefined,
       })}
-      {dica && (
-        <p id={idDica} className="text-sm text-texto-suave">
-          {dica}
-        </p>
-      )}
+      <Orientacao dica={dica} idDica={idDica} contador={contador} idContador={idContador} />
       {erro && (
         <p id={idErro} className="flex items-start gap-1.5 text-sm font-medium text-erro">
           <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-0.5 size-4 shrink-0 fill-current">
             <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm-.75 3.5h1.5v4.5h-1.5V4.5Zm0 6h1.5V12h-1.5v-1.5Z" />
           </svg>
           {erro}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface PropriedadesOrientacao extends Pick<PropriedadesMolduraCampo, 'dica' | 'contador'> {
+  readonly idDica: string;
+  readonly idContador: string;
+}
+
+/** A linha abaixo do campo: a dica à esquerda e o contador à direita. */
+function Orientacao({ dica, idDica, contador, idContador }: PropriedadesOrientacao) {
+  if (!dica && !contador) {
+    return null;
+  }
+  return (
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-texto-suave">
+      {dica && <p id={idDica}>{dica}</p>}
+      {contador && (
+        <p id={idContador} className="ml-auto tabular-nums">
+          {contador}
         </p>
       )}
     </div>

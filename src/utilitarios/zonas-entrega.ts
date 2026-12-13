@@ -14,8 +14,9 @@ import { centavosDaMascara } from "./mascaras";
 
 /*
  * Zonas de entrega (RF11) na tela do painel. A taxa é digitada em reais e vai em centavos.
- * Cidade e bairro vão como foram digitados e voltam como a API os guardou: a tela não
- * normaliza nem compara nomes (quem decide se duas zonas são iguais é a API).
+ * Cidade e bairro vêm da consulta de CEP, a mesma do checkout, para o nome cadastrado ser o
+ * do endereço do cliente; só quando ela não os traz são digitados. A tela não normaliza nem
+ * compara nomes (quem decide se duas zonas são iguais é a API).
  */
 
 export type TextosZona = Record<keyof SalvarZonaEntregaEntrada, string>;
@@ -46,6 +47,20 @@ export const esquemaFormularioZona = salvarZonaEntregaEntradaSchema.extend({
     .number({ error: "Informe a taxa. Digite 0 para entrega grátis." })
     .pipe(centavosSchema),
 });
+
+/** Com a cidade e o bairro vindos do CEP: sem bairro, o que falta é o CEP, o único campo que o lojista pode mudar. */
+export const esquemaZonaPeloCep = z
+  .object({
+    cidade: z.string(),
+    bairro: z.string(),
+    taxa: esquemaFormularioZona.shape.taxa,
+  })
+  .refine(({ bairro }) => bairro !== "", {
+    path: ["cep"],
+    error: "Informe um CEP do bairro.",
+    // Confere também com a taxa errada: os dois erros aparecem juntos.
+    when: () => true,
+  });
 
 /** Como a zona é chamada na tela e nos botões: o bairro e a cidade, que juntos a identificam. */
 export function nomeDaZona({ bairro, cidade }: ZonaEntrega): string {

@@ -68,7 +68,7 @@ function ZonasDaLoja({ zonas, acoes: { atualizar, recarregar } }: PropriedadesZo
             Novo bairro
           </h2>
           <p className="max-w-prose text-base leading-relaxed text-texto-suave">
-            Escreva a cidade e o bairro como o cliente costuma escrever no endereço.
+            Digite o CEP de qualquer rua do bairro: a cidade e o bairro vêm preenchidos, sem erro de digitação.
           </p>
         </div>
         <FormularioZona
