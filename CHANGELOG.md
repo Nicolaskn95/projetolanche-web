@@ -6,6 +6,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Alterado
+
+- Checkout no modo raio: com o endereço completo, a taxa aparece sozinha, sem mapa nem confirmação. O mapa só abre quando o endereço não é achado com precisão (RF05, RF16).
+- "Usar minha localização" só preenche o endereço, com um aviso para conferir; a taxa sai do endereço, não da posição do aparelho (RF16).
+- O aviso de mensagens pelo WhatsApp só aparece no checkout quando a loja está com o WhatsApp conectado; o link da política de privacidade aparece sempre (RNF09).
+
 ## [1.0.0-rc.6] - 2026-12-12
 
 Sexta candidata à 1.0.0: entrega por raio no painel e no checkout (F82 a F86).

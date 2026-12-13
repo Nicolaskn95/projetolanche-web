@@ -8,17 +8,19 @@ import {
   aplicarLocalizacao,
   avisoDoMapa,
   comEnderecoLembrado,
+  comFalha,
   comPinoMovido,
   comPosicaoDoAparelho,
   enderecoParaLocalizar,
   entregaRaioEscolhida,
   localNoMapa,
+  localPendente,
   estadoRaioInicial,
   foraDoRaio,
   paraOutroEnderecoRaio,
   semearDoBairro,
+  semLocal,
   taxaDoRaio,
-  ZOOM_PERTO,
   ZOOM_REGIAO,
   type EstadoRaio,
 } from '@/checkout/entrega-raio';
@@ -27,6 +29,8 @@ import type { EnderecoLembrado } from '@/checkout/registro-cliente';
 import { enderecoDaSe, pontoLojaDeTeste } from '../apoio/entregas';
 
 const outroPonto = { latitude: -23.5614, longitude: -46.6558 };
+
+const AVISO_CONFERIR = 'Confira o endereço, principalmente a rua e o número: a localização do aparelho é aproximada.';
 
 const completo: EstadoRaio = {
   ...estadoRaioInicial(0),
@@ -60,13 +64,13 @@ describe('estado inicial do modo raio', () => {
 });
 
 describe('comEnderecoLembrado (p13)', () => {
-  it('com ponto guardado, o pino abre nele já para confirmar a taxa de novo', () => {
+  it('com ponto guardado, a taxa é recalculada por ele, sem mapa', () => {
     const estado = comEnderecoLembrado(estadoRaioInicial(1), { ...lembrado, pontoEntrega: pontoLojaDeTeste }, 0);
 
     expect(estado).toMatchObject({
       origem: 0,
       pino: { coordenadas: pontoLojaDeTeste, origem: 'guardado' },
-      vista: { centro: pontoLojaDeTeste, zoom: ZOOM_PERTO },
+      vista: null,
       calculo: { etapa: 'calculando' },
     });
   });
@@ -114,22 +118,31 @@ describe('aplicarCepRaio (p2, S6-7)', () => {
 });
 
 describe('pino e vista (p6)', () => {
-  it('encontrado abre de perto e aproximado abre na região, os dois sem taxa', () => {
+  const achado = { situacao: 'encontrado', coordenadas: pontoLojaDeTeste } as const;
+  const perto = { situacao: 'aproximado', coordenadas: pontoLojaDeTeste } as const;
+
+  it('encontrado já vai calcular a taxa, sem mapa; aproximado abre o mapa na região, sem taxa (R6-9)', () => {
     const calculado = { ...completo, calculo: { etapa: 'atendido', taxa: 500 } } as const;
 
-    expect(aplicarLocalizacao(calculado, { situacao: 'encontrado', coordenadas: pontoLojaDeTeste })).toMatchObject({
+    expect(aplicarLocalizacao(calculado, achado)).toMatchObject({
       pino: { coordenadas: pontoLojaDeTeste, origem: 'encontrado' },
-      vista: { centro: pontoLojaDeTeste, zoom: ZOOM_PERTO },
-      calculo: { etapa: 'nenhum' },
+      vista: null,
+      calculo: { etapa: 'calculando' },
     });
-    expect(aplicarLocalizacao(completo, { situacao: 'aproximado', coordenadas: pontoLojaDeTeste })).toMatchObject({
+    expect(aplicarLocalizacao(calculado, perto)).toMatchObject({
       pino: { origem: 'aproximado' },
-      vista: { zoom: ZOOM_REGIAO },
+      vista: { centro: pontoLojaDeTeste, zoom: ZOOM_REGIAO },
+      calculo: { etapa: 'nenhum' },
     });
   });
 
+  it('localizado o endereço, só o pedido de conferir a localização do aparelho continua na tela', () => {
+    expect(aplicarLocalizacao({ ...completo, aviso: AVISO_CONFERIR }, achado).aviso).toBe(AVISO_CONFERIR);
+    expect(aplicarLocalizacao({ ...completo, aviso: 'Não achamos este CEP.' }, achado).aviso).toBeNull();
+  });
+
   it('arrastar guarda o pino novo, tira a taxa e não muda a vista', () => {
-    const confirmado = { ...aplicarLocalizacao(completo, { situacao: 'encontrado', coordenadas: pontoLojaDeTeste }), calculo: { etapa: 'atendido', taxa: 500 } } as const;
+    const confirmado = { ...aplicarLocalizacao(completo, perto), calculo: { etapa: 'atendido', taxa: 500 } } as const;
     const movido = comPinoMovido(confirmado, outroPonto);
 
     expect(movido.pino).toEqual({ coordenadas: outroPonto, origem: 'movido' });
@@ -137,45 +150,71 @@ describe('pino e vista (p6)', () => {
     expect(movido.vista).toBe(confirmado.vista);
   });
 
-  it('o aviso sobre o mapa depende de onde o pino veio e some depois de confirmar', () => {
-    const achado = aplicarLocalizacao(completo, { situacao: 'encontrado', coordenadas: pontoLojaDeTeste });
-    const perto = aplicarLocalizacao(completo, { situacao: 'aproximado', coordenadas: pontoLojaDeTeste });
+  it('o aviso sobre o mapa pede para marcar o local, depois para conferir, e some depois de confirmar', () => {
+    const impreciso = aplicarLocalizacao(completo, perto);
+    const movido = comPinoMovido(impreciso, outroPonto);
 
     expect(avisoDoMapa(completo)).toBeUndefined();
-    expect(avisoDoMapa(achado)).toBe('Confira se o pino está no local da entrega.');
-    expect(avisoDoMapa(comPinoMovido(perto, outroPonto))).toBe('Confira se o pino está no local da entrega.');
-    expect(avisoDoMapa(perto)).toBe('Não achamos o endereço exato no mapa. Toque no local da entrega ou arraste o pino até ele.');
-    expect(avisoDoMapa({ ...achado, calculo: { etapa: 'atendido', taxa: 0 } })).toBeUndefined();
-    expect(avisoDoMapa({ ...achado, calculo: { etapa: 'calculando' } })).toBeUndefined();
+    expect(avisoDoMapa(impreciso)).toBe('Não achamos o endereço exato no mapa. Toque no local da entrega ou arraste o pino até ele.');
+    expect(avisoDoMapa(movido)).toBe('Confira se o pino está no local da entrega.');
+    expect(avisoDoMapa({ ...movido, calculo: { etapa: 'atendido', taxa: 0 } })).toBeUndefined();
+    expect(avisoDoMapa({ ...movido, calculo: { etapa: 'calculando' } })).toBeUndefined();
+  });
+
+  it('mudar o endereço tira o ponto, o mapa e a taxa, e para de localizar o anterior', () => {
+    const localizando = { ...comPinoMovido(aplicarLocalizacao(completo, perto), outroPonto), trabalho: 'localizando' } as const;
+
+    expect(semLocal(localizando)).toEqual({ ...completo, trabalho: 'ocioso' });
+    expect(semLocal({ ...completo, trabalho: 'cep' }).trabalho).toBe('cep');
   });
 });
 
-describe('posição do aparelho (p5)', () => {
-  it('põe o pino nas coordenadas, sem taxa, e começa a buscar o endereço', () => {
-    expect(comPosicaoDoAparelho({ ...completo, calculo: { etapa: 'atendido', taxa: 1 }, aviso: 'x' }, outroPonto)).toMatchObject({
-      origem: 'outro',
-      pino: { coordenadas: outroPonto, origem: 'aparelho' },
-      vista: { centro: outroPonto, zoom: ZOOM_PERTO },
-      calculo: { etapa: 'nenhum' },
-      trabalho: 'localizacao',
-      aviso: null,
-    });
+describe('localPendente (R6-9)', () => {
+  it('só o endereço completo e ainda sem ponto espera ser localizado; cada endereço tem a sua chave', () => {
+    const pendente = localPendente(completo);
+
+    expect(pendente).toContain('Praça da Sé');
+    expect(localPendente({ ...completo, campos: { ...completo.campos, numero: '11' } })).not.toBe(pendente);
+    expect(localPendente({ ...completo, campos: { ...completo.campos, complemento: 'Fundos' } })).toBe(pendente);
+    expect(localPendente({ ...completo, campos: { ...completo.campos, numero: '' } })).toBeNull();
+    expect(localPendente({ ...completo, pino: { coordenadas: outroPonto, origem: 'aproximado' } })).toBeNull();
   });
 
-  it('o endereço achado preenche só o que veio e mantém o pino', () => {
-    const noAparelho = comPosicaoDoAparelho(estadoRaioInicial(0), outroPonto);
-    const estado = aplicarEnderecoDoAparelho(noAparelho, { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: '10' } });
+  it.each([
+    ['cep', true],
+    ['localizacao', true],
+    ['localizando', false],
+    ['ocioso', false],
+  ] as const)('com o trabalho "%s", esperar o preenchimento: %s', (trabalho, espera) => {
+    expect(localPendente({ ...completo, trabalho }) === null).toBe(espera);
+  });
 
-    expect(estado).toMatchObject({ trabalho: 'ocioso', cep: '01001000', campos: { logradouro: 'Praça da Sé', numero: '10' }, lugar: { bairro: 'Sé', cidade: 'São Paulo', uf: 'SP' } });
-    expect(estado.pino).toBe(noAparelho.pino);
-    expect(estado.calculo).toEqual({ etapa: 'nenhum' });
+  it('a falha não muda a chave: não fica tentando sozinho', () => {
+    const falhou = comFalha({ ...completo, trabalho: 'localizando' }, 'Sem resposta.');
+
+    expect(falhou).toEqual({ ...completo, calculo: { etapa: 'falha', mensagem: 'Sem resposta.' } });
+    expect(localPendente(falhou)).toBe(localPendente(completo));
+  });
+});
+
+describe('posição do aparelho (p5, R6-9)', () => {
+  it('não vira ponto de entrega: tira o ponto e a taxa de antes e começa a buscar o endereço', () => {
+    const antes: EstadoRaio = { ...completo, origem: 0, pino: { coordenadas: outroPonto, origem: 'guardado' }, calculo: { etapa: 'atendido', taxa: 1 }, aviso: 'x' };
+
+    expect(comPosicaoDoAparelho(antes)).toEqual({ ...completo, origem: 'outro', trabalho: 'localizacao' });
+  });
+
+  it('o endereço achado preenche o que veio e pede para conferir', () => {
+    const estado = aplicarEnderecoDoAparelho(comPosicaoDoAparelho(estadoRaioInicial(0)), { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: '10' } });
+
+    expect(estado).toEqual({ ...completo, aviso: AVISO_CONFERIR });
   });
 
   it('campo que o serviço não devolveu (nulo) fica como estava', () => {
     const nulos = { cep: null, logradouro: null, numero: null, bairro: null, cidade: null, uf: null };
     const estado = aplicarEnderecoDoAparelho({ ...completo, trabalho: 'localizacao' }, { situacao: 'encontrado', endereco: nulos });
 
-    expect(estado).toEqual({ ...completo, trabalho: 'ocioso' });
+    expect(estado).toEqual({ ...completo, aviso: AVISO_CONFERIR });
   });
 
   it('nada achado: avisa e mantém tudo', () => {
@@ -240,7 +279,7 @@ describe('endereço para localizar e entrega escolhida', () => {
     ['sem taxa (ainda não confirmado)', { ...confirmado, calculo: { etapa: 'nenhum' } }],
     ['fora do raio', { ...confirmado, calculo: foraDoRaio('Fora.') }],
   ] as const)('%s: não há entrega', (_caso, estado) => {
-    expect(entregaRaioEscolhida(estado)).toEqual({ sucesso: false, erros: { campos: {}, geral: 'Confirme o local da entrega no mapa.' } });
+    expect(entregaRaioEscolhida(estado)).toEqual({ sucesso: false, erros: { campos: {}, geral: 'Informe o endereço para ver a taxa de entrega.' } });
   });
 
   it('texto fora do contrato: devolve o que falta por campo', () => {
@@ -303,7 +342,7 @@ describe('texto vazio vindo do serviço não apaga o que o cliente digitou', () 
 });
 
 describe('localNoMapa', () => {
-  const pino = { coordenadas: pontoLojaDeTeste, origem: 'encontrado' } as const;
+  const pino = { coordenadas: pontoLojaDeTeste, origem: 'aproximado' } as const;
   const vista = { centro: pontoLojaDeTeste, zoom: 17 };
 
   it('só há o que desenhar com o pino e a vista', () => {

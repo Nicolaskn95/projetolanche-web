@@ -1,8 +1,8 @@
 'use client';
 
-import { avisoDoMapa, enderecoParaLocalizar, localNoMapa, podeConfirmarLocal, type EstadoRaio } from '@/checkout/entrega-raio';
+import { avisoDoMapa, localNoMapa, localPendente, podeConfirmarLocal, type EstadoRaio } from '@/checkout/entrega-raio';
 import type { EnderecoLembrado } from '@/checkout/registro-cliente';
-import type { EntregaRaio } from '@/checkout/use-entrega-raio';
+import { useLocalizarSozinho, type EntregaRaio } from '@/checkout/use-entrega-raio';
 import { CampoCep } from '@/componentes/base/campo-mascarado';
 import { CampoNumeroEndereco } from '@/componentes/base/campo-numero-endereco';
 import { CampoSelecao } from '@/componentes/base/campo-selecao';
@@ -25,10 +25,11 @@ interface PropriedadesEnderecoRaio {
 
 /**
  * O endereço do Delivery no modo raio (RF16; p2, p5, p6): o texto para o entregador, com CEP, a localização do
- * aparelho se o cliente quiser, e o pino que ele confirma no mapa. A taxa só aparece depois de "Confirmar local".
+ * aparelho se o cliente quiser, e a taxa assim que o endereço é achado. O mapa só aparece se ele for impreciso (R6-9).
  */
 export function EnderecoRaio({ raio, enderecos, erros, aoRetirar }: PropriedadesEnderecoRaio) {
   const { estado } = raio;
+  useLocalizarSozinho(raio);
   return (
     <div className="flex flex-col gap-4">
       {enderecos.length > 0 && <EnderecosLembrados enderecos={enderecos} origem={estado.origem} aoEscolher={raio.escolherOrigem} />}
@@ -62,12 +63,7 @@ function UsarLocalizacao({ raio }: { readonly raio: EntregaRaio }) {
 
 function AvisoDoPreenchimento({ estado }: { readonly estado: EstadoRaio }) {
   if (estado.trabalho === 'cep') {
-    return (
-      <p role="status" className="flex items-center gap-2 text-sm text-texto-suave">
-        <Girador />
-        Buscando o endereço do CEP…
-      </p>
-    );
+    return <Espera texto="Buscando o endereço do CEP…" />;
   }
   return estado.aviso === null ? null : (
     <p role="status" className={`${ESTILO_QUADRO} border-alerta/40 bg-alerta-fundo font-medium text-alerta`}>
@@ -148,27 +144,13 @@ function CamposDoEnderecoRaio({ raio, erros }: { readonly raio: EntregaRaio; rea
   );
 }
 
-/** O mapa com o pino e o que falta para a taxa existir: confirmar o local (p6). */
+/** A taxa do endereço e, só quando ele é impreciso, o mapa para o cliente marcar o local (p6, R6-9). */
 function LocalDaEntrega({ raio, aoRetirar }: { readonly raio: EntregaRaio; readonly aoRetirar: () => void }) {
   const { estado } = raio;
-  const localizando = estado.trabalho === 'localizando';
   const local = localNoMapa(estado);
   return (
     <section aria-label="Local da entrega" className="flex flex-col gap-4">
-      <button
-        type="button"
-        disabled={localizando || enderecoParaLocalizar(estado) === null}
-        onClick={raio.localizar}
-        className={`${ESTILO_ACAO_SECUNDARIA_LOJA} gap-2 self-start disabled:cursor-not-allowed disabled:opacity-60`}
-      >
-        {localizando && <Girador />}
-        {localizando ? 'Localizando…' : 'Localizar no mapa'}
-      </button>
-      {local === null ? (
-        <p className="text-sm leading-relaxed text-texto-suave">
-          Preencha o endereço e toque em &quot;Localizar no mapa&quot;, ou use a sua localização, para marcar o local da entrega.
-        </p>
-      ) : (
+      {local !== null && (
         <Mapa
           rotulo="Mapa do local da entrega"
           rotuloPino="Pino do local da entrega"
@@ -185,20 +167,49 @@ function LocalDaEntrega({ raio, aoRetirar }: { readonly raio: EntregaRaio; reado
   );
 }
 
+function Espera({ texto }: { readonly texto: string }) {
+  return (
+    <p role="status" className="flex items-center gap-2 text-sm text-texto-suave">
+      <Girador />
+      {texto}
+    </p>
+  );
+}
+
+const CALCULANDO = 'Calculando a taxa de entrega…';
+
+/** Ainda sem taxa: o endereço está sendo digitado, localizado ou espera o cliente marcar o local no mapa. */
+function SemTaxa({ raio, aoRetirar }: { readonly raio: EntregaRaio; readonly aoRetirar: () => void }) {
+  const { estado } = raio;
+  if (localPendente(estado) !== null) {
+    return <Espera texto={CALCULANDO} />;
+  }
+  if (localNoMapa(estado) === null) {
+    return <p className="text-sm leading-relaxed text-texto-suave">Preencha o endereço completo, com o número, para ver a taxa de entrega.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {podeConfirmarLocal(estado) && (
+        <button type="button" onClick={raio.confirmar} className={`${ESTILO_ACAO_LOJA} self-stretch md:self-start`}>
+          Confirmar local
+        </button>
+      )}
+      <OfertaRetirada papel="status" aoRetirar={aoRetirar}>
+        Para receber em casa, marque e confirme o local da entrega no mapa. Se preferir, retire o pedido na loja.
+      </OfertaRetirada>
+    </div>
+  );
+}
+
 function SituacaoDoLocal({ raio, aoRetirar }: { readonly raio: EntregaRaio; readonly aoRetirar: () => void }) {
   const { calculo } = raio.estado;
   switch (calculo.etapa) {
     case 'calculando':
-      return (
-        <p role="status" className="flex items-center gap-2 text-sm text-texto-suave">
-          <Girador />
-          Calculando a taxa de entrega…
-        </p>
-      );
+      return <Espera texto={CALCULANDO} />;
     case 'atendido':
       return (
         <p role="status" className={`${ESTILO_QUADRO} border-borda bg-superficie`}>
-          <span className="font-semibold">Local confirmado.</span>
+          <span className="font-semibold">{localNoMapa(raio.estado) === null ? 'Entregamos neste endereço.' : 'Local confirmado.'}</span>
           <span className="text-texto-suave">Taxa de entrega: {textoDaTaxa(calculo.taxa)}</span>
         </p>
       );
@@ -212,23 +223,12 @@ function SituacaoDoLocal({ raio, aoRetirar }: { readonly raio: EntregaRaio; read
       return (
         <div role="alert" className={`${ESTILO_QUADRO} border-erro/40 bg-erro-fundo text-erro`}>
           <p className="font-medium">{calculo.mensagem}</p>
-          <button type="button" onClick={raio.confirmar} className={`${ESTILO_ACAO_SECUNDARIA_LOJA} self-start`}>
+          <button type="button" onClick={raio.tentarDeNovo} className={`${ESTILO_ACAO_SECUNDARIA_LOJA} self-start`}>
             Tentar de novo
           </button>
         </div>
       );
     default:
-      return (
-        <div className="flex flex-col gap-3">
-          {podeConfirmarLocal(raio.estado) && (
-            <button type="button" onClick={raio.confirmar} className={`${ESTILO_ACAO_LOJA} self-stretch md:self-start`}>
-              Confirmar local
-            </button>
-          )}
-          <OfertaRetirada papel="status" aoRetirar={aoRetirar}>
-            Para receber em casa, marque e confirme o local da entrega no mapa. Se preferir, retire o pedido na loja.
-          </OfertaRetirada>
-        </div>
-      );
+      return <SemTaxa raio={raio} aoRetirar={aoRetirar} />;
   }
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { cepSchema, type Coordenadas } from '@/contratos';
 import {
@@ -18,19 +18,22 @@ import {
   aplicarLocalizacao,
   AVISO_SEM_LOCALIZACAO,
   comEnderecoLembrado,
+  comFalha,
   comOutroCep,
   comPinoMovido,
   comPosicaoDoAparelho,
   enderecoParaLocalizar,
   estadoRaioInicial,
   foraDoRaio,
+  localPendente,
   mudaOLocal,
   paraOutroEnderecoRaio,
   semearDoBairro,
-  semLocalConfirmado,
+  semLocal,
   type EstadoRaio,
   type LugarRaio,
 } from './entrega-raio';
+import { ESPERA_PARA_LOCALIZAR_MS } from './espera-para-localizar';
 import { posicaoDoAparelho } from './posicao-do-aparelho';
 import { avisarModoDiferente } from './use-entrega';
 import type { EnderecoLembrado } from './registro-cliente';
@@ -91,12 +94,12 @@ function useCalculo(slug: string, { disparar }: Operacoes, setEstado: DefinirEst
       'calculo',
       calcularEntregaRaio(slug, ponto),
       (calculo) => (atual) => aplicarCalculo(atual, calculo),
-      (erro) => (atual) => (silencioso ? atual : { ...atual, calculo: { etapa: 'falha', mensagem: mensagemDoErro(erro) } }),
+      (erro) => (atual) => (silencioso ? atual : comFalha(atual, mensagemDoErro(erro))),
     );
   };
 }
 
-/** "Usar minha localização" (p5): o pino no aparelho e o endereço dele para preencher; nunca confirma sozinho. */
+/** "Usar minha localização" (p5): só preenche o endereço, que o cliente confere; a posição não vira o ponto de entrega. */
 function useLocalizacaoDoAparelho(slug: string, { iniciar, disparar }: Operacoes, setEstado: DefinirEstado) {
   return function usarLocalizacao() {
     const vale = iniciar('aparelho');
@@ -105,7 +108,8 @@ function useLocalizacaoDoAparelho(slug: string, { iniciar, disparar }: Operacoes
       (coordenadas) => {
         if (vale()) {
           iniciar('localizar');
-          setEstado((atual) => comPosicaoDoAparelho(atual, coordenadas));
+          iniciar('calculo');
+          setEstado(comPosicaoDoAparelho);
           disparar('aparelho', obterEnderecoPorLocalizacao(slug, coordenadas), (achado) => (atual) => aplicarEnderecoDoAparelho(atual, achado), comAviso);
         }
       },
@@ -116,7 +120,7 @@ function useLocalizacaoDoAparelho(slug: string, { iniciar, disparar }: Operacoes
 
 /** O endereço em texto: o CEP, que preenche o resto, e os campos. Mudar o local derruba o que valia para o anterior (S6-7). */
 function useTextoDoEndereco(slug: string, { iniciar, disparar }: Operacoes, setEstado: DefinirEstado) {
-  /** A resposta atrasada do pino ou da taxa do endereço anterior não vale para o novo (S6-7). */
+  /** A resposta atrasada do ponto ou da taxa do endereço anterior não vale para o novo (S6-7). */
   function descartarLocal() {
     iniciar('localizar');
     iniciar('calculo');
@@ -141,18 +145,34 @@ function useTextoDoEndereco(slug: string, { iniciar, disparar }: Operacoes, setE
       if (outroLocal) {
         descartarLocal();
       }
-      setEstado((atual) => ({ ...(outroLocal ? semLocalConfirmado(atual) : atual), campos: { ...atual.campos, [nome]: valor } }));
+      setEstado((atual) => ({ ...(outroLocal ? semLocal(atual) : atual), campos: { ...atual.campos, [nome]: valor } }));
     },
     mudarLugar(nome: keyof LugarRaio, valor: string) {
       descartarLocal();
-      setEstado((atual) => ({ ...semLocalConfirmado(atual), lugar: { ...atual.lugar, [nome]: valor } }));
+      setEstado((atual) => ({ ...semLocal(atual), lugar: { ...atual.lugar, [nome]: valor } }));
     },
   };
 }
 
 /**
- * A entrega por raio do checkout (RF05, RF16, RF20): o endereço em texto, o pino, a posição do aparelho e a taxa
- * da faixa.
+ * Localiza sozinho o endereço completo quando o cliente para de digitar; cada endereço, uma vez só (R6-9). Só na tela
+ * do endereço: quem trocou para a Retirada não gasta a cota do serviço de mapas.
+ */
+export function useLocalizarSozinho(raio: Pick<EntregaRaio, 'estado' | 'localizar'>) {
+  const pendente = localPendente(raio.estado);
+  const aoParar = useEffectEvent(raio.localizar);
+  useEffect(() => {
+    if (pendente === null) {
+      return undefined;
+    }
+    const espera = setTimeout(() => aoParar(), ESPERA_PARA_LOCALIZAR_MS);
+    return () => clearTimeout(espera);
+  }, [pendente]);
+}
+
+/**
+ * A entrega por raio do checkout (RF05, RF16, RF20): o endereço em texto, o ponto dele (com mapa só quando
+ * impreciso, R6-9), a posição do aparelho e a taxa da faixa.
  */
 export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrado[], aoModoDiferente: () => void) {
   const [estado, setEstado] = useState(() => estadoRaioInicial(enderecos.length));
@@ -162,13 +182,23 @@ export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrad
   const usarLocalizacao = useLocalizacaoDoAparelho(slug, operacoes, setEstado);
   const texto = useTextoDoEndereco(slug, operacoes, setEstado);
 
-  function localizarDe(de: EstadoRaio) {
-    const endereco = enderecoParaLocalizar(de);
+  function localizar() {
+    const endereco = enderecoParaLocalizar(estado);
     if (endereco === null) {
       return;
     }
-    setEstado((atual) => ({ ...atual, trabalho: 'localizando', aviso: null }));
-    disparar('localizar', localizarEnderecoEntrega(slug, endereco), (achado) => (atual) => aplicarLocalizacao(atual, achado), comAviso);
+    setEstado((atual) => ({ ...atual, trabalho: 'localizando', calculo: { etapa: 'nenhum' } }));
+    disparar(
+      'localizar',
+      localizarEnderecoEntrega(slug, endereco),
+      (achado) => {
+        if (achado.situacao === 'encontrado') {
+          calcular(achado.coordenadas, false);
+        }
+        return (atual) => aplicarLocalizacao(atual, achado);
+      },
+      (erro) => (atual) => comFalha(atual, mensagemDoErro(erro)),
+    );
   }
 
   function escolherOrigem(origem: number | 'outro') {
@@ -178,16 +208,13 @@ export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrad
       setEstado(paraOutroEnderecoRaio());
       return;
     }
-    const proximo = comEnderecoLembrado(estado, lembrado, Number(origem));
-    setEstado(proximo);
-    if (lembrado.pontoEntrega === undefined) {
-      localizarDe(proximo);
-    } else {
+    setEstado(comEnderecoLembrado(estado, lembrado, Number(origem)));
+    if (lembrado.pontoEntrega !== undefined) {
       calcular(lembrado.pontoEntrega, false);
     }
   }
 
-  /** Calcula a taxa pelo pino de agora (se houver): "Confirmar local" (p6) e, em silêncio, a conferência da p23. */
+  /** Calcula a taxa pelo ponto de agora (se houver): "Confirmar local" (p6) e, em silêncio, a conferência da p23. */
   function calcularDoPino(silencioso: boolean) {
     if (estado.pino !== null) {
       calcular(estado.pino.coordenadas, silencioso);
@@ -199,13 +226,15 @@ export function useEntregaRaio(slug: string, enderecos: readonly EnderecoLembrad
     escolherOrigem,
     ...texto,
     usarLocalizacao,
-    localizar: () => localizarDe(estado),
+    localizar,
     moverPino(coordenadas: Coordenadas) {
       iniciar('calculo');
       setEstado((atual) => comPinoMovido(atual, coordenadas));
     },
-    /** "Confirmar local": só então a taxa é calculada (p6). */
+    /** "Confirmar local" do endereço impreciso: só então a taxa é calculada (p6). */
     confirmar: () => calcularDoPino(false),
+    /** Depois de uma falha: sem ponto, localiza de novo; com ponto, só calcula. */
+    tentarDeNovo: () => (estado.pino === null ? localizar() : calcularDoPino(false)),
     /** A taxa mudou (TAXA_ENTREGA_ALTERADA, p23): calcula de novo pelo mesmo ponto. */
     recalcular: () => calcularDoPino(true),
     /** O servidor recusou o endereço por estar fora do raio (ENDERECO_FORA_DO_RAIO): só a Retirada fica. */

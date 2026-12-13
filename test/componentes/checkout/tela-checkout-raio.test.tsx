@@ -1,8 +1,9 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, configure, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { linhaDoItem, novoCarrinho } from '@/carrinho/carrinho';
+import { ESPERA_PARA_LOCALIZAR_MS } from '@/checkout/espera-para-localizar';
 import { TelaCheckout } from '@/componentes/checkout/tela-checkout';
 import type { Coordenadas, LojaPublica } from '@/contratos';
 
@@ -17,11 +18,17 @@ import { pedidoCriado } from '../../apoio/pedidos';
 
 vi.mock('next/navigation', async () => (await import('../../apoio/navegacao')).moduloNavegacaoSimulado);
 
-/* Checkout no modo raio: endereço, pino, "Usar minha localização" e taxa da faixa (F85; RF05, RF16, RF20). */
+/*
+ * Checkout no modo raio (F85; RF05, RF16, RF20; R6-9): o endereço completo é localizado sozinho; achado com precisão,
+ * a taxa sai sem mapa; impreciso, o cliente marca o local no mapa.
+ */
+
+// O endereço só é localizado depois de o cliente parar de digitar (ESPERA_PARA_LOCALIZAR_MS).
+configure({ asyncUtilTimeout: 4000 });
 
 const CHAVE = '3b241101-e2bb-4255-8caf-4136c566a962';
 const SLUG = 'lanche-do-ze';
-const AVISO_ACHADO = 'Confira se o pino está no local da entrega.';
+const AVISO_MOVIDO = 'Confira se o pino está no local da entrega.';
 const AVISO_APROXIMADO = 'Não achamos o endereço exato no mapa. Toque no local da entrega ou arraste o pino até ele.';
 
 type Usuario = ReturnType<typeof userEvent.setup>;
@@ -53,6 +60,10 @@ function abrirCheckout(loja: Partial<LojaPublica> = {}) {
   return { usuario, tela };
 }
 
+const AVISO_CONFERIR = 'Confira o endereço, principalmente a rua e o número: a localização do aparelho é aproximada.';
+const SEM_ENDERECO = 'Preencha o endereço completo, com o número, para ver a taxa de entrega.';
+const ENTREGAMOS = 'Entregamos neste endereço.';
+
 const botao = (nome: string) => screen.getByRole('button', { name: nome });
 const caminhoDaChamada = (fetchSimulado: FetchSimulado, indice: number) => new URL(chamadaFeita(fetchSimulado, indice).url).pathname.replace(`/api/publico/lojas/${SLUG}/entrega/raio`, '');
 const corpoDaChamada = (fetchSimulado: FetchSimulado, indice: number) => JSON.parse(String(chamadaFeita(fetchSimulado, indice).opcoes.body)) as Record<string, unknown>;
@@ -74,27 +85,38 @@ async function preencherEndereco(usuario: Usuario) {
   await usuario.type(screen.getByLabelText('Número'), '10');
 }
 
-async function localizar(usuario: Usuario) {
-  await usuario.click(botao('Localizar no mapa'));
-  await screen.findByTestId('pino');
-}
-
 async function confirmarLocal(usuario: Usuario) {
   await usuario.click(botao('Confirmar local'));
 }
 
-/** Do início até o pino confirmado e a taxa na tela. */
-async function ateOLocalConfirmado(usuario: Usuario) {
+async function ateOEndereco(usuario: Usuario) {
   await identificar(usuario);
   await escolherDelivery(usuario);
   await preencherEndereco(usuario);
-  await localizar(usuario);
+}
+
+/** Do início até a taxa na tela, com o endereço achado com precisão. */
+async function ateATaxa(usuario: Usuario) {
+  await ateOEndereco(usuario);
+  await screen.findByText(ENTREGAMOS);
+}
+
+/** Do início até o mapa aberto, com o endereço impreciso. */
+async function ateOMapa(usuario: Usuario) {
+  await ateOEndereco(usuario);
+  await screen.findByTestId('pino');
+}
+
+/** Do início até o local marcado e confirmado no mapa. */
+async function ateOLocalConfirmado(usuario: Usuario) {
+  await ateOMapa(usuario);
+  await usuario.click(botao('Tocar no mapa'));
   await confirmarLocal(usuario);
   await screen.findByText('Local confirmado.');
 }
 
 async function ateOPagamento(usuario: Usuario) {
-  await ateOLocalConfirmado(usuario);
+  await ateATaxa(usuario);
   await usuario.click(botao('Continuar'));
   await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
 }
@@ -197,139 +219,60 @@ describe('checkout no modo raio: endereço pelo CEP (RF16, p2, S6-7)', () => {
   });
 });
 
-describe('checkout no modo raio: pino e confirmação do local (p6, p19)', () => {
+describe('checkout no modo raio: endereço achado com precisão, sem mapa (R6-9)', () => {
   beforeEach(() => {
     configurarBaseApi();
     guardarCarrinho();
     mapaRenderizado.atual = null;
   });
 
-  it('antes de localizar não há mapa nem "Confirmar local", e a Retirada é oferecida', async () => {
-    simularRespostasApi([200, cepDaSe]);
+  it('com o endereço incompleto pede o que falta, sem mapa, sem taxa e sem chamar o serviço', async () => {
+    const fetchSimulado = simularRespostasApi();
     const { usuario } = abrirCheckout();
     await identificar(usuario);
     await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
 
+    expect(screen.getByText(SEM_ENDERECO)).toBeVisible();
     expect(screen.queryByRole('group', { name: 'Mapa do local da entrega' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Confirmar local' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
-    await usuario.click(botao('Retirar na loja'));
-    expect(screen.getByRole('radio', { name: /Retirada no local/u })).toBeChecked();
+    expect(fetchSimulado).not.toHaveBeenCalled();
   });
 
-  it('"Localizar no mapa" fica desabilitado com o endereço incompleto', async () => {
-    simularRespostasApi();
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-
-    expect(botao('Localizar no mapa')).toBeDisabled();
-  });
-
-  it('endereço encontrado: o pino abre nele, com o aviso de conferir', async () => {
-    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-
-    expect(screen.getByText(AVISO_ACHADO)).toBeVisible();
-    expect(screen.getByTestId('pino')).toHaveTextContent(`${pontoLojaDeTeste.latitude},${pontoLojaDeTeste.longitude}`);
-    expect(mapaRenderizado.atual?.pino?.arrastavel).toBe(true);
-    expect(caminhoDaChamada(fetchSimulado, 1)).toBe('/localizacao');
-    expect(corpoDaChamada(fetchSimulado, 1)).toEqual({
-      endereco: { cep: '01001000', logradouro: 'Praça da Sé', numero: '10', bairro: 'Sé', cidade: 'São Paulo', uf: 'SP' },
-    });
-  });
-
-  it('endereço aproximado: avisa para arrastar o pino até o local', async () => {
-    simularRespostasApi([200, cepDaSe], [200, aproximado]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-
-    expect(screen.getByText(AVISO_APROXIMADO)).toBeVisible();
-  });
-
-  it('endereço aproximado só se confirma depois de o cliente levar o pino: ele pode ter aberto na própria loja (p6)', async () => {
-    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, aproximado], [200, atendido(700)]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-    expect(screen.queryByRole('button', { name: 'Confirmar local' })).toBeNull();
-
-    await usuario.click(botao('Tocar no mapa'));
-    await confirmarLocal(usuario);
-
-    expect(await screen.findByText('Local confirmado.')).toBeVisible();
-    expect(corpoDaChamada(fetchSimulado, 2)).toEqual({ pontoEntrega: PONTO_SOLTO_NO_TESTE });
-  });
-
-  it('confirmado o local, um toque no mapa não mexe no pino; arrastar, sim', async () => {
-    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-    expect(botao('Tocar no mapa')).toBeVisible();
-    await confirmarLocal(usuario);
-    await screen.findByText('Local confirmado.');
-
-    expect(screen.queryByRole('button', { name: 'Tocar no mapa' })).toBeNull();
-    expect(botao('Soltar o pino')).toBeVisible();
-  });
-
-  it('falha ao localizar: mostra a mensagem e o botão serve para tentar de novo', async () => {
-    simularRespostasApi([200, cepDaSe], [429, respostaErro('LIMITE_REQUISICOES', 'Muitas tentativas.')], [200, achado]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await usuario.click(botao('Localizar no mapa'));
-
-    expect(await screen.findByText('Muitas tentativas.')).toBeVisible();
-    await localizar(usuario);
-    expect(screen.queryByText('Muitas tentativas.')).toBeNull();
-  });
-
-  it('o Delivery não fecha sem "Confirmar local": o pino solto não dá taxa nem "Continuar"', async () => {
-    simularRespostasApi([200, cepDaSe], [200, achado]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-
-    expect(botao('Confirmar local')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
-    expect(screen.getByRole('status', { name: 'Taxa de entrega' })).toHaveTextContent('A calcular');
-  });
-
-  it('confirmado o local, a taxa da faixa vai ao resumo e "Continuar" aparece (p4)', async () => {
+  it('completo o endereço, localiza e calcula sozinho: taxa no resumo e "Continuar", sem mapa nem confirmação (p4)', async () => {
     const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
-    await ateOLocalConfirmado(usuario);
+    await ateATaxa(usuario);
 
     expect(screen.getByText('Taxa de entrega: R$ 7,00')).toBeVisible();
     expect(taxaDoResumo()).toHaveTextContent('R$ 7,00');
     expect(screen.getByRole('status', { name: 'Total' })).toHaveTextContent('R$ 19,00');
     expect(botao('Continuar')).toBeVisible();
+    expect(screen.queryByTestId('pino')).toBeNull();
+    expect(mapaRenderizado.atual).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirmar local' })).toBeNull();
+    expect(caminhoDaChamada(fetchSimulado, 1)).toBe('/localizacao');
+    expect(corpoDaChamada(fetchSimulado, 1)).toEqual({
+      endereco: { cep: '01001000', logradouro: 'Praça da Sé', numero: '10', bairro: 'Sé', cidade: 'São Paulo', uf: 'SP' },
+    });
     expect(caminhoDaChamada(fetchSimulado, 2)).toBe('/calculo');
     expect(corpoDaChamada(fetchSimulado, 2)).toEqual({ pontoEntrega: pontoLojaDeTeste });
-    expect(screen.queryByText(AVISO_ACHADO)).toBeNull();
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+  });
+
+  it('trocar para a Retirada antes de localizar não chama o serviço de mapas', async () => {
+    const fetchSimulado = simularRespostasApi([200, cepDaSe]);
+    const { usuario } = abrirCheckout();
+    await ateOEndereco(usuario);
+    await usuario.click(screen.getByRole('radio', { name: /Retirada no local/u }));
+    await act(() => new Promise((seguir) => setTimeout(seguir, ESPERA_PARA_LOCALIZAR_MS + 200)));
+
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
   });
 
   it('taxa zero da faixa aparece como grátis', async () => {
     simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(0)]);
     const { usuario } = abrirCheckout();
-    await ateOLocalConfirmado(usuario);
+    await ateATaxa(usuario);
 
     expect(screen.getByText('Taxa de entrega: Grátis')).toBeVisible();
   });
@@ -337,11 +280,7 @@ describe('checkout no modo raio: pino e confirmação do local (p6, p19)', () =>
   it('fora do raio: mostra o aviso e a Retirada, sem "Continuar" (RF20)', async () => {
     simularRespostasApi([200, cepDaSe], [200, achado], [200, foraDoRaio]);
     const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-    await confirmarLocal(usuario);
+    await ateOEndereco(usuario);
 
     expect(await screen.findByText('Esta loja não entrega neste local.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
@@ -349,141 +288,193 @@ describe('checkout no modo raio: pino e confirmação do local (p6, p19)', () =>
     expect(screen.getByRole('radio', { name: /Retirada no local/u })).toBeChecked();
   });
 
-  it('falha no cálculo: mostra a mensagem e "Tentar de novo" calcula outra vez', async () => {
-    simularRespostasApi([200, cepDaSe], [200, achado], [503, respostaErro('ERRO_INTERNO', 'Não deu agora.')], [200, atendido(700)]);
+  it('falha ao localizar: mostra a mensagem, não repete sozinho, e "Tentar de novo" localiza outra vez', async () => {
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [429, respostaErro('LIMITE_REQUISICOES', 'Muitas tentativas.')], [200, achado], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-    await confirmarLocal(usuario);
+    await ateOEndereco(usuario);
+
+    expect(await screen.findByText('Muitas tentativas.')).toBeVisible();
+    await act(() => new Promise((seguir) => setTimeout(seguir, ESPERA_PARA_LOCALIZAR_MS + 200)));
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    await usuario.click(botao('Tentar de novo'));
+    expect(await screen.findByText(ENTREGAMOS)).toBeVisible();
+    expect(screen.queryByText('Muitas tentativas.')).toBeNull();
+  });
+
+  it('falha no cálculo: "Tentar de novo" só calcula, sem localizar outra vez', async () => {
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [503, respostaErro('ERRO_INTERNO', 'Não deu agora.')], [200, atendido(700)]);
+    const { usuario } = abrirCheckout();
+    await ateOEndereco(usuario);
 
     expect(await screen.findByText('Não deu agora.')).toBeVisible();
     await usuario.click(botao('Tentar de novo'));
-    expect(await screen.findByText('Local confirmado.')).toBeVisible();
+    expect(await screen.findByText(ENTREGAMOS)).toBeVisible();
+    expect(caminhoDaChamada(fetchSimulado, 3)).toBe('/calculo');
   });
 
-  it('arrastar o pino de novo invalida a taxa até confirmar outra vez (p6)', async () => {
-    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)], [200, atendido(1000)]);
+  it.each(['Rua', 'Número', 'Bairro', 'Cidade'])('mudar %s tira a taxa e calcula de novo para o endereço novo (S6-7)', async (campo) => {
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)], [200, achado], [200, atendido(1000)]);
     const { usuario } = abrirCheckout();
-    await ateOLocalConfirmado(usuario);
-    await usuario.click(botao('Soltar o pino'));
-
-    expect(screen.queryByText('Local confirmado.')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
-    expect(taxaDoResumo()).toHaveTextContent('A calcular');
-    expect(screen.getByTestId('pino')).toHaveTextContent(`${PONTO_SOLTO_NO_TESTE.latitude},${PONTO_SOLTO_NO_TESTE.longitude}`);
-    await confirmarLocal(usuario);
-    expect(await screen.findByText('Taxa de entrega: R$ 10,00')).toBeVisible();
-    expect(corpoDaChamada(fetchSimulado, 3)).toEqual({ pontoEntrega: PONTO_SOLTO_NO_TESTE });
-  });
-
-  it.each(['Rua', 'Número', 'Bairro', 'Cidade'])('mudar %s depois de confirmar invalida a taxa e mantém o pino (S6-7)', async (campo) => {
-    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)], [200, atendido(1000)]);
-    const { usuario } = abrirCheckout();
-    await ateOLocalConfirmado(usuario);
+    await ateATaxa(usuario);
     await usuario.type(screen.getByLabelText(campo), '1');
 
-    expect(screen.queryByText('Local confirmado.')).toBeNull();
+    expect(screen.queryByText(ENTREGAMOS)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
     expect(taxaDoResumo()).toHaveTextContent('A calcular');
-    expect(screen.getByTestId('pino')).toBeVisible();
-    await confirmarLocal(usuario);
     expect(await screen.findByText('Taxa de entrega: R$ 10,00')).toBeVisible();
+    expect(caminhoDaChamada(fetchSimulado, 3)).toBe('/localizacao');
   });
 
-  it('mudar o CEP depois de confirmar tira o pino e a taxa até localizar de novo (S6-7)', async () => {
+  it('mudar o CEP tira a taxa até haver outro CEP completo (S6-7)', async () => {
     simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
-    await ateOLocalConfirmado(usuario);
+    await ateATaxa(usuario);
     await usuario.type(screen.getByLabelText('CEP'), '{Backspace}');
 
-    expect(screen.queryByTestId('pino')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
     expect(taxaDoResumo()).toHaveTextContent('A calcular');
-    expect(botao('Localizar no mapa')).toBeVisible();
+    expect(screen.getByText(SEM_ENDERECO)).toBeVisible();
   });
 
   it.each(['Complemento', 'Ponto de referência'])('mudar %s não muda o local: a taxa continua', async (campo) => {
-    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
-    await ateOLocalConfirmado(usuario);
+    await ateATaxa(usuario);
     await usuario.type(screen.getByLabelText(new RegExp(campo, 'u')), 'Fundos');
 
-    expect(screen.getByText('Local confirmado.')).toBeVisible();
+    expect(screen.getByText(ENTREGAMOS)).toBeVisible();
     expect(botao('Continuar')).toBeVisible();
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
-  it('a taxa atrasada do endereço anterior não vale para o endereço mudado', async () => {
-    simularRespostasApi([200, cepDaSe], [200, achado]);
+  it('o local atrasado do endereço anterior não vale para o endereço mudado', async () => {
+    let liberar: (resposta: Response) => void = () => {};
+    const respostas = [
+      new Response(JSON.stringify(cepDaSe), { status: 200 }),
+      new Promise<Response>((resolver) => {
+        liberar = resolver;
+      }),
+    ];
+    const fetchSimulado = vi.fn(async () => respostas.shift());
+    vi.stubGlobal('fetch', fetchSimulado);
     const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-    const responder = simularRespostaAdiada();
-    await confirmarLocal(usuario);
-    await usuario.type(screen.getByLabelText('Número'), '1');
-    await act(async () => {
-      responder(atendido(700));
-      await Promise.resolve();
-    });
+    await ateOEndereco(usuario);
+    await waitFor(() => expect(fetchSimulado).toHaveBeenCalledTimes(2));
+    await usuario.clear(screen.getByLabelText('Número'));
+    await act(async () => liberar(new Response(JSON.stringify(achado), { status: 200 })));
 
-    expect(screen.queryByText('Local confirmado.')).toBeNull();
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(SEM_ENDERECO)).toBeVisible();
     expect(taxaDoResumo()).toHaveTextContent('A calcular');
   });
 
-  it('o local atrasado do endereço anterior não põe pino no endereço mudado, e dá para localizar de novo', async () => {
-    simularRespostasApi([200, cepDaSe]);
+  it('a taxa atrasada do endereço anterior não vale para o endereço mudado', async () => {
+    let liberar: (resposta: Response) => void = () => {};
+    const respostas = [
+      new Response(JSON.stringify(cepDaSe), { status: 200 }),
+      new Response(JSON.stringify(achado), { status: 200 }),
+      new Promise<Response>((resolver) => {
+        liberar = resolver;
+      }),
+    ];
+    const fetchSimulado = vi.fn(async () => respostas.shift());
+    vi.stubGlobal('fetch', fetchSimulado);
     const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    const responder = simularRespostaAdiada();
-    await usuario.click(botao('Localizar no mapa'));
-    await usuario.type(screen.getByLabelText('Número'), '1');
-    await act(async () => {
-      responder(achado);
-      await Promise.resolve();
-    });
+    await ateOEndereco(usuario);
+    await waitFor(() => expect(fetchSimulado).toHaveBeenCalledTimes(3));
+    expect(screen.getByText('Calculando a taxa de entrega…')).toBeVisible();
+    await usuario.clear(screen.getByLabelText('Número'));
+    await act(async () => liberar(new Response(JSON.stringify(atendido(700)), { status: 200 })));
 
-    expect(screen.queryByTestId('pino')).toBeNull();
-    expect(botao('Localizar no mapa')).toBeEnabled();
-  });
-
-  it('o mapa não recentra ao arrastar o pino (só ao localizar)', async () => {
-    simularRespostasApi([200, cepDaSe], [200, achado]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-    expect(mapaRenderizado.atual).toMatchObject({ centro: pontoLojaDeTeste, zoom: 17 });
-    await usuario.click(botao('Soltar o pino'));
-
-    expect(mapaRenderizado.atual).toMatchObject({ centro: pontoLojaDeTeste });
-    expect(mapaRenderizado.atual?.pino?.coordenadas).toEqual(PONTO_SOLTO_NO_TESTE);
-  });
-
-  it('endereço aproximado abre o mapa na região, com zoom mais aberto', async () => {
-    simularRespostasApi([200, cepDaSe], [200, aproximado]);
-    const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-
-    expect(mapaRenderizado.atual?.zoom).toBe(14);
+    expect(screen.queryByText(ENTREGAMOS)).toBeNull();
+    expect(taxaDoResumo()).toHaveTextContent('A calcular');
   });
 
   it('as coordenadas nunca vão para a URL (S6-6)', async () => {
     const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
-    await ateOLocalConfirmado(usuario);
+    await ateATaxa(usuario);
 
     for (let indice = 0; indice < 3; indice += 1) {
       expect(chamadaFeita(fetchSimulado, indice).url).not.toMatch(/-23\.55|-46\.63|latitude|longitude/u);
     }
+  });
+});
+
+describe('checkout no modo raio: endereço impreciso, marcado no mapa (p6, R6-9)', () => {
+  beforeEach(() => {
+    configurarBaseApi();
+    guardarCarrinho();
+    mapaRenderizado.atual = null;
+  });
+
+  it('abre o mapa na região, pede para marcar o local e não dá taxa nem "Continuar"', async () => {
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, aproximado]);
+    const { usuario } = abrirCheckout();
+    await ateOMapa(usuario);
+
+    expect(screen.getByText(AVISO_APROXIMADO)).toBeVisible();
+    await waitFor(() => expect(mapaRenderizado.atual).toMatchObject({ centro: pontoLojaDeTeste, zoom: 14 }));
+    expect(mapaRenderizado.atual?.pino?.arrastavel).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Confirmar local' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
+    expect(taxaDoResumo()).toHaveTextContent('A calcular');
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    await usuario.click(botao('Retirar na loja'));
+    expect(screen.getByRole('radio', { name: /Retirada no local/u })).toBeChecked();
+  });
+
+  it('marcado o local, "Confirmar local" calcula a taxa por ele', async () => {
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, aproximado], [200, atendido(700)]);
+    const { usuario } = abrirCheckout();
+    await ateOMapa(usuario);
+    await usuario.click(botao('Tocar no mapa'));
+
+    expect(screen.getByText(AVISO_MOVIDO)).toBeVisible();
+    expect(taxaDoResumo()).toHaveTextContent('A calcular');
+    await confirmarLocal(usuario);
+    expect(await screen.findByText('Local confirmado.')).toBeVisible();
+    expect(screen.queryByText(AVISO_MOVIDO)).toBeNull();
+    expect(botao('Continuar')).toBeVisible();
+    expect(corpoDaChamada(fetchSimulado, 2)).toEqual({ pontoEntrega: PONTO_SOLTO_NO_TESTE });
+  });
+
+  it('confirmado o local, um toque no mapa não mexe no pino; arrastar, sim, e pede nova confirmação', async () => {
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, aproximado], [200, atendido(700)], [200, atendido(1000)]);
+    const { usuario } = abrirCheckout();
+    await ateOLocalConfirmado(usuario);
+
+    expect(screen.queryByRole('button', { name: 'Tocar no mapa' })).toBeNull();
+    await usuario.click(botao('Soltar o pino'));
+    expect(screen.queryByText('Local confirmado.')).toBeNull();
+    expect(taxaDoResumo()).toHaveTextContent('A calcular');
+    expect(mapaRenderizado.atual).toMatchObject({ centro: pontoLojaDeTeste });
+    expect(mapaRenderizado.atual?.pino?.coordenadas).toEqual(PONTO_SOLTO_NO_TESTE);
+    await confirmarLocal(usuario);
+    expect(await screen.findByText('Taxa de entrega: R$ 10,00')).toBeVisible();
+    expect(corpoDaChamada(fetchSimulado, 3)).toEqual({ pontoEntrega: PONTO_SOLTO_NO_TESTE });
+  });
+
+  it('corrigido o endereço para um que se acha com precisão, o mapa sai', async () => {
+    simularRespostasApi([200, cepDaSe], [200, aproximado], [200, achado], [200, atendido(700)]);
+    const { usuario } = abrirCheckout();
+    await ateOMapa(usuario);
+    await usuario.type(screen.getByLabelText('Número'), '1');
+
+    expect(screen.queryByTestId('pino')).toBeNull();
+    expect(await screen.findByText(ENTREGAMOS)).toBeVisible();
+    expect(screen.queryByTestId('pino')).toBeNull();
+  });
+
+  it('o pedido leva o ponto marcado pelo cliente', async () => {
+    const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, aproximado], [200, atendido(700)], [201, pedidoCriado]);
+    const { usuario } = abrirCheckout();
+    await ateOLocalConfirmado(usuario);
+    await usuario.click(botao('Continuar'));
+    await usuario.click(screen.getByRole('radio', { name: /Cartão na entrega/u }));
+    await usuario.click(botao('Finalizar pedido'));
+
+    expect(corpoDaChamada(fetchSimulado, 3)).toMatchObject({ entrega: { pontoEntrega: PONTO_SOLTO_NO_TESTE, taxaEsperada: 700 } });
   });
 });
 
@@ -513,9 +504,13 @@ describe('checkout no modo raio: "Usar minha localização" (p5, S6-12)', () => 
     expect(posicao).not.toHaveBeenCalled();
   });
 
-  it('preenche o que veio, põe o pino no aparelho e não confirma sozinho', async () => {
+  it('preenche o que veio, pede para conferir e a taxa sai do endereço, não da posição do aparelho (R6-9)', async () => {
     simularGps({ coords: aparelho });
-    const fetchSimulado = simularRespostasApi([200, { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: '10' } }]);
+    const fetchSimulado = simularRespostasApi(
+      [200, { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: '10' } }],
+      [200, achado],
+      [200, atendido(700)],
+    );
     const { usuario } = abrirCheckout();
     await ateOBotao(usuario);
     await usuario.click(botao('Usar minha localização'));
@@ -524,15 +519,41 @@ describe('checkout no modo raio: "Usar minha localização" (p5, S6-12)', () => 
     expect(screen.getByLabelText('CEP')).toHaveValue('01001-000');
     expect(screen.getByLabelText('Número')).toHaveValue('10');
     expect(screen.getByLabelText('Bairro')).toHaveValue('Sé');
-    expect(screen.getByTestId('pino')).toHaveTextContent(`${aparelho.latitude},${aparelho.longitude}`);
-    expect(botao('Confirmar local')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
+    expect(await screen.findByText(ENTREGAMOS)).toBeVisible();
+    expect(screen.getByText(AVISO_CONFERIR)).toBeVisible();
+    expect(screen.queryByTestId('pino')).toBeNull();
     expect(caminhoDaChamada(fetchSimulado, 0)).toBe('/endereco-por-localizacao');
     expect(corpoDaChamada(fetchSimulado, 0)).toEqual({ coordenadas: aparelho });
+    expect(corpoDaChamada(fetchSimulado, 2)).toEqual({ pontoEntrega: pontoLojaDeTeste });
+  });
+
+  it('endereço incompleto: espera o cliente completar, sem taxa', async () => {
+    simularGps({ coords: aparelho });
+    const fetchSimulado = simularRespostasApi([200, { situacao: 'encontrado', endereco: { ...enderecoDaSe, numero: null } }]);
+    const { usuario } = abrirCheckout();
+    await ateOBotao(usuario);
+    await usuario.click(botao('Usar minha localização'));
+
+    expect(await screen.findByText(AVISO_CONFERIR)).toBeVisible();
+    expect(screen.getByText(SEM_ENDERECO)).toBeVisible();
     expect(fetchSimulado).toHaveBeenCalledTimes(1);
   });
 
-  it('endereço não encontrado: mantém o pino e pede para digitar o endereço', async () => {
+  it('a taxa do endereço anterior não chega depois da posição do aparelho', async () => {
+    simularGps({ coords: aparelho });
+    const responder = simularRespostaAdiada();
+    guardarCliente([{ cep: '01001000', logradouro: 'Praça da Sé', numero: '10', complemento: null, pontoReferencia: null, bairro: 'Sé', cidade: 'São Paulo', uf: 'SP', pontoEntrega: pontoLojaDeTeste }]);
+    const { usuario } = abrirCheckout();
+    await ateOBotao(usuario);
+    await usuario.click(screen.getByRole('radio', { name: /Praça da Sé/u }));
+    await usuario.click(botao('Usar minha localização'));
+    await act(async () => responder(atendido(1100)));
+
+    expect(screen.queryByText(ENTREGAMOS)).toBeNull();
+    expect(taxaDoResumo()).toHaveTextContent('A calcular');
+  });
+
+  it('endereço não encontrado: pede para digitar o endereço', async () => {
     simularGps({ coords: aparelho });
     simularRespostasApi([200, { situacao: 'nao_encontrado' }]);
     const { usuario } = abrirCheckout();
@@ -540,11 +561,10 @@ describe('checkout no modo raio: "Usar minha localização" (p5, S6-12)', () => 
     await usuario.click(botao('Usar minha localização'));
 
     expect(await screen.findByText('Não achamos o endereço deste ponto. Digite o endereço.')).toBeVisible();
-    expect(screen.getByTestId('pino')).toHaveTextContent(`${aparelho.latitude}`);
     expect(screen.getByLabelText('Rua')).toHaveValue('');
   });
 
-  it('o serviço de endereço falhando também mantém o pino e mostra a mensagem', async () => {
+  it('o serviço de endereço falhando mostra a mensagem e libera o botão', async () => {
     simularGps({ coords: aparelho });
     simularRespostasApi([503, respostaErro('ERRO_INTERNO', 'Sem resposta agora.')]);
     const { usuario } = abrirCheckout();
@@ -552,7 +572,7 @@ describe('checkout no modo raio: "Usar minha localização" (p5, S6-12)', () => 
     await usuario.click(botao('Usar minha localização'));
 
     expect(await screen.findByText('Sem resposta agora.')).toBeVisible();
-    expect(screen.getByTestId('pino')).toBeVisible();
+    expect(botao('Usar minha localização')).toBeEnabled();
   });
 
   it('permissão negada: aviso curto e o cliente segue pelo CEP, sem chamar a API', async () => {
@@ -576,19 +596,6 @@ describe('checkout no modo raio: "Usar minha localização" (p5, S6-12)', () => 
 
     expect(await screen.findByText(/Não conseguimos pegar a localização do aparelho/u)).toBeVisible();
   });
-
-  it('digitar outro CEP depois move o endereço e "Localizar no mapa" leva o pino ao novo local (S6-7)', async () => {
-    simularGps({ coords: aparelho });
-    simularRespostasApi([200, { situacao: 'nao_encontrado' }], [200, cepDaSe], [200, achado]);
-    const { usuario } = abrirCheckout();
-    await ateOBotao(usuario);
-    await usuario.click(botao('Usar minha localização'));
-    await screen.findByText('Não achamos o endereço deste ponto. Digite o endereço.');
-    await preencherEndereco(usuario);
-    expect(screen.getByTestId('pino')).toHaveTextContent(`${aparelho.latitude}`);
-    await localizar(usuario);
-    await waitFor(() => expect(screen.getByTestId('pino')).toHaveTextContent(`${pontoLojaDeTeste.latitude}`));
-  });
 });
 
 describe('checkout no modo raio: finalizar (RF05, seção 5.6, p19, p23)', () => {
@@ -599,7 +606,7 @@ describe('checkout no modo raio: finalizar (RF05, seção 5.6, p19, p23)', () =>
 
   const botaoFinalizar = () => botao('Finalizar pedido');
 
-  it('o pedido leva o endereço em texto, o pino confirmado e a taxa esperada', async () => {
+  it('o pedido leva o endereço em texto, o ponto dele e a taxa esperada', async () => {
     const fetchSimulado = simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)], [201, pedidoCriado]);
     const { usuario } = abrirCheckout();
     await ateOPagamento(usuario);
@@ -628,23 +635,14 @@ describe('checkout no modo raio: finalizar (RF05, seção 5.6, p19, p23)', () =>
     expect(String(localStorage.getItem(`projetolanche:cliente:${SLUG}`))).not.toMatch(/taxa|700/u);
   });
 
-  it('campos obrigatórios faltando: "Continuar" mostra o que falta e não conclui', async () => {
-    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)], [200, atendido(700)]);
+  it('apagar um campo obrigatório tira a taxa e o "Continuar", e diz o que falta', async () => {
+    simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await usuario.type(screen.getByLabelText('CEP'), '01001000');
-    await screen.findByDisplayValue('Praça da Sé');
-    await usuario.type(screen.getByLabelText('Número'), '10');
-    await localizar(usuario);
-    await confirmarLocal(usuario);
-    await screen.findByText('Local confirmado.');
+    await ateATaxa(usuario);
     await usuario.clear(screen.getByLabelText('Rua'));
-    await confirmarLocal(usuario);
-    await screen.findByText('Local confirmado.');
-    await usuario.click(botao('Continuar'));
 
-    expect(screen.getByText('Informe a rua.')).toBeVisible();
+    expect(screen.getByText(SEM_ENDERECO)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
     expect(screen.getByText('Conclua a entrega para escolher o pagamento.')).toBeVisible();
   });
 
@@ -718,12 +716,12 @@ describe('checkout no modo raio: finalizar (RF05, seção 5.6, p19, p23)', () =>
   it('o resumo da entrega concluída mostra o endereço e permite alterar', async () => {
     simularRespostasApi([200, cepDaSe], [200, achado], [200, atendido(700)]);
     const { usuario } = abrirCheckout();
-    await ateOLocalConfirmado(usuario);
+    await ateATaxa(usuario);
     await usuario.click(botao('Continuar'));
 
     expect(screen.getByText('Praça da Sé, 10')).toBeVisible();
     await usuario.click(botao('Alterar a entrega'));
-    expect(screen.getByText('Local confirmado.')).toBeVisible();
+    expect(screen.getByText(ENTREGAMOS)).toBeVisible();
   });
 });
 
@@ -764,7 +762,7 @@ describe('checkout no modo raio: estados de espera e textos', () => {
     expect(screen.getByRole('radio', { name: /Taxa pelo bairro do endereço/u })).toBeVisible();
   });
 
-  it('enquanto localiza o endereço, o botão mostra o giro e o texto; depois volta ao normal', async () => {
+  it('enquanto localiza o endereço mostra "Calculando…"', async () => {
     const responder = simularRespostaAdiada();
     guardarCliente([{ cep: '01001000', logradouro: 'Praça da Sé', numero: '10', complemento: null, pontoReferencia: null, bairro: 'Sé', cidade: 'São Paulo', uf: 'SP' }]);
     const { usuario } = abrirCheckout();
@@ -772,10 +770,12 @@ describe('checkout no modo raio: estados de espera e textos', () => {
     await escolherDelivery(usuario);
     await usuario.click(screen.getByRole('radio', { name: /Praça da Sé/u }));
 
-    expect(girando(botao('Localizando…'))).toBe(true);
-    expect(botao('Localizando…')).toBeDisabled();
-    await act(async () => responder(achado));
-    expect(girando(botao('Localizar no mapa'))).toBe(false);
+    expect(girando(screen.getByText('Calculando a taxa de entrega…'))).toBe(true);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('Calculando a taxa de entrega…')).toBeVisible();
+    await act(async () => responder(aproximado));
+    expect(screen.queryByText('Calculando a taxa de entrega…')).toBeNull();
+    expect(screen.getByTestId('pino')).toBeVisible();
   });
 
   it('enquanto busca a localização do aparelho, o botão gira e fica desabilitado', async () => {
@@ -819,17 +819,15 @@ describe('checkout no modo raio: estados de espera e textos', () => {
     let liberar: (resposta: Response) => void = () => {};
     const respostas = [
       new Response(JSON.stringify(cepDaSe), { status: 200 }),
-      new Response(JSON.stringify(achado), { status: 200 }),
+      new Response(JSON.stringify(aproximado), { status: 200 }),
       new Promise<Response>((resolver) => {
         liberar = resolver;
       }),
     ];
     vi.stubGlobal('fetch', vi.fn(async () => respostas.shift()));
     const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
+    await ateOMapa(usuario);
+    await usuario.click(botao('Tocar no mapa'));
     await confirmarLocal(usuario);
 
     expect(screen.getByText('Calculando a taxa de entrega…')).toBeVisible();
@@ -851,11 +849,7 @@ describe('checkout no modo raio: respostas atrasadas e erros (p6, S6-14)', () =>
   it('MODO_ENTREGA_DIFERENTE ao calcular a taxa relê a loja e avisa a troca', async () => {
     simularRespostasApi([200, cepDaSe], [200, achado], [409, respostaErro('MODO_ENTREGA_DIFERENTE', 'O modo mudou.')]);
     const { usuario } = abrirCheckout();
-    await identificar(usuario);
-    await escolherDelivery(usuario);
-    await preencherEndereco(usuario);
-    await localizar(usuario);
-    await confirmarLocal(usuario);
+    await ateOEndereco(usuario);
 
     expect(await screen.findByText('A forma de calcular a entrega desta loja mudou. Confira o endereço e a taxa.')).toBeVisible();
     expect(roteadorSimulado.refresh).toHaveBeenCalledTimes(1);
@@ -924,7 +918,7 @@ describe('checkout no modo raio: respostas atrasadas e erros (p6, S6-14)', () =>
 
     expect(screen.getByLabelText('Rua')).toHaveValue('Praça da Sé');
     expect(fetchSimulado).not.toHaveBeenCalled();
-    expect(botao('Localizar no mapa')).toBeDisabled();
+    expect(screen.getByText(SEM_ENDERECO)).toBeVisible();
   });
 });
 
@@ -947,7 +941,7 @@ describe('checkout no modo raio: endereço lembrado no aparelho (p13)', () => {
     guardarCarrinho();
   });
 
-  it('reutilizado, abre o pino no ponto guardado e recalcula a taxa antes de mostrar o resumo', async () => {
+  it('reutilizado, recalcula a taxa pelo ponto guardado, sem abrir o mapa', async () => {
     const fetchSimulado = simularRespostasApi([200, atendido(1100)]);
     guardarCliente([lembradoComPonto]);
     const { usuario } = abrirCheckout();
@@ -956,7 +950,7 @@ describe('checkout no modo raio: endereço lembrado no aparelho (p13)', () => {
     await usuario.click(screen.getByRole('radio', { name: /Praça da Sé/u }));
 
     expect(await screen.findByText('Taxa de entrega: R$ 11,00')).toBeVisible();
-    expect(screen.getByTestId('pino')).toHaveTextContent(`${pontoLojaDeTeste.latitude},${pontoLojaDeTeste.longitude}`);
+    expect(screen.queryByTestId('pino')).toBeNull();
     expect(caminhoDaChamada(fetchSimulado, 0)).toBe('/calculo');
     expect(corpoDaChamada(fetchSimulado, 0)).toEqual({ pontoEntrega: pontoLojaDeTeste });
     expect(screen.queryByRole('button', { name: 'Confirmar local' })).toBeNull();
@@ -975,7 +969,7 @@ describe('checkout no modo raio: endereço lembrado no aparelho (p13)', () => {
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
   });
 
-  it('lembrado sem ponto (de loja no modo bairro) abre como endereço novo: localiza e pede o pino', async () => {
+  it('lembrado sem ponto (de loja no modo bairro) abre como endereço novo: localiza e, impreciso, pede o pino', async () => {
     const fetchSimulado = simularRespostasApi([200, aproximado]);
     guardarCliente([lembradoSemPonto]);
     const { usuario } = abrirCheckout();
@@ -1011,12 +1005,12 @@ describe('checkout no modo raio: endereço lembrado no aparelho (p13)', () => {
     await identificar(usuario);
     await escolherDelivery(usuario);
     await usuario.click(screen.getByRole('radio', { name: /Praça da Sé/u }));
-    await screen.findByText('Local confirmado.');
+    await screen.findByText('Entregamos neste endereço.');
     await usuario.click(screen.getByRole('radio', { name: 'Outro endereço' }));
 
     expect(screen.getByLabelText('Rua')).toHaveValue('');
     expect(screen.queryByTestId('pino')).toBeNull();
-    expect(screen.queryByText('Local confirmado.')).toBeNull();
+    expect(screen.queryByText('Entregamos neste endereço.')).toBeNull();
   });
 
   it('trocar para outro endereço enquanto o cálculo do anterior não voltou descarta a resposta atrasada', async () => {
@@ -1029,7 +1023,7 @@ describe('checkout no modo raio: endereço lembrado no aparelho (p13)', () => {
     await usuario.click(screen.getByRole('radio', { name: 'Outro endereço' }));
     await act(async () => responder(atendido(1100)));
 
-    expect(screen.queryByText('Local confirmado.')).toBeNull();
+    expect(screen.queryByText('Entregamos neste endereço.')).toBeNull();
     expect(taxaDoResumo()).toHaveTextContent('A calcular');
   });
 });
@@ -1040,7 +1034,7 @@ describe('checkout: troca do modo de entrega com a tela aberta, do bairro para o
     guardarCarrinho();
   });
 
-  it('o texto digitado no bairro segue para o raio, o Delivery fica disponível e a taxa se refaz pelo pino', async () => {
+  it('o texto digitado no bairro segue para o raio, o Delivery fica disponível e a taxa se refaz sozinha', async () => {
     simularRespostasApi([409, respostaErro('MODO_ENTREGA_DIFERENTE', 'O modo mudou.')], [200, achado], [200, atendido(700)]);
     const { usuario, tela } = abrirCheckout({ modoEntrega: 'bairro' });
     await identificar(usuario);

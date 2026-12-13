@@ -7,13 +7,14 @@ import { LinkTexto } from '@/componentes/base/link-texto';
 import { Girador } from '@/componentes/base/girador';
 import { AvisoLojaIndisponivel, type DisponibilidadeLoja } from '@/componentes/cardapio/aviso-loja-indisponivel';
 import { ESTILO_ACAO_LOJA, FOCO_LOJA } from '@/componentes/cardapio/estilos-loja';
+import type { LojaPublica } from '@/contratos';
 import { CAMINHO_POLITICA_PRIVACIDADE, ROTULO_LINK_POLITICA_PRIVACIDADE } from '@/contratos/comum/politica-privacidade';
 import { formatarCentavos } from '@/utilitarios/dinheiro';
 
 interface PropriedadesFinalizar {
   readonly slug: string;
   readonly situacao: SituacaoEnvio;
-  readonly loja: DisponibilidadeLoja;
+  readonly loja: DisponibilidadeLoja & Pick<LojaPublica, 'whatsappConectado'>;
   readonly enviando: boolean;
   readonly erros: Pick<ErrosPedido, 'geral' | 'tentarDeNovo'>;
   readonly aoFinalizar: (dados: DadosConcluidos) => void;
@@ -49,12 +50,7 @@ export function FinalizarPedido({ slug, situacao, loja, enviando, erros, aoFinal
           <TextoDoMotivo motivo={situacao.motivo} loja={loja} />
         </div>
       )}
-      <p className="text-sm leading-relaxed text-texto-suave">
-        Você vai receber mensagens sobre este pedido no WhatsApp informado.{' '}
-        <LinkTexto href={`/${slug}/${CAMINHO_POLITICA_PRIVACIDADE}`} className="inline-flex min-h-11 items-center">
-          {ROTULO_LINK_POLITICA_PRIVACIDADE}
-        </LinkTexto>
-      </p>
+      <AvisoDeMensagens slug={slug} whatsappConectado={loja.whatsappConectado} />
       <button
         type="button"
         disabled={!situacao.pode || enviando}
@@ -72,6 +68,18 @@ export function FinalizarPedido({ slug, situacao, loja, enviando, erros, aoFinal
         )}
       </button>
     </div>
+  );
+}
+
+/** O aviso de mensagens só com o WhatsApp da loja conectado (R6-10); o link da política aparece sempre (RNF09). */
+function AvisoDeMensagens({ slug, whatsappConectado }: { readonly slug: string; readonly whatsappConectado: boolean }) {
+  return (
+    <p className="text-sm leading-relaxed text-texto-suave">
+      {whatsappConectado && 'Você vai receber mensagens sobre este pedido no WhatsApp informado. '}
+      <LinkTexto href={`/${slug}/${CAMINHO_POLITICA_PRIVACIDADE}`} className="inline-flex min-h-11 items-center">
+        {ROTULO_LINK_POLITICA_PRIVACIDADE}
+      </LinkTexto>
+    </p>
   );
 }
 

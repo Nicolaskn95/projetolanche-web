@@ -163,6 +163,7 @@ export const cardapioLancheDoZe: CardapioPublico = {
     tempoEstimadoRetiradaMinutos: 20,
     pixDisponivel: false,
     pixExigeCpf: false,
+    whatsappConectado: true,
     modoEntrega: 'bairro',
   },
   categorias: [

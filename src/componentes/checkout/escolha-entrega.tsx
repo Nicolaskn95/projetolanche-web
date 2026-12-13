@@ -19,7 +19,7 @@ import { OpcaoEscolha } from './opcao-escolha';
 interface PropriedadesEscolhaEntrega {
   /** O endereço do modo bairro (CEP e bairro atendido). */
   readonly entrega: Entrega;
-  /** O endereço do modo raio (pino confirmado no mapa). */
+  /** O endereço do modo raio (taxa pela distância; mapa só se o endereço for impreciso). */
   readonly raio: EntregaRaio;
   readonly modoEntrega: LojaPublica['modoEntrega'];
   /** Endereços lembrados nesta loja (E2-1 revista), com o ponto confirmado no modo raio (p13). */
@@ -29,7 +29,7 @@ interface PropriedadesEscolhaEntrega {
 
 /**
  * Retirada no local ou Delivery (RF05), oferecidos por toda loja (E2-8). No Delivery, o endereço
- * pelo CEP e o bairro (modo bairro) ou pelo pino confirmado no mapa (modo raio, RF16). Continuar só
+ * pelo CEP e o bairro (modo bairro) ou pela distância até o endereço (modo raio, RF16). Continuar só
  * conclui com a entrega válida pelo contrato.
  */
 export function EscolhaEntrega({ entrega, raio, modoEntrega, enderecos, aoConcluir }: PropriedadesEscolhaEntrega) {
