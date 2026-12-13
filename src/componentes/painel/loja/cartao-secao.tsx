@@ -6,23 +6,15 @@ interface PropriedadesCabecalhoCartao {
   readonly titulo: string;
   readonly descricao: string;
   readonly idTitulo: string;
-  /** Nível do título; `h3` quando o cartão está dentro de um grupo com `h2`. */
-  readonly nivelTitulo?: 'h2' | 'h3';
-  /** O título pode receber o foco (alvo de um link). */
-  readonly focavel?: boolean;
 }
 
 /** Título e descrição de um cartão do painel. */
-export function CabecalhoCartao({ titulo, descricao, idTitulo, nivelTitulo: Titulo = 'h2', focavel }: PropriedadesCabecalhoCartao) {
+export function CabecalhoCartao({ titulo, descricao, idTitulo }: PropriedadesCabecalhoCartao) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Titulo
-        id={idTitulo}
-        tabIndex={focavel ? -1 : undefined}
-        className="font-titulo text-xl font-bold tracking-tight focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-texto md:text-2xl"
-      >
+      <h2 id={idTitulo} className="font-titulo text-xl font-bold tracking-tight md:text-2xl">
         {titulo}
-      </Titulo>
+      </h2>
       <p className="max-w-prose text-base leading-relaxed text-texto-suave">{descricao}</p>
     </div>
   );

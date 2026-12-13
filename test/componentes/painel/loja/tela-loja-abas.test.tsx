@@ -154,8 +154,11 @@ describe('TelaLoja: barra de alterações', () => {
     await salvarAlteracoes();
     expect(aba('Pedidos')).toHaveTextContent(COM_ERRO);
 
+    const focar = vi.spyOn(HTMLElement.prototype, 'focus');
     await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
 
+    // Sem rolar: quem descartou continua vendo os campos, não o topo da tela.
+    expect(focar).toHaveBeenLastCalledWith({ preventScroll: true });
     expect(barra()).toBeNull();
     expect(prazo()).toHaveValue('15');
     expect(prazo()).not.toHaveAccessibleDescription(expect.stringContaining('pelo menos'));

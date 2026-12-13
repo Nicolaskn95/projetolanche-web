@@ -13,18 +13,12 @@ interface PropriedadesCartaoFormulario {
   readonly enviando: boolean;
   /** Trava o botão de salvar enquanto outra ação do mesmo cartão está em andamento. */
   readonly travado?: boolean;
-  /** Presente, o botão fica travado e este texto, ao lado dele, diz por quê. */
-  readonly motivoTravado?: string;
   /** Presente, aparece ao lado do botão como confirmação do último envio. */
   readonly avisoConcluido?: string;
   readonly rotuloBotao: string;
   readonly textoEnviando: string;
   readonly aoEnviar: (evento: FormEvent<HTMLFormElement>) => void;
   readonly children: ReactNode;
-  /** Nível do título; `h3` quando o cartão está dentro de um grupo com `h2`. */
-  readonly nivelTitulo?: 'h2' | 'h3';
-  /** Id do cartão, alvo de links `#id`; o título (`${ancora}-titulo`) pode receber o foco. */
-  readonly ancora?: string;
 }
 
 /**
@@ -37,43 +31,31 @@ export function CartaoFormulario({
   erroGeral,
   enviando,
   travado,
-  motivoTravado,
   avisoConcluido,
   rotuloBotao,
   textoEnviando,
   aoEnviar,
   children,
-  nivelTitulo,
-  ancora,
 }: PropriedadesCartaoFormulario) {
-  const idGerado = useId();
-  const idMotivo = `${idGerado}-motivo`;
-  const idTitulo = ancora === undefined ? idGerado : `${ancora}-titulo`;
+  const idTitulo = useId();
   return (
     <form
-      id={ancora}
       noValidate
       aria-labelledby={idTitulo}
       onSubmit={aoEnviar}
       className={ESTILO_CARTAO}
     >
-      <CabecalhoCartao titulo={titulo} descricao={descricao} idTitulo={idTitulo} nivelTitulo={nivelTitulo} focavel={ancora !== undefined} />
+      <CabecalhoCartao titulo={titulo} descricao={descricao} idTitulo={idTitulo} />
       <AvisoErro mensagem={erroGeral} />
       {children}
       <div className="flex flex-col gap-3 border-t border-borda pt-6 sm:flex-row sm:items-center">
         <Botao
           type="submit"
-          disabled={travado || motivoTravado !== undefined}
-          aria-describedby={motivoTravado === undefined ? undefined : idMotivo}
+          disabled={travado}
           textoCarregando={enviando ? textoEnviando : undefined}
         >
           {rotuloBotao}
         </Botao>
-        {motivoTravado !== undefined && (
-          <p id={idMotivo} className="text-sm font-semibold text-texto-suave">
-            {motivoTravado}
-          </p>
-        )}
         <p role="status" className="text-sm font-semibold text-texto-suave">
           {avisoConcluido}
         </p>

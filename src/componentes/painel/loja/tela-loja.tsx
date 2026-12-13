@@ -143,7 +143,7 @@ function FormularioDaLoja({ edicao, children }: { readonly edicao: EdicaoLoja; r
 
   useEffect(() => {
     if (foco !== null) {
-      (formulario.current!.elements.namedItem(foco.campo) as HTMLElement | null)?.focus();
+      (formulario.current!.elements.namedItem(foco.campo) as HTMLElement).focus();
     }
   }, [foco]);
 
@@ -166,7 +166,7 @@ function FormularioDaLoja({ edicao, children }: { readonly edicao: EdicaoLoja; r
   // A barra surge, ou cresce com a mensagem de erro, por cima do fim da tela: o campo em uso sai de baixo dela.
   const mensagemErro = edicao.mensagemErro;
   useEffect(() => {
-    if (temMudancas && document.activeElement instanceof HTMLInputElement) {
+    if (document.activeElement instanceof HTMLInputElement) {
       document.activeElement.scrollIntoView({ block: 'nearest' });
     }
   }, [temMudancas, mensagemErro, foco]);
