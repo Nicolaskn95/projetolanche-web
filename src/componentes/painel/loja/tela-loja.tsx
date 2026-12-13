@@ -24,6 +24,9 @@ import { CartaoRegrasPedido } from './cartao-regras-pedido';
 
 const DUAS_COLUNAS = 'grid items-start gap-6 lg:grid-cols-2 lg:gap-8';
 
+/** Aba de um cartão só: a linha de campos não se estica pela tela larga. */
+const UMA_COLUNA = 'max-w-3xl';
+
 /** Espaço que sobra em volta do campo ao rolar até ele: embaixo, a barra de alterações com erro; em cima, a barra do painel. */
 const FOLGA_DO_CAMPO = '[&_input]:scroll-mt-28 [&_input]:scroll-mb-72 sm:[&_input]:scroll-mb-60';
 
@@ -32,7 +35,7 @@ const CAMPO_CEP = 'endereco.cep';
 
 /** Os links para o ponto da loja (`/painel/loja#contato-e-endereco`) abrem direto na aba do endereço. */
 function abaDoLink(): AbaLoja {
-  return window.location.hash === `#${ANCORA_ENDERECO}` ? 'funcionamento' : 'dados';
+  return window.location.hash === `#${ANCORA_ENDERECO}` ? 'endereco' : 'dados';
 }
 
 function marcaDaAba(aba: AbaLoja, { abasComErro, abasMudadas }: EdicaoLoja): MarcaAba | undefined {
@@ -43,8 +46,8 @@ function marcaDaAba(aba: AbaLoja, { abasComErro, abasMudadas }: EdicaoLoja): Mar
 }
 
 /**
- * A loja da sessão: a pausa (RF24), que vale na hora, e três abas com um "Salvar alterações" só (R6-11): contato
- * (RF23), regras e aceite do pedido (RF25, RF37, item 14) e horário e endereço (RF23, RF11).
+ * A loja da sessão: a pausa (RF24), que vale na hora, e quatro abas com um "Salvar alterações" só (R6-11): contato
+ * (RF23), regras e aceite do pedido (RF25, RF37, item 14), horário (RF23) e endereço (RF23, RF11).
  */
 export function TelaLoja() {
   const entregarLoja = useEntregarLoja();
@@ -84,7 +87,7 @@ function ConteudoLoja({ loja, trocarLoja }: PropriedadesConteudoLoja) {
         <CaixaMensagem
           tom="alerta"
           titulo="Falta o endereço da loja"
-          texto="A loja não recebe pedidos até o endereço ser preenchido. Preencha em Funcionamento e endereço e salve as alterações."
+          texto="A loja não recebe pedidos até o endereço ser preenchido. Preencha na aba Endereço e salve as alterações."
           acao={{
             rotulo: 'Ir para o endereço',
             href: `#${ANCORA_ENDERECO}`,
@@ -118,7 +121,11 @@ function ConteudoLoja({ loja, trocarLoja }: PropriedadesConteudoLoja) {
 function ConteudoDaAba({ loja, edicao }: { readonly loja: LojaPainel; readonly edicao: EdicaoLoja }) {
   switch (edicao.aba) {
     case 'dados':
-      return <CartaoContato edicao={edicao} />;
+      return (
+        <div className={UMA_COLUNA}>
+          <CartaoContato edicao={edicao} />
+        </div>
+      );
     case 'pedidos':
       return (
         <div className={DUAS_COLUNAS}>
@@ -126,17 +133,22 @@ function ConteudoDaAba({ loja, edicao }: { readonly loja: LojaPainel; readonly e
           <CartaoAceite edicao={edicao} />
         </div>
       );
+    case 'funcionamento':
+      return (
+        <div className={UMA_COLUNA}>
+          <CartaoHorarios edicao={edicao} />
+        </div>
+      );
     default:
       return (
-        <div className={DUAS_COLUNAS}>
-          <CartaoHorarios edicao={edicao} />
+        <div className={UMA_COLUNA}>
           <CartaoEndereco loja={loja} edicao={edicao} />
         </div>
       );
   }
 }
 
-/** O formulário das três abas: o foco vai para o campo pedido, e para a aba aberta quando a barra some com ele. */
+/** O formulário das abas: o foco vai para o campo pedido, e para a aba aberta quando a barra some com ele. */
 function FormularioDaLoja({ edicao, children }: { readonly edicao: EdicaoLoja; readonly children: ReactNode }) {
   const formulario = useRef<HTMLFormElement>(null);
   const { foco, salvo, temMudancas, aba } = edicao;

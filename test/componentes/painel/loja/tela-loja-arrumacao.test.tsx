@@ -22,7 +22,7 @@ beforeEach(() => {
   estado.somenteLeitura = false;
 });
 
-const abrirTela = (loja: LojaPainel) => abrirTelaLoja('Funcionamento e endereço', loja);
+const abrirTela = (loja: LojaPainel) => abrirTelaLoja('Funcionamento', loja);
 
 const link = () => screen.getByRole('link', { name: 'Ir para o endereço' });
 
@@ -31,7 +31,9 @@ describe('TelaLoja: ordem e títulos', () => {
     await abrirTela(lojaRecemCriada);
     const titulos = () => screen.getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent);
 
-    expect(titulos()).toEqual(['Falta o endereço da loja', 'Pedidos liberados', 'Horário de funcionamento', 'Endereço']);
+    expect(titulos()).toEqual(['Falta o endereço da loja', 'Pedidos liberados', 'Horário de funcionamento']);
+    await abrirAba('Endereço');
+    expect(titulos()).toEqual(['Falta o endereço da loja', 'Pedidos liberados', 'Endereço']);
     await abrirAba('Pedidos');
     expect(titulos()).toEqual(['Falta o endereço da loja', 'Pedidos liberados', 'Regras de pedido', 'Aceite do pedido']);
     await abrirAba('Dados da loja');
@@ -72,7 +74,7 @@ describe('TelaLoja: atalho para o endereço (R4-2)', () => {
 
     await userEvent.click(link());
 
-    expect(aba('Funcionamento e endereço')).toHaveAttribute('aria-selected', 'true');
+    expect(aba('Endereço')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByLabelText('CEP')).toHaveFocus();
     expect(document.getElementById('contato-e-endereco')).toBe(screen.getByRole('region', { name: 'Endereço' }));
   });

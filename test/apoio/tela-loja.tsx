@@ -12,7 +12,7 @@ import { sessaoLojista } from './autenticacao';
 
 /* Tela Loja nos testes: abre já na aba pedida, com a sessão renovada (chamada 0) e a loja dada (chamada 1). */
 
-export type NomeAba = 'Dados da loja' | 'Pedidos' | 'Funcionamento e endereço';
+export type NomeAba = 'Dados da loja' | 'Pedidos' | 'Funcionamento' | 'Endereço';
 
 export const aba = (nome: NomeAba) => screen.getByRole('tab', { name: new RegExp(`^${nome}`, 'u') });
 export const abrirAba = (nome: NomeAba) => userEvent.click(aba(nome));

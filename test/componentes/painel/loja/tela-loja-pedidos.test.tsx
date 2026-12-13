@@ -28,7 +28,7 @@ const salvarRegras = salvarAlteracoes;
 async function salvarDadosComEndereco() {
   await abrirAba('Dados da loja');
   await userEvent.type(screen.getByLabelText('Telefone'), '11987654321');
-  await abrirAba('Funcionamento e endereço');
+  await abrirAba('Endereço');
   await userEvent.type(screen.getByLabelText('CEP'), '01310100');
   await userEvent.type(screen.getByLabelText('Rua'), 'Avenida Paulista');
   await userEvent.type(screen.getByLabelText('Número'), '1000');

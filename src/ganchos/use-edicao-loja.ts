@@ -118,7 +118,7 @@ async function enviarPartes(envios: readonly Envio[], rascunho: RascunhoLoja, ch
 }
 
 /**
- * Os campos das três abas da tela Loja num rascunho só (R6-11): o que mudou, "Salvar alterações" (só as rotas das
+ * Os campos das abas da tela Loja num rascunho só (R6-11): o que mudou, "Salvar alterações" (só as rotas das
  * partes mudadas, ao mesmo tempo) e "Descartar". A falha de uma parte não desfaz as outras: ela continua na tela.
  */
 export function useEdicaoLoja(loja: LojaPainel, trocarLoja: (mudar: (atual: LojaPainel) => LojaPainel) => void, abaInicial: AbaLoja) {

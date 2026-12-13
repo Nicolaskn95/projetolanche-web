@@ -20,7 +20,7 @@ const lojaRaio: LojaPainel = { ...lojaPreenchida, modoEntrega: 'raio', pontoLoja
 const RUA_NOVA = 'Rua Nova';
 const MOTIVO = 'Confirme o pino no mapa para salvar o novo endereço.';
 
-const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Funcionamento e endereço', loja, ...depois);
+const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Endereço', loja, ...depois);
 
 const formulario = () => within(screen.getByRole('region', { name: 'Endereço' }));
 const campo = (rotulo: string) => formulario().getByLabelText(rotulo);
@@ -365,7 +365,7 @@ describe('Mapa do endereço da loja: modo raio', () => {
 
     await userEvent.click(botaoSalvar());
 
-    expect(aba('Funcionamento e endereço')).toHaveAttribute('aria-selected', 'true');
+    expect(aba('Endereço')).toHaveAttribute('aria-selected', 'true');
     expect(caixaConfirmar()).toHaveFocus();
   });
 

@@ -30,10 +30,10 @@ const ALTERADA = '(alterações não salvas)';
 const COM_ERRO = '(campo com erro)';
 
 describe('TelaLoja: abas', () => {
-  it('abre em Dados da loja, com as três abas, e só o conteúdo da aberta na tela', async () => {
+  it('abre em Dados da loja, com as quatro abas, e só o conteúdo da aberta na tela', async () => {
     await abrirTelaLoja('Dados da loja', lojaPreenchida);
 
-    expect(screen.getAllByRole('tab').map((uma) => uma.textContent)).toEqual(['Dados da loja', 'Pedidos', 'Funcionamento e endereço']);
+    expect(screen.getAllByRole('tab').map((uma) => uma.textContent)).toEqual(['Dados da loja', 'Pedidos', 'Funcionamento', 'Endereço']);
     expect(aba('Dados da loja')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel', { name: 'Dados da loja' })).toContainElement(nome());
     expect(screen.queryByRole('region', { name: 'Regras de pedido' })).toBeNull();
@@ -51,7 +51,7 @@ describe('TelaLoja: abas', () => {
     );
 
     expect(await screen.findByRole('region', { name: 'Endereço' })).toBeVisible();
-    expect(aba('Funcionamento e endereço')).toHaveAttribute('aria-selected', 'true');
+    expect(aba('Endereço')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('as setas, Home e End trocam de aba e levam o foco; só a aberta fica na ordem do Tab', async () => {
@@ -59,10 +59,10 @@ describe('TelaLoja: abas', () => {
     aba('Dados da loja').focus();
 
     for (const [tecla, esperada] of [
-      ['{ArrowLeft}', 'Funcionamento e endereço'],
+      ['{ArrowLeft}', 'Endereço'],
       ['{ArrowRight}', 'Dados da loja'],
       ['{ArrowRight}', 'Pedidos'],
-      ['{End}', 'Funcionamento e endereço'],
+      ['{End}', 'Endereço'],
       ['{Home}', 'Dados da loja'],
       ['a', 'Dados da loja'],
     ] as const) {
@@ -70,7 +70,7 @@ describe('TelaLoja: abas', () => {
       expect(aba(esperada)).toHaveFocus();
       expect(aba(esperada)).toHaveAttribute('aria-selected', 'true');
     }
-    expect(screen.getAllByRole('tab').map((uma) => uma.tabIndex)).toEqual([0, -1, -1]);
+    expect(screen.getAllByRole('tab').map((uma) => uma.tabIndex)).toEqual([0, -1, -1, -1]);
   });
 
   it('trocar de aba guarda o que foi digitado, e o ponto marca só as abas alteradas', async () => {
@@ -83,21 +83,22 @@ describe('TelaLoja: abas', () => {
     expect(nome()).toHaveValue('Lanche do Zé 2');
     expect(aba('Dados da loja')).toHaveTextContent(ALTERADA);
     expect(aba('Pedidos')).toHaveTextContent(ALTERADA);
-    expect(aba('Funcionamento e endereço')).not.toHaveTextContent(ALTERADA);
+    expect(aba('Endereço')).not.toHaveTextContent(ALTERADA);
     await abrirAba('Pedidos');
     expect(tempoEntrega()).toHaveValue('50');
   });
 
-  it.each([
-    ['o endereço', () => userEvent.type(screen.getByLabelText('Complemento'), '!')],
-    ['o horário', () => userEvent.click(screen.getByRole('button', { name: 'Remover faixa 1 de terça' }))],
-  ])('mudar %s marca só a aba Funcionamento e endereço', async (_nome, mudar) => {
-    await abrirTelaLoja('Funcionamento e endereço', lojaPreenchida);
-
-    await mudar();
-
-    expect(aba('Funcionamento e endereço')).toHaveTextContent(ALTERADA);
+  it('o horário e o endereço marcam cada um a sua aba', async () => {
+    await abrirTelaLoja('Endereço', lojaPreenchida);
+    await userEvent.type(screen.getByLabelText('Complemento'), '!');
+    expect(aba('Endereço')).toHaveTextContent(ALTERADA);
+    expect(aba('Funcionamento')).not.toHaveTextContent(ALTERADA);
     expect(aba('Dados da loja')).not.toHaveTextContent(ALTERADA);
+
+    await abrirAba('Funcionamento');
+    await userEvent.click(screen.getByRole('button', { name: 'Remover faixa 1 de terça' }));
+    expect(aba('Funcionamento')).toHaveTextContent(ALTERADA);
+    expect(aba('Pedidos')).not.toHaveTextContent(ALTERADA);
   });
 });
 
@@ -144,10 +145,10 @@ describe('TelaLoja: barra de alterações', () => {
     expect(fetchSimulado).toHaveBeenCalledTimes(3);
   });
 
-  it('Descartar volta as três abas ao que está salvo, tira os erros e leva o foco para a aba', async () => {
+  it('Descartar volta todas as abas ao que está salvo, tira os erros e leva o foco para a aba', async () => {
     const fetchSimulado = await abrirTelaLoja('Dados da loja', lojaPreenchida);
     await userEvent.type(nome(), ' 2');
-    await abrirAba('Funcionamento e endereço');
+    await abrirAba('Funcionamento');
     await userEvent.click(screen.getByRole('button', { name: 'Remover faixa 1 de terça' }));
     await abrirAba('Pedidos');
     await trocarTexto(prazo(), '4');
@@ -163,16 +164,16 @@ describe('TelaLoja: barra de alterações', () => {
     expect(prazo()).toHaveValue('15');
     expect(prazo()).not.toHaveAccessibleDescription(expect.stringContaining('pelo menos'));
     expect(aba('Pedidos')).toHaveFocus();
-    expect(screen.getAllByRole('tab').map((uma) => uma.textContent)).toEqual(['Dados da loja', 'Pedidos', 'Funcionamento e endereço']);
+    expect(screen.getAllByRole('tab').map((uma) => uma.textContent)).toEqual(['Dados da loja', 'Pedidos', 'Funcionamento', 'Endereço']);
     await abrirAba('Dados da loja');
     expect(nome()).toHaveValue('Lanche do Zé');
-    await abrirAba('Funcionamento e endereço');
+    await abrirAba('Funcionamento');
     expect(screen.getByRole('button', { name: 'Remover faixa 1 de terça' })).toBeVisible();
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
   });
 
   it('a consulta de CEP que chega depois de descartar não preenche nada', async () => {
-    const fetchSimulado = await abrirTelaLoja('Funcionamento e endereço', lojaPreenchida);
+    const fetchSimulado = await abrirTelaLoja('Endereço', lojaPreenchida);
     let responder: (resposta: Response) => void = () => {};
     fetchSimulado.mockReturnValueOnce(new Promise<Response>((resolver) => { responder = resolver; }));
     await trocarTexto(screen.getByLabelText('CEP'), '01001000');
@@ -188,7 +189,7 @@ describe('TelaLoja: barra de alterações', () => {
   });
 
   it('o CEP que chega com outra aba aberta preenche o endereço sem tirar o foco de onde está', async () => {
-    const fetchSimulado = await abrirTelaLoja('Funcionamento e endereço', lojaPreenchida);
+    const fetchSimulado = await abrirTelaLoja('Endereço', lojaPreenchida);
     let responder: (resposta: Response) => void = () => {};
     fetchSimulado.mockReturnValueOnce(new Promise<Response>((resolver) => { responder = resolver; }));
     await trocarTexto(screen.getByLabelText('CEP'), '01001000');
@@ -198,7 +199,7 @@ describe('TelaLoja: barra de alterações', () => {
     await act(async () => responder(Response.json({ situacao: 'encontrado', endereco }, { status: 200 })));
 
     expect(nome()).toHaveFocus();
-    await abrirAba('Funcionamento e endereço');
+    await abrirAba('Endereço');
     expect(screen.getByLabelText('Rua')).toHaveValue('Praça da Sé');
   });
 });
@@ -280,7 +281,7 @@ describe('TelaLoja: salvar alterações', () => {
 
     await salvarAlteracoes();
 
-    expect(aba('Funcionamento e endereço')).toHaveAttribute('aria-selected', 'true');
+    expect(aba('Endereço')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByLabelText('CEP')).toHaveFocus();
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
   });

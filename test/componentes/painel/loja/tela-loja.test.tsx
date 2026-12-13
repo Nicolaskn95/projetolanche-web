@@ -19,7 +19,8 @@ import { abrirAba, abrirTelaLoja, barra, esperarSalvo, salvarAlteracoes } from '
 
 vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')).moduloNavegacaoSimulado);
 
-const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Funcionamento e endereço', loja, ...depois);
+const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Endereço', loja, ...depois);
+const abrirHorarios = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Funcionamento', loja, ...depois);
 
 function corpoEnviado(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
   return JSON.parse(String(chamadaFeita(fetchSimulado, indice).opcoes.body)) as unknown;
@@ -41,7 +42,7 @@ async function preencherDados() {
   await userEvent.clear(screen.getByLabelText('Nome da loja'));
   await userEvent.type(screen.getByLabelText('Nome da loja'), '  Lanche do Zé ');
   await userEvent.type(screen.getByLabelText('Telefone'), '(11) 98765-4321');
-  await abrirAba('Funcionamento e endereço');
+  await abrirAba('Endereço');
   const dados = within(formularioDados());
   await userEvent.type(dados.getByLabelText('CEP'), '01310-100');
   await userEvent.type(dados.getByLabelText('Rua'), 'Avenida Paulista');
@@ -72,7 +73,7 @@ describe('TelaLoja: abertura', () => {
   });
 
   it('mostra os sete dias, com o dia sem faixa como fechado, e não diz se a loja está aberta agora', async () => {
-    await abrirTela(lojaPreenchida);
+    await abrirHorarios(lojaPreenchida);
 
     const dias = within(formularioHorarios()).getAllByRole('group', { name: /^\p{L}+$/u });
     expect(dias).toHaveLength(7);
@@ -89,6 +90,7 @@ describe('TelaLoja: abertura', () => {
     await abrirTela(lojaRecemCriada);
 
     expect(within(formularioDados()).getByLabelText('CEP')).toHaveValue('');
+    await abrirAba('Funcionamento');
     expect(within(formularioHorarios()).getAllByText('Fechado')).toHaveLength(7);
   });
 
@@ -207,7 +209,7 @@ describe('TelaLoja: horário de funcionamento', () => {
 
   it('aceita faixa que atravessa a meia-noite, avisa que fecha no dia seguinte e salva a semana', async () => {
     const salva = { ...lojaRecemCriada, horarios: { ...lojaRecemCriada.horarios, sabado: [{ abertura: '18:00', fechamento: '02:00' }] } };
-    const fetchSimulado = await abrirTela(lojaRecemCriada, [200, salva]);
+    const fetchSimulado = await abrirHorarios(lojaRecemCriada, [200, salva]);
 
     await userEvent.click(within(dia('Sábado')).getByRole('button', { name: 'Adicionar faixa no sábado' }));
     const nova = within(faixa('Sábado', 1));
@@ -227,7 +229,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it('alterar uma faixa de um dia com várias mantém as outras', async () => {
-    const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida]);
+    const fetchSimulado = await abrirHorarios(lojaPreenchida, [200, lojaPreenchida]);
 
     await digitarHora(within(faixa('Sexta', 2)).getByLabelText('Fecha'), '23:30');
     await salvarAlteracoes();
@@ -244,7 +246,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it('corrigir a hora depois do erro tira o erro antigo', async () => {
-    await abrirTela(lojaPreenchida);
+    await abrirHorarios(lojaPreenchida);
     const fecha = within(faixa('Terça', 1)).getByLabelText('Fecha');
     await digitarHora(fecha, '18:00');
     await salvarAlteracoes();
@@ -255,7 +257,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it('faixa no mesmo dia não tem o aviso de dia seguinte', async () => {
-    await abrirTela(lojaPreenchida);
+    await abrirHorarios(lojaPreenchida);
 
     expect(within(faixa('Sexta', 1)).getByLabelText('Fecha')).not.toHaveAccessibleDescription();
     expect(within(faixa('Sexta', 2)).getByLabelText('Fecha')).toHaveAccessibleDescription(
@@ -264,7 +266,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it('recusa no formulário abertura igual ao fechamento, sem enviar', async () => {
-    const fetchSimulado = await abrirTela(lojaPreenchida);
+    const fetchSimulado = await abrirHorarios(lojaPreenchida);
     const fecha = within(faixa('Terça', 1)).getByLabelText('Fecha');
 
     await digitarHora(fecha, '18:00');
@@ -278,7 +280,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it('recusa no formulário faixa com hora em branco', async () => {
-    const fetchSimulado = await abrirTela(lojaRecemCriada);
+    const fetchSimulado = await abrirHorarios(lojaRecemCriada);
 
     await userEvent.click(within(dia('Segunda')).getByRole('button', { name: 'Adicionar faixa na segunda' }));
     await salvarAlteracoes();
@@ -290,7 +292,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it(`não deixa passar de 4 faixas por dia`, async () => {
-    await abrirTela(lojaPreenchida);
+    await abrirHorarios(lojaPreenchida);
     const adicionar = within(dia('Sexta')).getByRole('button', { name: 'Adicionar faixa na sexta' });
 
     await userEvent.click(adicionar);
@@ -303,7 +305,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it('remover a única faixa deixa o dia fechado e salva o dia vazio', async () => {
-    const fetchSimulado = await abrirTela(lojaPreenchida, [200, lojaPreenchida]);
+    const fetchSimulado = await abrirHorarios(lojaPreenchida, [200, lojaPreenchida]);
 
     await userEvent.click(within(faixa('Terça', 1)).getByRole('button', { name: 'Remover faixa 1 de terça' }));
 
@@ -317,7 +319,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it('HORARIOS_SOBREPOSTOS mostra a mensagem no topo e o detalhe na faixa em conflito', async () => {
-    await abrirTela(lojaPreenchida, [
+    await abrirHorarios(lojaPreenchida, [
       422,
       {
         codigo: 'HORARIOS_SOBREPOSTOS',
@@ -339,7 +341,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it('VALIDACAO com detalhe de um campo da faixa mostra o erro nesse campo, e um do dia no dia', async () => {
-    await abrirTela(lojaPreenchida, [
+    await abrirHorarios(lojaPreenchida, [
       400,
       {
         codigo: 'VALIDACAO',
@@ -362,7 +364,7 @@ describe('TelaLoja: horário de funcionamento', () => {
   });
 
   it('mexer nas faixas tira os erros antigos, que já não apontam para a faixa certa', async () => {
-    await abrirTela(lojaPreenchida, [
+    await abrirHorarios(lojaPreenchida, [
       422,
       {
         codigo: 'HORARIOS_SOBREPOSTOS',

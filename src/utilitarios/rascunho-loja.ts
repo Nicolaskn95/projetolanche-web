@@ -1,5 +1,5 @@
 /*
- * O rascunho da tela Loja (R6-11), em funções puras: o que está digitado nas três abas, o que mudou em relação à loja
+ * O rascunho da tela Loja (R6-11), em funções puras: o que está digitado nas abas, o que mudou em relação à loja
  * salva e a parte da loja que cada rota grava. Os nomes dos campos são os das entradas das rotas, para o erro da API
  * cair no campo certo.
  */
@@ -9,14 +9,15 @@ import { formatarCep, formatarTelefone, somenteDigitos } from './formatar-contat
 import { numeroEnderecoGravado } from './mascaras';
 import { textosDasRegras, type TextosRegrasPedido } from './regras-pedido';
 
-export const ABAS_LOJA = ['dados', 'pedidos', 'funcionamento'] as const;
+export const ABAS_LOJA = ['dados', 'pedidos', 'funcionamento', 'endereco'] as const;
 
 export type AbaLoja = (typeof ABAS_LOJA)[number];
 
 export const NOMES_ABAS: Readonly<Record<AbaLoja, string>> = {
   dados: 'Dados da loja',
   pedidos: 'Pedidos',
-  funcionamento: 'Funcionamento e endereço',
+  funcionamento: 'Funcionamento',
+  endereco: 'Endereço',
 };
 
 /** Cada parte tem a sua rota: só vai à API a que mudou. */
@@ -99,15 +100,19 @@ export function entradaDosDados(dados: RascunhoLoja['dados']) {
   };
 }
 
-const PREFIXOS_FUNCIONAMENTO = ['endereco.', 'horarios', 'pontoLoja'];
-const CAMPOS_DADOS = ['nome', 'telefone'];
+/** A aba de cada campo, pelo começo do nome; os demais são das regras e do aceite do pedido. */
+const ABAS_POR_PREFIXO: readonly (readonly [string, AbaLoja])[] = [
+  ['nome', 'dados'],
+  ['telefone', 'dados'],
+  ['horarios', 'funcionamento'],
+  ['endereco.', 'endereco'],
+  ['pontoLoja', 'endereco'],
+];
 
 /** A aba em que o campo aparece. */
 export function abaDoCampo(campo: string): AbaLoja {
-  if (PREFIXOS_FUNCIONAMENTO.some((prefixo) => campo.startsWith(prefixo))) {
-    return 'funcionamento';
-  }
-  return CAMPOS_DADOS.includes(campo) ? 'dados' : 'pedidos';
+  const achada = ABAS_POR_PREFIXO.find(([prefixo]) => campo.startsWith(prefixo));
+  return achada === undefined ? 'pedidos' : achada[1];
 }
 
 /** Os campos digitados que diferem da loja salva; o horário conta como um campo só. */

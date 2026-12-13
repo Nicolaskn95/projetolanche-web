@@ -13,7 +13,7 @@ vi.mock('next/navigation', async () => (await import('../../../apoio/navegacao')
 
 /* Tela Loja, Contato e endereço: máscaras, número do endereço e endereço pelo CEP (itens 10 e 12 da rc.3). */
 
-const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Funcionamento e endereço', loja, ...depois);
+const abrirTela = (loja: LojaPainel, ...depois: RespostaSimulada[]) => abrirTelaLoja('Endereço', loja, ...depois);
 
 const formulario = () => within(screen.getByRole('region', { name: 'Endereço' }));
 const campo = (rotulo: string) => formulario().getByLabelText(rotulo);
@@ -23,7 +23,7 @@ const salvar = salvarAlteracoes;
 async function preencherTelefone() {
   await abrirAba('Dados da loja');
   await userEvent.type(screen.getByLabelText('Telefone'), '11987654321');
-  await abrirAba('Funcionamento e endereço');
+  await abrirAba('Endereço');
 }
 
 function consultaFeita(fetchSimulado: ReturnType<typeof simularRespostasApi>, indice: number) {
